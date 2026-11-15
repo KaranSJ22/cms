@@ -18,13 +18,12 @@ export const PAYMENT_METHOD = {
 export const CUSTOMER_TYPE = {
   PERMANENT: "PRM",
   CONTRACT: "CNT",
-  CONTEMP: "CONTEMP",
   VISITOR: "VIS",
-  VISITOR_ALT: "VISITOR",
+
 };
 
 // Contract staff and visitors require prepaid wallet deduction
-export const WALLET_ELIGIBLE_TYPES = ["CNT", "CONTEMP", "VIS", "VISITOR"];
+export const WALLET_ELIGIBLE_TYPES = ["CNT", "VIS"];
 
 export const BOOKING_STATUS = {
   CREATED: 30,
