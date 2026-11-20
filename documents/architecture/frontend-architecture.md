@@ -258,7 +258,7 @@ frontend/cms-frontend/
     │   ├── usePagination.js     # Unified client/server pagination controller
     │   └── usePermissions.js    # RBAC evaluation and role-checking utilities
     ├── layouts/                 # Viewport layout templates
-    │   ├── AppLayout.jsx        # Enterprise application layout with header, sidebar, and alerts
+    │   ├── AppLayout.jsx        #  application layout with header, sidebar, and alerts
     │   ├── AuthLayout.jsx       # Minimalist centered shell for authentication screens
     │   ├── StaffTerminalLayout.jsx # Distraction-free, dark-themed counter serving interface
     │   └── EmployeeKioskLayout.jsx # Hardware-oriented self-service touchscreen wrapper
@@ -294,7 +294,7 @@ graph LR
 ```
 
 ### 1. AppLayout (`src/layouts/AppLayout.jsx`)
-The enterprise management interface designed for desktop workstations and management tablets:
+The  management interface designed for desktop workstations and management tablets:
 * **ISROHeader:** Displays the official header with live Indian Standard Time (IST) digital clock (HH:MM:SS), formatted current date, active user name, primary role pill, and logout button. Supports mobile drawer toggle.
 * **AppSidebar:** Collapsible navigation sidebar supporting group categories (`Operations & Live`, `Menu Planning & Catalog`, `Serving & Terminals`, `Tariffs & Wallet`, `Administration`, `Employee Services`). State persists in `localStorage` under `isro_cms_sidebar_collapsed` and toggles via the `Ctrl+B` keyboard shortcut.
 * **Canteen Context Switcher:** Allows operators with multi-canteen roles to switch active canteen scope on the fly, immediately refreshing contextual data.
@@ -590,7 +590,7 @@ The application provides ergonomic optimizations for embedded touchscreens and P
 * Production build generates minified chunks in `dist/` with code-split bundles using dynamic `import()` boundaries.
 
 ### Multi-Stage Dockerfile (`Dockerfile`)
-The frontend is packaged using an enterprise-grade multi-stage container build based on Rocky Linux 9:
+The frontend is packaged using an -grade multi-stage container build based on Rocky Linux 9:
 
 ```mermaid
 graph TD

@@ -10,7 +10,7 @@
 
 ## 1. Architectural Principles and Source of Truth
 
-The CMS Backend is engineered as an enterprise-grade, layered RESTful application server. The architecture adheres to the following foundational principles:
+The CMS Backend is engineered as a layered RESTful application server. The architecture adheres to the following foundational principles:
 
 1. **Strict Stored Procedure Boundary:** The backend does not generate dynamic CRUD SQL statements in production. All persistent state transitions, financial balance modifications, menu approvals, and concurrency locks execute exclusively through parameterized MySQL stored procedures (`CALL <procedure>(?, ?)`).
 2. **Defensive N-Tier Layering:** Code is organized into strict horizontal layers: `Router -> Middleware -> Controller -> Service -> Repository -> Database Gateway`. Layers only communicate with immediately adjacent layers.

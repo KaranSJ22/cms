@@ -4,7 +4,7 @@ import { logger } from "../utils/logger.js";
 import { DatabaseError, BadRequestError } from "../common/errors/appError.js";
 
 const connectionString =
-    `Driver={Adaptive Server Enterprise};` +
+    `Driver={Adaptive Server };` +
     `servername=${env.DB_SERVER};` +
     `Database=${env.DB_NAME};` +
     `Uid=${env.DB_USER};` +

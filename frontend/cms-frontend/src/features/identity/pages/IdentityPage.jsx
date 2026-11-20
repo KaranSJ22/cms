@@ -50,7 +50,7 @@ export default function IdentityPage() {
             </h1>
           </div>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            System administration &amp; privilege tiers. Assign operational and system privileges to enterprise users.
+            System administration &amp; privilege tiers. Assign operational and system privileges to  users.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -129,11 +129,11 @@ export default function IdentityPage() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex justify-end">
           {/* Overlay */}
-          <div 
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" 
+          <div
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
             onClick={() => !mutationLoading && setShowModal(false)}
           />
-          
+
           {/* Panel */}
           <div className="relative w-full max-w-md bg-slate-50 shadow-2xl h-full flex flex-col">
             <div className="px-6 py-4 border-b border-slate-800 bg-slate-900 text-white">
@@ -141,7 +141,7 @@ export default function IdentityPage() {
                 <h2 className="text-base font-bold font-grotesk text-white">
                   Assign System Role to User
                 </h2>
-                <button 
+                <button
                   onClick={() => setShowModal(false)}
                   disabled={mutationLoading}
                   className="text-slate-400 hover:text-white disabled:opacity-50 transition-colors"
@@ -152,13 +152,13 @@ export default function IdentityPage() {
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6 flex-1 overflow-y-auto">
               <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-                <RoleForm 
-                  onSubmit={handleAssignRole} 
-                  loading={mutationLoading} 
-                  onCancel={() => setShowModal(false)} 
+                <RoleForm
+                  onSubmit={handleAssignRole}
+                  loading={mutationLoading}
+                  onCancel={() => setShowModal(false)}
                   roles={roles}
                 />
               </div>

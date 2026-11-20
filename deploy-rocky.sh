@@ -29,6 +29,74 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# ==============================================================================
+# Operational Subcommands: status, logs, stop, restart, backup
+# ==============================================================================
+ACTION="${1:-deploy}"
+
+case "$ACTION" in
+    status)
+        echo -e "${BOLD}--- CMS Backend Service Status ---${NC}"
+        systemctl status cms-backend --no-pager || true
+        echo -e "\n${BOLD}--- Nginx Reverse Proxy Status ---${NC}"
+        systemctl status nginx --no-pager || true
+        echo -e "\n${BOLD}--- MySQL Database Status ---${NC}"
+        systemctl status mysqld --no-pager || true
+        echo -e "\n${BOLD}--- Health Check Endpoint ---${NC}"
+        curl -s -i http://127.0.0.1/health || true
+        echo ""
+        exit 0
+        ;;
+    logs)
+        log_info "Streaming CMS backend logs from journalctl (Ctrl+C to exit)..."
+        journalctl -u cms-backend -f
+        exit 0
+        ;;
+    stop|down)
+        log_warn "Stopping CMS backend service..."
+        systemctl stop cms-backend
+        log_success "cms-backend service stopped."
+        exit 0
+        ;;
+    restart)
+        log_info "Restarting CMS backend and Nginx..."
+        systemctl restart cms-backend
+        systemctl reload nginx 2>/dev/null || systemctl restart nginx
+        log_success "CMS services restarted."
+        exit 0
+        ;;
+    backup)
+        BACKUP_DIR="/opt/cms/backups"
+        mkdir -p "$BACKUP_DIR"
+        TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+        BACKUP_FILE="$BACKUP_DIR/cms_db_backup_$TIMESTAMP.sql.gz"
+        log_info "Creating compressed MySQL database backup..."
+        DB_USER="root"
+        DB_PASS=""
+        DB_NAME="CMS_DB"
+        ENV_FILE="/opt/cms/backend/.env"
+        [ ! -f "$ENV_FILE" ] && ENV_FILE="$SCRIPT_DIR/backend/.env"
+        [ ! -f "$ENV_FILE" ] && ENV_FILE="$SCRIPT_DIR/.env"
+        if [ -f "$ENV_FILE" ]; then
+            DB_USER=$(grep -E '^DB_USER=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || echo "root")
+            DB_PASS=$(grep -E '^DB_PASSWORD=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || echo "")
+            DB_NAME=$(grep -E '^DB_NAME=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" || echo "CMS_DB")
+        fi
+        PASS_ARG=""
+        [ -n "$DB_PASS" ] && PASS_ARG="-p$DB_PASS"
+        mysqldump -u "$DB_USER" $PASS_ARG --single-transaction --routines --triggers --events "$DB_NAME" | gzip > "$BACKUP_FILE"
+        log_success "Backup completed: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
+        exit 0
+        ;;
+    deploy|up)
+        # Proceed with deployment sequence
+        ;;
+    *)
+        echo "Usage: sudo ./deploy-rocky.sh [deploy|status|logs|restart|stop|backup]"
+        exit 1
+        ;;
+esac
+
 echo -e "\n=================================================================="
 echo -e "${BOLD}  ISRO CMS — Native Rocky Linux Bare-Metal Deployment Pipeline   ${NC}"
 echo -e "==================================================================\n"
@@ -42,7 +110,7 @@ if [ -f /etc/os-release ]; then
     . /etc/os-release
     log_info "Detected OS: $PRETTY_NAME"
 else
-    log_warn "Could not verify /etc/os-release. Proceeding assuming Enterprise Linux..."
+    log_warn "Could not verify /etc/os-release. Proceeding assuming  Linux..."
 fi
 
 # 1. Install Node.js 20 if missing
@@ -122,9 +190,9 @@ log_info "Step 4/7: Preparing backend service at $APP_DIR/backend..."
 
 # Copy backend files to /opt/cms/backend if running from another location
 if [ "$SCRIPT_DIR" != "$APP_DIR" ]; then
-    mkdir -p "$APP_DIR/backend"
-    cp -r "$SCRIPT_DIR/backend/"* "$APP_DIR/backend/"
-    cp -r "$SCRIPT_DIR/database" "$APP_DIR/" 2>/dev/null || true
+    mkdir -p "$APP_DIR/backend" "$APP_DIR/database"
+    cp -r "$SCRIPT_DIR/backend/." "$APP_DIR/backend/"
+    cp -r "$SCRIPT_DIR/database/." "$APP_DIR/database/" 2>/dev/null || true
 fi
 
 cd "$APP_DIR/backend"
@@ -230,4 +298,11 @@ echo -e "  • ${BOLD}Backend Systemd:${NC}    systemctl status cms-backend"
 echo -e "  • ${BOLD}Backend Logs:${NC}       journalctl -u cms-backend -f"
 echo -e "  • ${BOLD}File Logs:${NC}          /opt/cms/logs/cms-app.log"
 echo -e "  • ${BOLD}Nginx Service:${NC}      systemctl status nginx"
+echo -e "------------------------------------------------------------------"
+echo -e "  ${BOLD}Operational Shortcuts:${NC}"
+echo -e "    sudo ./deploy-rocky.sh status     - Check service & health status"
+echo -e "    sudo ./deploy-rocky.sh logs       - Follow real-time backend logs"
+echo -e "    sudo ./deploy-rocky.sh backup     - Dump automated database backup"
+echo -e "    sudo ./deploy-rocky.sh restart    - Restart CMS services"
+echo -e "    sudo ./deploy-rocky.sh stop       - Stop CMS backend"
 echo -e "==================================================================\n"

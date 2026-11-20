@@ -1,6 +1,6 @@
 # CanteenMitra - Canteen Management System for ISRO
 
-CanteenMitra is an enterprise-grade canteen management system designed for ISRO centers. It provides advance meal pre-booking, multi-tiered customer pricing, menu planning, wallet management, official catering workflows, and paperless counter operations via RFID kiosks.
+CanteenMitra is an canteen management system designed for ISRO centers. It provides advance meal pre-booking, multi-tiered customer pricing, menu planning, wallet management, official catering workflows, and paperless counter operations via RFID enabled kiosks.
 
 ---
 

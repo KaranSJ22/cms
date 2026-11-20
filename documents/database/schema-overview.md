@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary and Engine Profile
 
-The CanteenMitra database (`cms_db`) serves as the central data store for the Canteen Management System implemented for the Indian Space Research Organisation (ISRO). The database manages enterprise multi-canteen operations, meal planning, tier-based tariffs, pre-booking concurrency, physical RFID kiosk fleet integration, digital wallet transactions, and multi-tier institutional approval workflows.
+The CanteenMitra database (`cms_db`) serves as the central data store for the Canteen Management System implemented for the Indian Space Research Organisation (ISRO). The database manages  multi-canteen operations, meal planning, tier-based tariffs, pre-booking concurrency, physical RFID kiosk fleet integration, digital wallet transactions, and multi-tier institutional approval workflows.
 
 ### Database Engine Configuration
 

@@ -1,6 +1,6 @@
-# ISRO Canteen Management System (CMS) — Enterprise Deployment Guide
+# ISRO Canteen Management System (CMS) 
 
-This guide is designed for **Enterprise IT, Infrastructure, and Systems Administration teams** responsible for deploying and maintaining the CMS platform directly on **Rocky Linux / RHEL bare-metal or virtual servers (No Docker required)**.
+Guide for deploying and maintaining the CMS platform directly on **Rocky Linux**.
 
 ---
 
@@ -10,7 +10,7 @@ On the production server, the application runs natively as standard Linux system
 
 ```
                               ┌─────────────────────────────────────────────────────────┐
-                              │            Rocky Linux / RHEL Enterprise Server         │
+                              │            Rocky Linux / RHEL  Server         │
                               │                                                         │
    Intranet Client Browser    │   ┌─────────────────────────────────────────────────┐   │
    http://canteen.isro.local ─┼──►│  Nginx Web Server & Reverse Proxy (Port 80)     │   │
@@ -25,7 +25,7 @@ On the production server, the application runs natively as standard Linux system
                               │                          │ (Local Socket / Port 3306)   │
                               │                          ▼                              │
                               │   ┌─────────────────────────────────────────────────┐   │
-                              │   │  MySQL 8.0 Enterprise Database                  │   │
+                              │   │  MySQL 8.0  Database                  │   │
                               │   │  Service: mysqld.service                        │   │
                               │   └─────────────────────────────────────────────────┘   │
                               └─────────────────────────────────────────────────────────┘
@@ -34,19 +34,14 @@ On the production server, the application runs natively as standard Linux system
 * **Zero Port Sprawl**: Users access only port `80` (or `443`). Backend port `8080` listens only on `127.0.0.1` and is never exposed to the intranet.
 * **Native Systemd Service**: The backend is managed directly by Linux `systemd` (`cms-backend.service`), ensuring automatic restart on crashes and auto-start on server reboot.
 * **Persistent Daily Logging**: Compressed daily rotation (`cms-app-YYYY-MM-DD.log.gz`) to `/opt/cms/logs` with 30-day automatic retention.
-* **SELinux & Firewalld Ready**: Fully compliant with enterprise security policies (no disabling of SELinux or Firewalld).
+* **SELinux & Firewalld Ready**: Fully compliant with  security policies (no disabling of SELinux or Firewalld).
 
 ---
 
 ## 2. Infrastructure Prerequisites
 
 | Requirement | Specification |
-| :--- | :--- |
-| **Operating System** | Rocky Linux 8/9, RHEL 8/9, or AlmaLinux 8/9 |
-| **Hardware** | Minimum 4 CPU Cores, 8 GB RAM, 50 GB SSD |
 | **Packages Installed** | Node.js `20.x LTS`, Nginx `1.20+`, MySQL Server `8.0+` |
-| **Network & Firewall** | Inbound TCP Port `80` allowed in `firewalld` |
-| **Intranet DNS** | An `A` Record mapping your intranet hostname (e.g. `canteen.isro.local`) to the server LAN IP |
 
 ---
 
@@ -98,7 +93,7 @@ sudo ./deploy-rocky.sh
 
 ## 4. Operational Runbook & Service Management
 
-Enterprise administrators manage the application using standard Linux commands:
+Manage the application using following Linux commands:
 
 ### A. Backend Service Control (Systemd)
 ```bash
@@ -138,9 +133,24 @@ sudo mysqldump -u root -p --single-transaction --routines --triggers --events CM
 
 ---
 
-## 5. Local Development (For Developers Using Docker)
+## 5. Maintenance & Management Shortcuts
 
-If you are developing locally on a developer laptop (Windows/macOS) and want to use Docker:
-* Refer to `deploy.ps1` (for Windows) or `deploy.sh` (for Docker).
-* Run: `docker compose up -d`
-* This keeps your local development environment fully isolated without affecting the production bare-metal deployment.
+You can use `deploy-rocky.sh` directly for day-to-day operations and maintenance without manually remembering systemd or mysqldump syntax:
+
+```bash
+# Check service status (backend, nginx, mysqld) and probe health endpoint
+sudo ./deploy-rocky.sh status
+
+# Follow real-time backend application logs (systemd journalctl)
+sudo ./deploy-rocky.sh logs
+
+# Create an immediate compressed MySQL database backup to /opt/cms/backups/
+sudo ./deploy-rocky.sh backup
+
+# Restart backend and reload Nginx
+sudo ./deploy-rocky.sh restart
+
+# Stop the backend service
+sudo ./deploy-rocky.sh stop
+```
+ 

@@ -11,7 +11,7 @@
 ## 1. Introduction
 
 ### 1.1 Project Purpose and Objectives
-The ISRO Internal Canteen Management System (CMS) is an enterprise-grade solution engineered to manage institutional canteen facilities, advance meal planning, multi-tiered subsidized pricing, automated meal provisioning, cash/wallet transactions, and paperless serving counter operations across organizational centers and canteens.
+The ISRO Internal Canteen Management System (CMS) is a Web Application designed to manage Organizational canteen facilities, advance meal planning, multi-tiered subsidized pricing, automated meal provisioning, cash/wallet transactions, and paperless serving counter operations across organizational centers and canteens.
 
 The system primary objectives include:
 1. Operational Efficiency: Eliminating paper coupons and manual cash handling during meal service through fast digital verification (RFID cards and touch terminals).
@@ -157,7 +157,7 @@ flowchart TB
 | **Kiosk Web Display** | Chromium Browser | Stable Linux | Full-screen `--kiosk` hardware-accelerated rendering window. |
 | **Service Supervisor** | Linux `systemd` | System default | Process lifecycle management, automatic respawn, and journal logging. |
 | **Container Engine** | Docker & Docker Compose | 24+ / v2+ | Multi-container orchestration, networking, and reproducible builds. |
-| **Production Server Base** | Rocky Linux | 9 | Enterprise-grade Linux container base image. |
+| **Production Server Base** | Rocky Linux | 9 | -grade Linux container base image. |
 | **Process Manager** | PM2 | Runtime built-in | Production cluster execution and restart management in backend container. |
 | **Web Server / Reverse Proxy**| Nginx | Mainline | Reverse proxying, static asset caching, and gzip compression. |
 
@@ -166,8 +166,8 @@ flowchart TB
 ## 4. High-Level System Architecture
 
 ### 4.1 Architectural Pattern
-The CMS architecture implements a Hybrid Distributed Client-Edge-Central Enterprise Pattern:
-1. Central Tier: Centralized MySQL database and Express.js REST application servers managing authoritative global state, transaction accounting, user identities, and enterprise-wide business rules.
+The CMS architecture implements a Hybrid Distributed Client-Edge-Central  Pattern:
+1. Central Tier: Centralized MySQL database and Express.js REST application servers managing authoritative global state, transaction accounting, user identities, and -wide business rules.
 2. Edge Tier (Kiosk Subsystem): Autonomous Raspberry Pi terminals deployed in physical canteens and lobbies. Terminals operate with an offline-first architecture, allowing fast local RFID identification and pre-booking even during network disconnects.
 3. Web Client Tier: Single Page Applications connecting over secure REST APIs to serve administrative, canteen management, and employee desktop/mobile users.
 
@@ -698,7 +698,7 @@ Physical kiosk terminals (Raspberry Pi 5) run a Linux runtime environment:
 ### 10.1 Authentication and Token Architecture
 - Dual Identity Model: The system maintains an explicit separation between authentication credentials (`CMS_USER`) and canteen service identities (`CMS_CUSTOMER`). A user may exist for authentication without being a customer, or a customer (such as a visitor) may exist without direct web login credentials.
 - Local Password Hashing: Local credentials use bcrypt password hashing with auto-generated salts.
-- Production SSO Boundary: Ready for enterprise ISRO SSO integration. Dedicated callback endpoints (`/api/auth/sso` and `/sso/callback`) isolate organizational single sign-on tokens, mapping external identities to internal CMS user records.
+- Production SSO Boundary: Ready for  ISRO SSO integration. Dedicated callback endpoints (`/api/auth/sso` and `/sso/callback`) isolate organizational single sign-on tokens, mapping external identities to internal CMS user records.
 - JSON Web Tokens (JWT): Successful authentication emits an HMAC-SHA256 signed JWT containing:
   - Subject Claims: `USERID`, `LOGINID`, `CUSTOMERID`, `CTYPECODE`, `DEFAULTCANTEENID`.
   - Permission Claims: `SYSTEMROLES` (e.g., `['SYSADM']`), `CANTEENROLES` (array of objects defining `CANTEENID`, `ROLECODE`, and `ISDEFAULT`).
