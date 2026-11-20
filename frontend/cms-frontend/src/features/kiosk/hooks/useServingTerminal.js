@@ -2,6 +2,13 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../../../hooks/useAuth";
 import { resolveBooking, serveBooking, serveBookingItem } from "../../booking/api/bookingApi";
 import { kioskApi } from "../api/kioskApi";
+import {
+  STAFF_ROLES,
+  isSysAdmin,
+  hasAnyCanteenRole,
+  canAccessCanteen,
+  getDefaultCanteenId,
+} from "../../../utils/roles";
 
 /**
  * Custom hook to manage the serving terminal kiosk state:
@@ -113,11 +120,9 @@ export function useServingTerminal() {
 
     try {
       const loggedUser = await login(shiftLoginId.trim(), shiftPassword);
-      const roles = loggedUser?.CANTEENROLES || [];
-      const isSysAdmin = loggedUser?.SYSTEMROLES?.includes("SYSADM");
       const hasStaffRole =
-        isSysAdmin ||
-        roles.some((r) => r.ROLECODE === "CNTSTF" || r.ROLECODE === "CNTMGR");
+        isSysAdmin(loggedUser) ||
+        hasAnyCanteenRole(loggedUser, STAFF_ROLES);
 
       if (!hasStaffRole) {
         setShiftLoginError(
@@ -127,10 +132,9 @@ export function useServingTerminal() {
       }
 
       // Ensure active canteen is set and persisted
-      const isAssigned =
-        isSysAdmin || roles.some((r) => r.CANTEENID === selectedCanteenId);
-      if (!isAssigned && roles.length > 0) {
-        const fallbackCanteen = roles[0].CANTEENID;
+      const isAssigned = canAccessCanteen(loggedUser, selectedCanteenId);
+      if (!isAssigned && (loggedUser?.CANTEENROLES || []).length > 0) {
+        const fallbackCanteen = getDefaultCanteenId(loggedUser);
         setSelectedCanteenId(fallbackCanteen);
         localStorage.setItem("cms_kiosk_canteen_id", String(fallbackCanteen));
         if (setActiveCanteenId) setActiveCanteenId(fallbackCanteen);
@@ -190,15 +194,14 @@ export function useServingTerminal() {
       if (data.HEADER.STATUSCODE === "SRV") {
         const servedTime = data.HEADER.SERVEDON
           ? new Date(data.HEADER.SERVEDON).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })
+            hour: "2-digit",
+            minute: "2-digit",
+          })
           : "";
         const servedBy =
           data.HEADER.SERVEDBYNAME || `User #${data.HEADER.SERVEDBY}`;
         setSuccessMsg(
-          `ℹ️ Notice: This booking was already marked SERVED ${
-            servedTime ? `at ${servedTime}` : ""
+          `ℹ️ Notice: This booking was already marked SERVED ${servedTime ? `at ${servedTime}` : ""
           } by ${servedBy}.`
         );
       } else if (isFutureBooking) {

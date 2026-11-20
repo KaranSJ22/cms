@@ -52,7 +52,6 @@ export default function BulkMenuCreatorPage() {
     totalPendingDays,
     totalDraftDays,
     isManager,
-    isAssistant,
     isReady,
     isDayPast,
     addItem,

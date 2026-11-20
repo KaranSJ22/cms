@@ -108,14 +108,18 @@ const ingestCustomers = (db, customers = []) => {
 };
 
 const ingestWallets = (db, wallets = []) => {
-  const getPendingDeductions = db.prepare(SYNC_QUERIES.GET_PENDING_WALLET_DEDUCTIONS);
+  const pendingRows = db.prepare(SYNC_QUERIES.GET_ALL_PENDING_WALLET_DEDUCTIONS).all();
+  const pendingMap = new Map();
+  for (const r of pendingRows) {
+    pendingMap.set(Number(r.customer_id), Number(r.total || 0));
+  }
+
   const insertWallet = db.prepare(SYNC_QUERIES.UPSERT_WALLET);
 
   for (const w of wallets) {
     const custId = w.CUSTOMERID || w.customerId;
     const centralBal = Number(w.BALANCE || w.balance || 0);
-    const pendingRow = getPendingDeductions.get(custId);
-    const pendingAmt = pendingRow ? Number(pendingRow.total) : 0;
+    const pendingAmt = pendingMap.get(Number(custId)) || 0;
     const effectiveBal = Math.max(0, centralBal - pendingAmt);
 
     insertWallet.run(custId, effectiveBal, w.STATUSID || w.statusId || 10);
@@ -142,12 +146,13 @@ const ingestDaySlots = (db, daySlots = [], canteenId = 1) => {
 };
 
 const ingestMenuItems = (db, menuItems = []) => {
-  const validSlotStmt = db.prepare(SYNC_QUERIES.CHECK_DAY_SLOT_EXISTS);
+  const validSlotRows = db.prepare("SELECT day_slot_id FROM cached_day_slots").all();
+  const validSlotIds = new Set(validSlotRows.map((r) => r.day_slot_id));
   const insertMenuItem = db.prepare(SYNC_QUERIES.UPSERT_MENU_ITEM);
 
   for (const m of menuItems) {
     const slotId = m.DAYSLOTID || m.daySlotId;
-    if (!validSlotStmt.get(slotId)) continue; // Ensure slot exists in local cache
+    if (!validSlotIds.has(slotId)) continue; // O(1) in-memory Set check
 
     insertMenuItem.run(
       m.DAYMENUID || m.dayMenuId,
@@ -200,12 +205,13 @@ const ingestTodayManifest = (db, todayBookings = [], todayBookItems = []) => {
   }
 
   if (todayBookItems && todayBookItems.length) {
-    const validBookingStmt = db.prepare(SYNC_QUERIES.CHECK_TODAY_BOOKING_EXISTS);
+    const validBookingRows = db.prepare("SELECT book_id FROM cached_today_bookings").all();
+    const validBookingIds = new Set(validBookingRows.map((r) => r.book_id));
     const insertItem = db.prepare(SYNC_QUERIES.UPSERT_TODAY_BOOK_ITEM);
 
     for (const bi of todayBookItems) {
       const bId = bi.bookId || bi.BOOKID;
-      if (!validBookingStmt.get(bId)) {
+      if (!validBookingIds.has(bId)) {
         continue; // Skip line items whose parent booking is cancelled/not cached
       }
       insertItem.run(

@@ -12,6 +12,7 @@ import signal
 import spidev
 import urllib.request
 import json
+import threading
 
 try:
     from evdev import UInput, ecodes as e
@@ -237,16 +238,20 @@ def emit_keystrokes(ui, text):
     ui.syn()
 
 
-def notify_agent(uid_str):
-    """Broadcasts RFID scan over local HTTP so network browser clients receive the tap instantly."""
+def _async_notify(uid_str):
     try:
         url = "http://127.0.0.1:5000/api/kiosk/system/rfid/tap"
         payload = json.dumps({"rfidUid": uid_str}).encode("utf-8")
         req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=0.3)
+        urllib.request.urlopen(req, timeout=0.5)
     except Exception:
         # Agent might be booting or busy; skip gracefully
         pass
+
+
+def notify_agent(uid_str):
+    """Broadcasts RFID scan over local HTTP asynchronously in a daemon thread so SPI polling is never blocked."""
+    threading.Thread(target=_async_notify, args=(uid_str,), daemon=True).start()
 
 
 # -----------------------------------------------------------------------------

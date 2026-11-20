@@ -10,7 +10,6 @@ import {
   CreditCardIcon,
   UserIcon,
   CalendarDaysIcon,
-  CheckCircleIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
 

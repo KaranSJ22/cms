@@ -17,6 +17,10 @@ export const pool = mysql.createPool({
   ssl: env.DB_SSL ? { rejectUnauthorized: false } : undefined,
 });
 
+pool.on("error", (err) => {
+  logger.error({ err }, "Unexpected error on idle MySQL connection in pool");
+});
+
 export const testDbConnection = async () => {
   try {
     const conn = await pool.getConnection();

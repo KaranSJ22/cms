@@ -22,7 +22,6 @@ export default function ComboStudioSection({
   onAddItem,
   onRemoveItem,
   onUpdateQty,
-  onSyncSuggestedPrice,
   onSaveCombo,
   onClose,
 }) {

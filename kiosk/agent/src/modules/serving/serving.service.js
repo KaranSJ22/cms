@@ -185,8 +185,38 @@ export const cancelCounterBooking = async (bookingId, cancelReason, staffToken, 
       message: res.data?.MESSAGE || "Booking cancelled and refunded successfully",
     };
   } catch (err) {
-    const msg = err.response?.data?.MESSAGE || err.message || "Failed to cancel booking";
-    throw new BadRequestError(msg);
+    // If central explicitly rejected with 4xx business error (e.g., already served), propagate it
+    const statusCode = err.response?.status;
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      const msg = err.response?.data?.MESSAGE || err.response?.data?.message || "Failed to cancel booking";
+      throw new BadRequestError(msg);
+    }
+
+    logger.warn({ err: err.message, bookingId: cleanBookId }, "Central counter cancel failed or offline; falling back to SQLite Outbox");
+
+    // Offline Fallback: Mark cancelled and refund wallet locally in SQLite
+    const localBooking = ServingRepository.cancelAndRefundTodayBookingLocally(cleanBookId);
+    if (!localBooking) {
+      throw new NotFoundError(`Booking #${cleanBookId} was not found in today's local manifest to cancel offline.`);
+    }
+
+    // Enqueue cancel event into outbox_serving_events for uplink sync
+    const eventUuid = crypto.randomUUID();
+    ServingRepository.queueCancelOutboxEvent(eventUuid, {
+      bookingId: cleanBookId,
+      customerId: localBooking.customer_id,
+      cancelledBy: staffUserId || 1,
+      cancelReason: reason,
+      kioskCode: env.KIOSK_CODE,
+      timestamp: new Date().toISOString(),
+    });
+
+    return {
+      bookingId: cleanBookId,
+      cancelled: true,
+      isOfflineRecord: true,
+      message: "Order cancelled offline and local refund processed. Will synchronize with central server automatically.",
+    };
   }
 };
 

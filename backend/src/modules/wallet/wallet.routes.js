@@ -4,33 +4,22 @@ import { walletValidation } from "./wallet.validation.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import {
-  authorizeAnyCanteenRole,
   authorizeCanteenRoles,
   getResourceCanteenId,
 } from "../../middlewares/role.middleware.js";
-
+import {
+  ROLES,
+  hasAnyCanteenRole,
+  WALLET_CUST_TYPES,
+} from "../../utils/roles.js";
 const router = Router();
 
 const getCanteenFromWalletWd = async (req) => {
-  const targetCanteenId = await getResourceCanteenId("WALLETWD", req.params.walletWdId || req.params.id);
-  if (targetCanteenId) return targetCanteenId;
-
-  // Fallback for visitors who do not have an assigned default canteen in CMS_CONTEMP
-  return (
-    req.user?.CANTEENROLES?.find((r) => r.ISDEFAULT)?.CANTEENID ||
-    req.user?.CANTEENROLES?.[0]?.CANTEENID ||
-    null
-  );
+  return await getResourceCanteenId("WALLETWD", req.params.walletWdId || req.params.id);
 };
 
-// Guard: Exclusively SYSADM or Canteen Staff (CNTMGR / CNTAST / CMGR)
-const isManager = (req) => {
-  const sysRoles = req.user?.SYSTEMROLES || [];
-  if (sysRoles.includes("SYSADM")) return true;
-
-  const canteenRoles = req.user?.CANTEENROLES || [];
-  return canteenRoles.some((r) => ["CNTMGR", "CNTAST", "CMGR"].includes(r.ROLECODE));
-};
+// Guard: Exclusively Canteen Manager (CNTMGR) - strictly no SYSADM
+const isManager = (req) => hasAnyCanteenRole(req.user, ROLES.CNTMGR);
 
 const getReqCustomerId = (req) => {
   return req.user?.CUSTOMERID ?? req.user?.CUSTOMER?.CUSTOMERID ?? null;
@@ -40,8 +29,16 @@ const getReqCustomerType = (req) => {
   return req.user?.CTYPECODE ?? req.user?.CUSTOMER?.CTYPECODE ?? null;
 };
 
-// Canteen Staff (CNTMGR)
-const canteenManagerOnly = [authorizeAnyCanteenRole("CNTMGR")];
+// Canteen Manager Only (CNTMGR, no SYSADM)
+const canteenManagerOnly = [
+  (req, res, next) => {
+    if (isManager(req)) return next();
+    return res.status(403).json({
+      SUCCESS: false,
+      MESSAGE: "You do not have permission for this operation in any canteen",
+    });
+  },
+];
 
 // Guard: Canteen Manager OR the owning customer (Contract Employee / Visitor)
 const walletOwnerOrManager = [
@@ -55,7 +52,7 @@ const walletOwnerOrManager = [
     if (
       userCustomerId &&
       userCustomerId === paramCustomerId &&
-      ["CNT", "VIS", "CONTEMP", "VISITOR", "CONT"].includes(userCtype)
+      WALLET_CUST_TYPES.includes(userCtype)
     ) {
       return next();
     }
@@ -67,20 +64,20 @@ const walletOwnerOrManager = [
   },
 ];
 
-
-// Guard: Customer requesting withdrawal for their own wallet
+// Guard: Customer requesting withdrawal for their own wallet (no manager bypass)
 const customerWithdrawalGuard = [
   (req, res, next) => {
-    if (isManager(req)) return next();
-
-    const bodyCustomerId = Number(req.body.customerId);
+    const bodyCustomerId =
+      req.body?.customerId !== undefined && req.body?.customerId !== null
+        ? Number(req.body.customerId)
+        : null;
     const userCustomerId = getReqCustomerId(req);
     const userCtype = getReqCustomerType(req);
 
     if (
       userCustomerId &&
-      userCustomerId === bodyCustomerId &&
-      ["CNT", "VIS", "CONTEMP", "VISITOR", "CONT"].includes(userCtype)
+      (bodyCustomerId === null || bodyCustomerId === userCustomerId) &&
+      WALLET_CUST_TYPES.includes(userCtype)
     ) {
       return next();
     }
@@ -104,7 +101,7 @@ const withdrawalListGuard = [
     if (
       userCustomerId &&
       queryCustomerId === userCustomerId &&
-      ["CNT", "VIS", "CONTEMP", "VISITOR", "CONT"].includes(userCtype)
+      WALLET_CUST_TYPES.includes(userCtype)
     ) {
       return next();
     }
@@ -116,7 +113,7 @@ const withdrawalListGuard = [
   },
 ];
 
-// Guard: Canteen Staff OR customer cancelling their own withdrawal request
+// Guard: Canteen Manager OR customer cancelling their own withdrawal request
 const cancelWithdrawalGuard = [
   (req, res, next) => {
     if (isManager(req)) return next();
@@ -126,7 +123,7 @@ const cancelWithdrawalGuard = [
 
     if (
       userCustomerId &&
-      ["CNT", "VIS", "CONTEMP", "VISITOR", "CONT"].includes(userCtype)
+      WALLET_CUST_TYPES.includes(userCtype)
     ) {
       return next();
     }

@@ -461,7 +461,7 @@ describe("Day Menu Module: Dynamic Lifecycle & Multi-Customer-Type Published Pri
           ],
         });
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(201);
       expect(res.body.SUCCESS).toBe(true);
       expect(Array.isArray(res.body.DATA)).toBe(true);
       expect(res.body.DATA.length).toBe(1);
@@ -506,7 +506,7 @@ describe("Day Menu Module: Dynamic Lifecycle & Multi-Customer-Type Published Pri
           DAYS: daysPayload,
         });
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(201);
       expect(res.body.SUCCESS).toBe(true);
       expect(Array.isArray(res.body.DATA)).toBe(true);
       expect(res.body.DATA.length).toBe(7);

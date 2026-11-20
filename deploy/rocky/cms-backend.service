@@ -1,0 +1,33 @@
+# ==============================================================================
+# ISRO CMS — Backend Systemd Service Unit
+# Location: /etc/systemd/system/cms-backend.service
+# ==============================================================================
+
+[Unit]
+Description=ISRO Canteen Management System (Canteen Mitra) Express API Backend
+After=network.target mysqld.service
+Wants=mysqld.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/cms/backend
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5s
+
+# Environment configuration
+Environment=NODE_ENV=production
+EnvironmentFile=-/opt/cms/backend/.env
+
+# High concurrency file descriptor & process limits for Rocky Linux
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Process isolation & security
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cms-backend
+
+[Install]
+WantedBy=multi-user.target

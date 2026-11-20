@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { CATEGORY_LABELS } from '../../routes/routeConfig'
 import { useAuth } from '../../hooks/useAuth'
 import {

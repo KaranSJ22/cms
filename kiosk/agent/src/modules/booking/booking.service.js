@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import * as BookingRepository from "./booking.repository.js";
 import * as KioskRepository from "../kiosk/kiosk.repository.js";
+import * as ServingRepository from "../serving/serving.repository.js";
 import { centralClient } from "../sync/sync.client.js";
 import { BadRequestError, NotFoundError } from "../../common/errors/appError.js";
 import { env } from "../../config/env.js";
@@ -229,11 +230,53 @@ export const cancelBooking = async (data) => {
       message: res.data?.MESSAGE || "Booking cancelled and refunded successfully",
     };
   } catch (err) {
-    const errMsg =
-      err.response?.data?.MESSAGE ||
-      err.response?.data?.message ||
-      err.message ||
-      "Booking could not be cancelled centrally (kiosk may be offline or booking is already served/cut-off).";
-    throw new BadRequestError(errMsg);
+    // If central rejected with a 4xx business error (already served, past cut-off, etc.), propagate to user
+    const statusCode = err.response?.status;
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      const serverMsg = err.response?.data?.MESSAGE || err.response?.data?.message;
+      throw new BadRequestError(serverMsg || "Booking could not be cancelled centrally");
+    }
+
+    logger.warn(
+      { err: err.message, bookingId, customerId },
+      "Central self-service cancel failed or offline; falling back to SQLite Outbox"
+    );
+
+    // 3. OFFLINE FALLBACK:
+    // Check if the booking exists in local active pre-bookings or today's manifest
+    const activeRow = BookingRepository.findActivePreBookingById(customerId, bookingId);
+    const todayRow = !activeRow && !isNaN(Number(bookingId)) ? ServingRepository.findTodayBookingById(Number(bookingId)) : null;
+
+    if (!activeRow && !todayRow) {
+      throw new NotFoundError(
+        `Booking #${bookingId} was not found in local cache to cancel offline.`
+      );
+    }
+
+    // Remove active pre-booking guard or update today's manifest in SQLite
+    if (activeRow) {
+      BookingRepository.removeCachedActivePreBooking(customerId, bookingId);
+    }
+    if (todayRow) {
+      ServingRepository.cancelAndRefundTodayBookingLocally(Number(bookingId));
+    }
+
+    // Enqueue CANCEL event into outbox_serving_events for uplink sync
+    const eventUuid = crypto.randomUUID();
+    ServingRepository.queueCancelOutboxEvent(eventUuid, {
+      bookingId: isNaN(Number(bookingId)) ? bookingId : Number(bookingId),
+      customerId,
+      cancelledBy: customerId,
+      cancelReason: `Cancelled offline by Employee at Kiosk [${env.KIOSK_CODE}]`,
+      kioskCode: env.KIOSK_CODE,
+      timestamp: new Date().toISOString(),
+    });
+
+    return {
+      bookingId,
+      cancelled: true,
+      isOfflineRecord: true,
+      message: "Booking cancelled offline. Cancellation will sync to server when connection resumes.",
+    };
   }
 };

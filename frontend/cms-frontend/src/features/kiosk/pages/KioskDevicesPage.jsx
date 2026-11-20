@@ -50,7 +50,6 @@ function getDeviceHeartbeatStatus(lastHeartbeatAt) {
 export default function KioskDevicesPage() {
   const [devices, setDevices] = useState([]);
   const [canteens, setCanteens] = useState([]);
-  const [telemetry, setTelemetry] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -83,15 +82,13 @@ export default function KioskDevicesPage() {
       else setLoading(true);
       setError(null);
 
-      const [deviceList, canteenList, telemetryData] = await Promise.all([
+      const [deviceList, canteenList] = await Promise.all([
         kioskDeviceService.getDevices(),
         canteenService.getCanteens(),
-        kioskDeviceService.getTelemetry().catch(() => null),
       ]);
 
       setDevices(deviceList);
       setCanteens(canteenList);
-      setTelemetry(telemetryData);
     } catch (err) {
       console.error('Failed to load kiosk device fleet:', err);
       setError(err.response?.data?.MESSAGE || 'Failed to load kiosk hardware device fleet.');

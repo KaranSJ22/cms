@@ -1,12 +1,22 @@
 import { getResourceCanteenId } from "../modules/canteen/canteen.service.js";
-
+import {
+  hasSystemRole,
+  hasAnyCanteenRole,
+  hasCanteenRoleFor,
+  canAccessCanteen,
+  getUserCanteenIds,
+  getDefaultCanteenId,
+  isSysAdmin
+} from "../utils/roles.js";
 export { getResourceCanteenId };
 
-const sendForbidden = (res, message) =>
+const sendForbidden = (req, res, message) =>
   res.status(403).json({
     SUCCESS: false,
     MESSAGE: message,
+    CORRELATION_ID: req?.id || null,
   });
+
 
 export const authorizeSystemRoles = (...allowedRoles) => {
   const flatRoles = allowedRoles.flat();
@@ -15,17 +25,14 @@ export const authorizeSystemRoles = (...allowedRoles) => {
       return res.status(401).json({
         SUCCESS: false,
         MESSAGE: "Authentication required",
+        CORRELATION_ID: req.id || null,
       });
     }
 
-    const userSysRoles = req.user.SYSTEMROLES || [];
-    if ((req.user.LOGINID === "admin" || req.user.USERID === 1) && !userSysRoles.includes("SYSADM")) {
-      userSysRoles.push("SYSADM");
-    }
-    const hasSysAccess = userSysRoles.some((role) => flatRoles.includes(role));
+    const hasSysAccess = hasSystemRole(req.user, flatRoles);
 
     if (!hasSysAccess) {
-      return sendForbidden(res, "You do not have permission to access this resource");
+      return sendForbidden(req, res, "You do not have permission to access this resource");
     }
 
     next();
@@ -57,6 +64,7 @@ export const authorizeCanteenRoles = (
         return res.status(401).json({
           SUCCESS: false,
           MESSAGE: "Authentication required",
+          CORRELATION_ID: req.id || null,
         });
       }
 
@@ -67,19 +75,13 @@ export const authorizeCanteenRoles = (
         return res.status(400).json({
           SUCCESS: false,
           MESSAGE: "A valid canteen ID is required for this operation",
+          CORRELATION_ID: req.id || null,
         });
       }
-
-      const hasAccess =
-        (req.user.SYSTEMROLES || []).includes("SYSADM") ||
-        (req.user.CANTEENROLES || []).some(
-          (assignment) =>
-            assignment.CANTEENID === canteenId &&
-            allowedRoles.includes(assignment.ROLECODE)
-        );
+      const hasAccess = canAccessCanteen(req.user, canteenId, allowedRoles);
 
       if (!hasAccess) {
-        return sendForbidden(res, "You are not assigned to this canteen for this operation");
+        return sendForbidden(req, res, "You are not assigned to this canteen for this operation");
       }
 
       req.canteenId = canteenId;
@@ -101,18 +103,13 @@ export const authorizeAnyCanteenRole = (...allowedRoles) => {
       return res.status(401).json({
         SUCCESS: false,
         MESSAGE: "Authentication required",
+        CORRELATION_ID: req.id || null,
       });
     }
 
-    const isSysAdmin = (req.user.SYSTEMROLES || []).includes("SYSADM");
-    const hasAccess =
-      isSysAdmin ||
-      (req.user.CANTEENROLES || []).some((assignment) =>
-        flatRoles.includes(assignment.ROLECODE)
-      );
-
+    const hasAccess = isSysAdmin(req.user) || hasAnyCanteenRole(req.user, flatRoles);
     if (!hasAccess) {
-      return sendForbidden(res, "You do not have permission for this operation in any canteen");
+      return sendForbidden(req, res, "You do not have permission for this operation in any canteen");
     }
 
     next();

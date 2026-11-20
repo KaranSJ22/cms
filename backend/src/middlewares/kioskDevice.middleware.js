@@ -56,10 +56,14 @@ export async function resolveKioskFromIp(ip) {
       kioskCache.set(ip, { data, expiresAt: now + CACHE_TTL_MS });
       return data;
     }
+
+    // Cache negative lookup so non-kiosk clients (web browsers, laptops) do not query DB on every request
+    kioskCache.set(ip, { data: null, expiresAt: now + CACHE_TTL_MS });
     return null;
   } catch (err) {
-    // If client IP validation signal from DB procedure, return null
+    // If client IP validation signal from DB procedure, return null and cache negative result
     if (err.sqlState === "45000") {
+      kioskCache.set(ip, { data: null, expiresAt: now + CACHE_TTL_MS });
       return null;
     }
     logger.error({ ip, err }, "Operational failure identifying kiosk device from database");

@@ -8,9 +8,6 @@ import { UnauthorizedError } from "../../common/errors/appError.js";
 
 const generateLoginResponse = (user, CONSUMERROLES, CANTEENROLES) => {
   const systemRoles = CONSUMERROLES.map((role) => role.ROLECODE);
-  if ((user.LOGINID === "admin" || user.USERID === 1) && !systemRoles.includes("SYSADM")) {
-    systemRoles.push("SYSADM");
-  }
 
   const canteenRoles = CANTEENROLES.map((role) => ({
     CANTEENID: Number(role.CANTEENID),
@@ -25,7 +22,7 @@ const generateLoginResponse = (user, CONSUMERROLES, CANTEENROLES) => {
 
   const tokenPayload = {
     USERID: user.USERID,
-    LOGINID: user.LOGINID, 
+    LOGINID: user.LOGINID,
     CUSTOMERID: user.CUSTOMERID || null,
     CTYPECODE: user.CTYPECODE || null,
     DEFAULTCANTEENID: defaultCanteenId,

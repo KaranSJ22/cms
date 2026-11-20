@@ -10,6 +10,13 @@ import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import * as servicesApi from "../../services/api/servicesApi";
 import { getActiveCanteens, getDaySlots, getDaySlot, createDaySlot, updateDaySlot } from "../../dayslot/api/daySlotsApi";
 import { holidayApi } from "../../holidays/api/holidayApi";
+import {
+  ROLES,
+  isSysAdmin,
+  hasAnyCanteenRole,
+  canAccessCanteen,
+  filterAccessibleCanteens,
+} from "../../../utils/roles";
 
 export default function DayMenuPlannerPage() {
   const { user } = useAuth();
@@ -78,11 +85,9 @@ export default function DayMenuPlannerPage() {
   const [isResolving, setIsResolving] = useState(false);
 
   // Permissions & Roles
-  const userCanteenRole = (user?.CANTEENROLES || []).find(r => r.CANTEENID === Number(selectedCanteen))?.ROLECODE;
-  const isSysAdmin = (user?.SYSTEMROLES || []).includes('SYSADM');
-  const hasAnyManagerRole = (user?.CANTEENROLES || []).some(r => r.ROLECODE === 'CNTMGR' || r.ROLECODE === 'CTNMGR');
-  const canReviewApprovals = hasAnyManagerRole || isSysAdmin;
-  const isManager = userCanteenRole === 'CNTMGR' || userCanteenRole === 'CTNMGR' || isSysAdmin;
+  const isSysAdminUser = isSysAdmin(user);
+  const canReviewApprovals = isSysAdminUser || hasAnyCanteenRole(user, ROLES.CNTMGR);
+  const isManager = canAccessCanteen(user, selectedCanteen, ROLES.CNTMGR);
 
   // Build holiday map { 'YYYY-MM-DD': holidayName }
   const holidayMap = useMemo(() => {
@@ -108,15 +113,7 @@ export default function DayMenuPlannerPage() {
           holidayApi.getHolidays({ year: new Date().getFullYear() }).catch(() => ({ data: [] })),
         ]);
         
-        // Filter canteens to only those the user has a role in
-        const userCanteenIds = (user?.CANTEENROLES || []).map(r => r.CANTEENID);
-        const hasAdminRole = (user?.SYSTEMROLES || []).includes('SYSADM');
-        
-        let filteredCanteens = canteenData || [];
-        if (!hasAdminRole) {
-          filteredCanteens = filteredCanteens.filter(c => userCanteenIds.includes(c.CANTEENID));
-        }
-        
+        const filteredCanteens = filterAccessibleCanteens(user, canteenData || []);
         setCanteens(filteredCanteens);
         setServices((serviceData || []).filter((s) => s.STATUSCODE === "ACT"));
 

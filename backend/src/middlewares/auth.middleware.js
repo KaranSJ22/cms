@@ -34,6 +34,7 @@ export const authenticate = (req, res, next) => {
       return res.status(401).json({
         SUCCESS: false,
         MESSAGE: "Authentication token missing",
+        CORRELATION_ID: req.id || null,
       });
     }
 
@@ -56,6 +57,7 @@ export const authenticate = (req, res, next) => {
     return res.status(401).json({
       SUCCESS: false,
       MESSAGE: "Invalid or expired token",
+      CORRELATION_ID: req.id || null,
     });
   }
 };

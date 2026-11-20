@@ -4,6 +4,7 @@ import { getServices } from "../../services/api/servicesApi";
 import { getActiveCanteens } from "../../dayslot/api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
 import { formatINR } from "../../../utils/formatters";
+import { filterAccessibleCanteens } from "../../../utils/roles";
 
 export default function BookingsMonitorPage() {
   const { user, activeCanteenId, setActiveCanteenId } = useAuth();
@@ -52,12 +53,7 @@ export default function BookingsMonitorPage() {
     getActiveCanteens()
       .then((data) => {
         const list = Array.isArray(data) ? data : [];
-        const userCanteenIds = (user?.CANTEENROLES || []).map((r) => r.CANTEENID);
-        const hasAdminRole = (user?.SYSTEMROLES || []).includes("SYSADM");
-
-        const allowed = hasAdminRole
-          ? list
-          : list.filter((c) => userCanteenIds.includes(c.CANTEENID));
+        const allowed = filterAccessibleCanteens(user, list);
 
         setCanteens(allowed);
 

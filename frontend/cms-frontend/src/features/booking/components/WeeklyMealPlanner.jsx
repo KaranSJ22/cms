@@ -24,7 +24,6 @@ export default function WeeklyMealPlanner() {
     selectedCanteen,
     setSelectedCanteen,
     availableServices,
-    selectedServiceId,
     setSelectedServiceId,
     activeServiceId,
     activeServiceName,

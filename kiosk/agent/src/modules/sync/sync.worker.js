@@ -32,11 +32,11 @@ const runUplinkCycle = async () => {
   if (!isUplinkRunning) {
     isUplinkRunning = true;
     try {
-      // 1. Flush queued outbox bookings
-      await SyncService.pushOutboxBatch();
+      // 1. Flush queued outbox bookings (drain up to 6 chunks = 150 items)
+      await SyncService.drainOutboxBatch();
 
-      // 2. Flush queued outbox serving events
-      await SyncService.pushServingEventsBatch();
+      // 2. Flush queued outbox serving events (drain up to 6 chunks = 300 items)
+      await SyncService.drainServingEventsBatch();
 
       // 3. Emit hardware heartbeat
       await SyncService.sendHeartbeatTelemetry({

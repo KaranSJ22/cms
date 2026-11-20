@@ -10,6 +10,7 @@ import {
   getDayMenusByIds as getDayMenusByIdsRepo,
   bulkCreateMenuForWeek as bulkCreateMenuForWeekRepo,
 } from "./daymenu.repository.js";
+import { ROLES, canAccessCanteen } from "../../utils/roles.js";
 import { BadRequestError, ForbiddenError } from "../../common/errors/appError.js";
 
 // Canonical Status & Approval State IDs (matching CMS_STATUS)
@@ -124,16 +125,7 @@ export const bulkCreateDayMenu = async (payload, userOrId) => {
     );
   }
 
-  const isSysAdmin =
-    (user.SYSTEMROLES || []).includes("SYSADM") ||
-    user.LOGINID === "admin" ||
-    user.USERID === 1;
-
-  const isManager =
-    isSysAdmin ||
-    (user.CANTEENROLES || []).some(
-      (r) => Number(r.CANTEENID) === Number(CANTEENID) && r.ROLECODE === "CNTMGR"
-    );
+  const isManager = canAccessCanteen(user, CANTEENID, ROLES.CNTMGR);
 
   const action = String(ACTION).toUpperCase();
 
@@ -156,8 +148,8 @@ export const bulkCreateDayMenu = async (payload, userOrId) => {
     serviceId: SERVICEID,
     startDate: STARTDATE,
     startTime: STARTTIME,
-    endTime:   ENDTIME,
-    days:      DAYS,
+    endTime: ENDTIME,
+    days: DAYS,
     createdBy,
     targetApprStatus,
     action,

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import * as servicesApi from "../../services/api/servicesApi";
 import { getActiveCanteens } from "../api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
+import { filterAccessibleCanteens } from "../../../utils/roles";
 
 export default function DaySlotForm({
   initialData = null,
@@ -49,15 +50,7 @@ export default function DaySlotForm({
           servicesApi.getServices(),
         ]);
         
-        // Filter canteens to only those the user has a role in
-        const userCanteenIds = (user?.CANTEENROLES || []).map(r => r.CANTEENID);
-        const hasAdminRole = (user?.SYSTEMROLES || []).includes('ADMIN');
-        
-        let filteredCanteens = canteenData || [];
-        if (!hasAdminRole) {
-          filteredCanteens = filteredCanteens.filter(c => userCanteenIds.includes(c.CANTEENID));
-        }
-        
+        const filteredCanteens = filterAccessibleCanteens(user, canteenData || []);
         setCanteens(filteredCanteens);
         
         // Filter only active services

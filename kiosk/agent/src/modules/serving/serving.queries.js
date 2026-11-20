@@ -6,7 +6,7 @@ export const SERVING_QUERIES = {
   // Look up today's meal booking by RFID UID, Employee Code/Login ID, or Book No
   FIND_TODAY_BOOKING: `
     SELECT * FROM cached_today_bookings
-    WHERE (UPPER(rfid_uid) = ? OR UPPER(login_id) = ? OR UPPER(book_no) = ?)
+    WHERE (rfid_uid = ? OR login_id = ? OR book_no = ?)
     ORDER BY CASE WHEN status_code = 'CRT' THEN 0 ELSE 1 END ASC, book_id DESC
     LIMIT 1
   `,
@@ -39,12 +39,32 @@ export const SERVING_QUERIES = {
     WHERE book_id = ?
   `,
 
+  // Look up today's booking by numeric book_id
+  FIND_TODAY_BOOKING_BY_ID: `
+    SELECT * FROM cached_today_bookings
+    WHERE book_id = ?
+    LIMIT 1
+  `,
+
+  // Refund local wallet balance for cancelled today booking
+  REFUND_WALLET: `
+    UPDATE cached_wallets
+    SET balance = balance + ?
+    WHERE customer_id = ?
+  `,
+
+  // Queue offline cancellation event into outbox
+  INSERT_CANCEL_OUTBOX_EVENT: `
+    INSERT INTO outbox_serving_events (event_uuid, event_type, payload_json, created_at, sync_status)
+    VALUES (?, 'CANCEL', ?, datetime('now'), 'PENDING')
+  `,
+
   // Resolve walk-in customer profile and cached wallet balance
   FIND_WALKIN_CUSTOMER_WALLET: `
     SELECT c.*, COALESCE(w.balance, 0.0) AS wallet_balance
     FROM cached_customers c
     LEFT JOIN cached_wallets w ON w.customer_id = c.customer_id
-    WHERE UPPER(c.rfid_uid) = ? OR UPPER(c.login_id) = ? OR c.customer_id = ?
+    WHERE c.rfid_uid = ? OR c.login_id = ? OR c.customer_id = ?
     LIMIT 1
   `,
 

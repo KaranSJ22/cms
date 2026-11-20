@@ -1,14 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
-import { usePermissions } from '../../../hooks/usePermissions';
-import { getDefaultTab } from '../../../routes/routeConfig';
 
 export default function SsoCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { ssoLogin } = useAuth();
-  const perms = usePermissions();
 
   const [status, setStatus] = useState('processing'); // 'processing' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState('');
@@ -29,7 +26,7 @@ export default function SsoCallbackPage() {
 
     async function authenticate() {
       try {
-        const userData = await ssoLogin(token);
+        await ssoLogin(token);
         setStatus('success');
 
         // Allow user to briefly see the success animation before entering

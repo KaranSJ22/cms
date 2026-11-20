@@ -1,6 +1,6 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendSuccess } from "../../utils/apiResponse.js";
-
+import { ROLES, isSysAdmin, getUserCanteenIds } from "../../utils/roles.js";
 import {
   getWorkspace,
   updateMenuItems,
@@ -57,13 +57,10 @@ export const rejectDayMenuController = asyncHandler(async (req, res) => {
 
 export const getPendingDayMenusController = asyncHandler(async (req, res) => {
   const canteenId = req.query.canteenId ? Number(req.query.canteenId) : null;
-  const isSysAdmin = (req.user.SYSTEMROLES || []).includes("SYSADM");
-  const userCanteens = (req.user.CANTEENROLES || [])
-    .filter((r) => r.ROLECODE === "CNTMGR" || r.ROLECODE === "CTNMGR")
-    .map((r) => r.CANTEENID);
-
+  const isAdmin = isSysAdmin(req.user);
+  const userCanteens = getUserCanteenIds(req.user, ROLES.CNTMGR, ROLES.CNTAST);
   let data = await fetchPendingDayMenus(canteenId);
-  if (!isSysAdmin && !canteenId) {
+  if (!isAdmin && !canteenId) {
     data = (data || []).filter((item) => userCanteens.includes(item.CANTEENID));
   }
   return sendSuccess(res, data, "Pending day menus fetched successfully");
@@ -90,7 +87,7 @@ export const bulkCreateDayMenuController = asyncHandler(async (req, res) => {
     action === "DRAFT"
       ? "7-day bulk menu saved as draft successfully"
       : action === "SUBMIT"
-      ? "7-day bulk menu submitted for manager approval successfully"
-      : "7-day bulk menu published successfully";
+        ? "7-day bulk menu submitted for manager approval successfully"
+        : "7-day bulk menu published successfully";
   return sendSuccess(res, data, message, 201);
 });

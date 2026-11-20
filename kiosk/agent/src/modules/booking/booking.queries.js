@@ -85,4 +85,18 @@ export const BOOKING_QUERIES = {
     DELETE FROM cached_active_prebookings
     WHERE customer_id = ? AND token_no = ?
   `,
+
+  // Look up cached active pre-booking by booking ID or token number
+  FIND_CACHED_ACTIVE_NUMERIC: `
+    SELECT * FROM cached_active_prebookings
+    WHERE customer_id = ? AND (book_id = ? OR token_no = ?)
+    LIMIT 1
+  `,
+
+  // Look up cached active pre-booking by token number string
+  FIND_CACHED_ACTIVE_STRING: `
+    SELECT * FROM cached_active_prebookings
+    WHERE customer_id = ? AND token_no = ?
+    LIMIT 1
+  `,
 };

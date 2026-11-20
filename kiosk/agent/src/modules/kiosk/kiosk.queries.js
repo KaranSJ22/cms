@@ -6,16 +6,16 @@ export const KIOSK_QUERIES = {
   // Look up customer by RFID UID or Login ID
   FIND_CUSTOMER_BY_IDENTIFIER: `
     SELECT * FROM cached_customers
-    WHERE UPPER(rfid_uid) = ?
-       OR UPPER(login_id) = ?
+    WHERE rfid_uid = ?
+       OR login_id = ?
     LIMIT 1
   `,
 
   // Look up customer by RFID UID, Login ID, or numeric Customer ID
   FIND_CUSTOMER_BY_ID_OR_IDENTIFIER: `
     SELECT * FROM cached_customers
-    WHERE UPPER(rfid_uid) = ?
-       OR UPPER(login_id) = ?
+    WHERE rfid_uid = ?
+       OR login_id = ?
        OR customer_id = ?
     LIMIT 1
   `,

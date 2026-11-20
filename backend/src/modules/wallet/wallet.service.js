@@ -7,6 +7,14 @@ import {
   NotFoundError,
   ForbiddenError,
 } from "../../common/errors/appError.js";
+import {
+  ROLES,
+  WALLET_ROLES,
+  WALLET_CUST_TYPES,
+  hasCanteenRoleFor,
+  getUserCanteenIds,
+  getDefaultCanteenId,
+} from "../../utils/roles.js";
 
 export class WalletService {
   /**
@@ -19,7 +27,7 @@ export class WalletService {
       throw new NotFoundError(`No employee or customer record found matching "${identifier}"`);
     }
 
-    const isEligible = ["CNT", "VIS"].includes(customer.CTYPECODE);
+    const isEligible = WALLET_CUST_TYPES.includes(customer.CTYPECODE);
     const isPermanent = customer.CTYPECODE === "PRM";
 
     const wallet = await walletRepo.getWallet(customer.CUSTOMERID);
@@ -73,12 +81,7 @@ export class WalletService {
     user
   ) {
     // 1. Verify Canteen Manager Authority
-    const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
-    const canManageCanteen = (user?.CANTEENROLES || []).some(
-      (r) => r.ROLECODE === "CNTMGR" && Number(r.CANTEENID) === Number(canteenId)
-    );
-
-    if (!isSysAdmin && !canManageCanteen) {
+    if (!hasCanteenRoleFor(user, canteenId, ROLES.CNTMGR)) {
       throw new ForbiddenError(
         "You are not authorized as Canteen Manager for the selected canteen"
       );
@@ -92,13 +95,17 @@ export class WalletService {
     const cust = await findCustomerByIdentifier(customerId);
     if (!cust) throw new NotFoundError("Customer not found or inactive");
 
+    if (!WALLET_CUST_TYPES.includes(cust.CTYPECODE)) {
+      throw new BadRequestError("Only contract employees and visitors are eligible for wallet top-up");
+    }
+
     const topupAmount = Number(amount);
     if (topupAmount <= 0) {
       throw new BadRequestError("Top-up amount must be greater than zero");
     }
 
     // Rule: Contract employees have ₹100 minimum; Visitors have no minimum (can pay exact amount)
-    if (cust.CTYPECODE === "CNT" && topupAmount < 100.0) {
+    if (["CNT", "CONTEMP", "CONT"].includes(cust.CTYPECODE) && topupAmount < 100.0) {
       throw new BadRequestError(
         "Contract employee top-up amount must be at least ₹100.00"
       );
@@ -160,19 +167,26 @@ export class WalletService {
    * List wallet transactions with optional pagination metadata.
    */
   static async listTransactions(customerId, fromDate, toDate, page = null, pageSize = null) {
+    if (fromDate && toDate && fromDate > toDate) {
+      throw new BadRequestError("fromDate cannot be greater than toDate");
+    }
+
+    const effectivePage = page ? Math.max(1, Number(page)) : 1;
+    const effectivePageSize = pageSize ? Math.min(Math.max(1, Number(pageSize)), 100) : 20;
+
     const rows = await walletRepo.listWalletTransactions(
       customerId,
       fromDate,
       toDate,
-      page,
-      pageSize
+      page ? effectivePage : null,
+      pageSize ? effectivePageSize : null
     );
 
     if (page && pageSize) {
       const totalRows = Number(rows[0]?.TOTALROWS || 0);
-      const limit = Number(rows[0]?.PAGESIZE || pageSize || 20);
+      const limit = Number(rows[0]?.PAGESIZE || effectivePageSize || 20);
       const totalPages = Number(rows[0]?.TOTALPAGES || (totalRows > 0 ? Math.ceil(totalRows / limit) : 1));
-      const currentPage = Number(rows[0]?.CURRENTPAGE || page || 1);
+      const currentPage = Number(rows[0]?.CURRENTPAGE || effectivePage || 1);
 
       return {
         rows,
@@ -196,6 +210,12 @@ export class WalletService {
     const cust = await findCustomerByIdentifier(customerId);
     if (!cust) throw new NotFoundError("Customer not found or inactive");
 
+    if (!WALLET_CUST_TYPES.includes(cust.CTYPECODE)) {
+      throw new ForbiddenError(
+        "Only contract employees and visitors are eligible for wallet withdrawals"
+      );
+    }
+
     if (["CNT", "CONTEMP", "CONT"].includes(cust.CTYPECODE)) {
       if (!cust.DEFAULTCANTEENID) {
         throw new BadRequestError(
@@ -217,29 +237,19 @@ export class WalletService {
    * Validates acting manager is authorized for the employee's default canteen.
    */
   static async approveWithdrawal(walletWdId, processedBy, paymentMethod, refNo, remarks, user = null) {
-    const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
-    if (!isSysAdmin && user) {
-      let targetCanteenId = await getResourceCanteenId("WALLETWD", walletWdId);
-      if (!targetCanteenId) {
-        // Fallback for visitors who do not have an assigned default canteen in CMS_CONTEMP
-        targetCanteenId =
-          user.CANTEENROLES?.find((r) => r.ISDEFAULT)?.CANTEENID ||
-          user.CANTEENROLES?.[0]?.CANTEENID ||
-          null;
-      }
-      if (!targetCanteenId) {
-        throw new BadRequestError("Withdrawal request has no valid default canteen routing");
-      }
-      const hasCanteenAccess = (user?.CANTEENROLES || []).some(
-        (r) =>
-          ["CNTMGR", "CNTAST", "CMGR"].includes(r.ROLECODE) &&
-          Number(r.CANTEENID) === Number(targetCanteenId)
+    if (!user) {
+      throw new ForbiddenError("Authentication required to approve withdrawal");
+    }
+
+    const targetCanteenId = await getResourceCanteenId("WALLETWD", walletWdId);
+    if (!targetCanteenId) {
+      throw new BadRequestError("Withdrawal request has no valid default canteen routing");
+    }
+
+    if (!hasCanteenRoleFor(user, targetCanteenId, ROLES.CNTMGR)) {
+      throw new ForbiddenError(
+        "You are only authorized to approve withdrawals for your assigned canteen"
       );
-      if (!hasCanteenAccess) {
-        throw new ForbiddenError(
-          "You are only authorized to approve withdrawals for your assigned default canteen"
-        );
-      }
     }
 
     return await walletRepo.approveWalletWithdrawal(
@@ -256,44 +266,49 @@ export class WalletService {
    * Validates acting manager is authorized for the employee's default canteen.
    */
   static async rejectWithdrawal(walletWdId, processedBy, remarks, user = null) {
-    const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
-    if (!isSysAdmin && user) {
-      let targetCanteenId = await getResourceCanteenId("WALLETWD", walletWdId);
-      if (!targetCanteenId) {
-        // Fallback for visitors who do not have an assigned default canteen in CMS_CONTEMP
-        targetCanteenId =
-          user.CANTEENROLES?.find((r) => r.ISDEFAULT)?.CANTEENID ||
-          user.CANTEENROLES?.[0]?.CANTEENID ||
-          null;
-      }
-      if (!targetCanteenId) {
-        throw new BadRequestError("Withdrawal request has no valid default canteen routing");
-      }
-      const hasCanteenAccess = (user?.CANTEENROLES || []).some(
-        (r) =>
-          ["CNTMGR", "CNTAST", "CMGR"].includes(r.ROLECODE) &&
-          Number(r.CANTEENID) === Number(targetCanteenId)
+    if (!user) {
+      throw new ForbiddenError("Authentication required to reject withdrawal");
+    }
+
+    const targetCanteenId = await getResourceCanteenId("WALLETWD", walletWdId);
+    if (!targetCanteenId) {
+      throw new BadRequestError("Withdrawal request has no valid default canteen routing");
+    }
+
+    if (!hasCanteenRoleFor(user, targetCanteenId, ROLES.CNTMGR)) {
+      throw new ForbiddenError(
+        "You are only authorized to reject withdrawals for your assigned canteen"
       );
-      if (!hasCanteenAccess) {
-        throw new ForbiddenError(
-          "You are only authorized to reject withdrawals for your assigned default canteen"
-        );
-      }
     }
 
     return await walletRepo.rejectWalletWithdrawal(walletWdId, processedBy, remarks);
   }
 
   /**
-   * Cancel a withdrawal request by customer.
+   * Cancel a withdrawal request by customer or authorized canteen manager.
    */
-  static async cancelWithdrawal(walletWdId, customerId, remarks) {
+  static async cancelWithdrawal(walletWdId, customerId, remarks, user = null) {
+    if (!customerId) {
+      if (!user) {
+        throw new ForbiddenError("Authentication required for manager cancellation");
+      }
+      const targetCanteenId = await getResourceCanteenId("WALLETWD", walletWdId);
+      if (!targetCanteenId) {
+        throw new BadRequestError("Withdrawal request has no valid default canteen routing");
+      }
+      if (!hasCanteenRoleFor(user, targetCanteenId, ROLES.CNTMGR)) {
+        throw new ForbiddenError(
+          "You are only authorized to cancel withdrawals for your assigned canteen"
+        );
+      }
+    }
+
     return await walletRepo.cancelWalletWithdrawal(walletWdId, customerId, remarks);
   }
 
   /**
    * List withdrawal requests.
-   * Scoped to customer (employee view), assigned canteen (manager view), or all (SYSADM).
+   * Scoped to customer (employee view) or assigned canteen (canteen manager view).
    */
   static async listWithdrawals(customerId = null, status = null, canteenId = null, user = null) {
     // If customerId is provided, caller is an employee fetching their own request history
@@ -301,32 +316,25 @@ export class WalletService {
       return await walletRepo.listWalletWithdrawals(customerId, status, null);
     }
 
-    // Manager / Staff / Admin queue
-    const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
+    // Manager queue (No SYSADM allowed in wallet module)
+    if (!user) {
+      throw new ForbiddenError("Authentication required to view withdrawal queue");
+    }
+
+    const managerCanteens = getUserCanteenIds(user, ROLES.CNTMGR);
+    if (managerCanteens.length === 0) {
+      throw new ForbiddenError("You are not authorized as canteen manager for any canteen");
+    }
+
     let effectiveCanteenId = canteenId ? Number(canteenId) : null;
-
-    if (!isSysAdmin && user) {
-      const userCanteenRoles = user?.CANTEENROLES || [];
-      const managerCanteens = userCanteenRoles
-        .filter((r) => ["CNTMGR", "CNTAST", "CMGR"].includes(r.ROLECODE))
-        .map((r) => Number(r.CANTEENID));
-
-      if (managerCanteens.length === 0) {
-        throw new ForbiddenError("You are not authorized as canteen staff/manager for any canteen");
-      }
-
-      if (effectiveCanteenId) {
-        if (!managerCanteens.includes(effectiveCanteenId)) {
-          throw new ForbiddenError(
-            "You are not authorized to view withdrawal requests for the selected canteen"
-          );
-        }
-      } else {
-        const defaultRole = userCanteenRoles.find(
-          (r) => r.ISDEFAULT && managerCanteens.includes(Number(r.CANTEENID))
+    if (effectiveCanteenId) {
+      if (!managerCanteens.includes(effectiveCanteenId)) {
+        throw new ForbiddenError(
+          "You are not authorized to view withdrawal requests for the selected canteen"
         );
-        effectiveCanteenId = defaultRole ? Number(defaultRole.CANTEENID) : managerCanteens[0];
       }
+    } else {
+      effectiveCanteenId = getDefaultCanteenId(user, [ROLES.CNTMGR]) || managerCanteens[0];
     }
 
     return await walletRepo.listWalletWithdrawals(null, status, effectiveCanteenId);

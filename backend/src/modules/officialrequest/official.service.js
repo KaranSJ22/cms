@@ -10,6 +10,7 @@ import {
   getNowIST,
   toMySQLDateTime,
 } from "../../utils/dateTime.js";
+import { ROLES, STAFF_ROLES, hasCanteenRoleFor, canAccessCanteen } from "../../utils/roles.js";
 import * as officialRepo from "./official.repository.js";
 
 // Status IDs corresponding to CMS_STATUS seed
@@ -228,9 +229,7 @@ export const processManagerAction = async ({ bookingId, action, rejReason, manag
   }
 
   // Check manager canteen authorization
-  const isAuthorized = (canteenRoles || []).some(
-    (r) => r.CANTEENID === booking.CANTEENID && r.ROLECODE === "CNTMGR"
-  );
+  const isAuthorized = hasCanteenRoleFor({ CANTEENROLES: canteenRoles }, booking.CANTEENID, ROLES.CNTMGR);
   if (!isAuthorized) {
     throw new ForbiddenError("You are not authorized to manage bookings for this canteen");
   }
@@ -338,14 +337,8 @@ export const updateBookingFulfillmentService = async (bookingId, status, user) =
   }
 
   // Ensure user has role for this canteen if not admin
-  const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
-  if (!isSysAdmin) {
-    const userCanteenIds = (user?.CANTEENROLES || [])
-      .filter((r) => ["CNTMGR", "CNTAST", "CNTSTF"].includes(r.ROLECODE || r.ROLENAME))
-      .map((r) => r.CANTEENID);
-    if (!userCanteenIds.includes(booking.CANTEENID)) {
-      throw new ForbiddenError("You are not authorized to update fulfillment for this canteen");
-    }
+  if (!canAccessCanteen(user, booking.CANTEENID, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not authorized to update fulfillment for this canteen");
   }
 
   return await officialRepo.updateBookingFulfillment(bookingId, status, user.USERID);
@@ -353,14 +346,8 @@ export const updateBookingFulfillmentService = async (bookingId, status, user) =
 
 export const updateDishPrepStatusService = async ({ CANTEENID, DATE, MENUITEMID, STATUS }, user) => {
   // Ensure user has role for this canteen if not admin
-  const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
-  if (!isSysAdmin) {
-    const userCanteenIds = (user?.CANTEENROLES || [])
-      .filter((r) => ["CNTMGR", "CNTAST", "CNTSTF"].includes(r.ROLECODE || r.ROLENAME))
-      .map((r) => r.CANTEENID);
-    if (!userCanteenIds.includes(Number(CANTEENID))) {
-      throw new ForbiddenError("You are not authorized to update dish prep status for this canteen");
-    }
+  if (!canAccessCanteen(user, CANTEENID, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not authorized to update dish prep status for this canteen");
   }
 
   return await officialRepo.updateDishPrepStatus(CANTEENID, DATE, MENUITEMID, STATUS, user.USERID);

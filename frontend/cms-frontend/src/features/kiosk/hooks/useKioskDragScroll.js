@@ -15,13 +15,11 @@ export function useKioskDragScroll() {
     let touchStartY = 0;
     let initialTouchScrollTop = 0;
     let isTouching = false;
-    let touchMoved = false;
 
     // 1. Direct Touch Events (for touchscreens)
     const onTouchStart = (e) => {
       if (!e.touches || e.touches.length === 0) return;
       isTouching = true;
-      touchMoved = false;
       touchStartY = e.touches[0].clientY;
       initialTouchScrollTop = el.scrollTop;
     };
@@ -32,7 +30,6 @@ export function useKioskDragScroll() {
       const deltaY = currentY - touchStartY;
 
       if (Math.abs(deltaY) > 4) {
-        touchMoved = true;
         el.scrollTop = initialTouchScrollTop - deltaY;
       }
     };

@@ -71,6 +71,25 @@ export const initializeDatabase = () => {
     // Table doesn't exist yet, schema.sql will create it
   }
 
+  // Ensure case-insensitive and compound indexes are created/rebuilt
+  try {
+    db.exec(`
+      DROP INDEX IF EXISTS ix_cust_rfid;
+      DROP INDEX IF EXISTS ix_cust_login;
+      DROP INDEX IF EXISTS ix_srv_rfid;
+      DROP INDEX IF EXISTS ix_srv_login;
+      CREATE INDEX IF NOT EXISTS ix_cust_rfid ON cached_customers(rfid_uid COLLATE NOCASE);
+      CREATE INDEX IF NOT EXISTS ix_cust_login ON cached_customers(login_id COLLATE NOCASE);
+      CREATE INDEX IF NOT EXISTS ix_srv_rfid ON cached_today_bookings(rfid_uid COLLATE NOCASE);
+      CREATE INDEX IF NOT EXISTS ix_srv_login ON cached_today_bookings(login_id COLLATE NOCASE);
+      CREATE INDEX IF NOT EXISTS ix_srv_bookno ON cached_today_bookings(book_no COLLATE NOCASE);
+      CREATE INDEX IF NOT EXISTS ix_srv_rfid_status ON cached_today_bookings(rfid_uid COLLATE NOCASE, status_code);
+      CREATE INDEX IF NOT EXISTS ix_srv_login_status ON cached_today_bookings(login_id COLLATE NOCASE, status_code);
+    `);
+  } catch {
+    // Tables might not exist yet, schema.sql will create them
+  }
+
   db.exec(schemaSql);
 
   const tables = db

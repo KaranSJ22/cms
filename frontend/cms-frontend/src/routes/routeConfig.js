@@ -6,6 +6,8 @@
  *   OTHER  : EMPLOYEE (derived — any logged-in user with a CUSTOMER record but no canteen roles)
  */
 
+import { WALLET_CUST_TYPES, PERM_CUST_TYPES } from '../utils/roles';
+
 export const ADMIN_NAV = [
   { key: 'kiosk-devices', label: 'Kiosk Terminal Fleet', category: 'admin', icon: 'ComputerDesktopIcon' },
   { key: 'canteen-facilities', label: 'Canteen Facilities', category: 'admin', icon: 'BuildingOffice2Icon' },
@@ -123,34 +125,30 @@ export function getNavTabs(perms, user, customer, badges = {}) {
 
     // Permanent employee tabs (Official booking & approvals)
     const isPermanent =
-      customer?.CTYPECODE === 'PRM' ||
-      customer?.CTYPECODE === 'PERMEMP' ||
-      user?.CTYPECODE === 'PRM' ||
-      (!customer?.CTYPECODE && !perms.isCanteenWorker)
+      PERM_CUST_TYPES.includes(customer?.CTYPECODE) ||
+      PERM_CUST_TYPES.includes(user?.CTYPECODE) ||
+      (!customer?.CTYPECODE && !perms.isCanteenWorker);
 
     if (isPermanent) {
-      base.push(...EMPLOYEE_OFFICIAL_EXTRA)
+      base.push(...EMPLOYEE_OFFICIAL_EXTRA);
     }
 
     // Contract employees & Visitors get a wallet tab
     const isEligibleCustomer =
-      customer?.CTYPECODE === 'CONTEMP' ||
-      customer?.CTYPECODE === 'CNT' ||
-      customer?.CTYPECODE === 'VIS' ||
-      customer?.CTYPECODE === 'VISITOR'
+      WALLET_CUST_TYPES.includes(customer?.CTYPECODE) ||
+      WALLET_CUST_TYPES.includes(user?.CTYPECODE);
 
     if (isEligibleCustomer) {
-      base.push(...EMPLOYEE_CONTRACT_EXTRA)
+      base.push(...EMPLOYEE_CONTRACT_EXTRA);
     }
   } else {
     // If user is Canteen Worker or Admin, but is also a permanent employee, they can view assigned approvals
     const isPermanentOfficer =
-      customer?.CTYPECODE === 'PRM' ||
-      customer?.CTYPECODE === 'PERMEMP' ||
-      user?.CTYPECODE === 'PRM'
+      PERM_CUST_TYPES.includes(customer?.CTYPECODE) ||
+      PERM_CUST_TYPES.includes(user?.CTYPECODE);
 
     if (isPermanentOfficer) {
-      base.push({ key: 'official-approvals', label: 'Assigned Approvals', category: 'employee', icon: 'ClipboardDocumentCheckIcon' })
+      base.push({ key: 'official-approvals', label: 'Assigned Approvals', category: 'employee', icon: 'ClipboardDocumentCheckIcon' });
     }
   }
 

@@ -1,7 +1,7 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useMemo, useCallback } from "react";
 import api from "../../../config/axios";
 import { useAuth } from "../../../hooks/useAuth";
+import { filterAccessibleCanteens } from "../../../utils/roles";
 import {
   getConfirmedOfficialBookings,
   getOfficialKitchenPrepSummary,
@@ -46,12 +46,7 @@ export default function OfficialKitchenPrepPage() {
     api.get("/canteens").then((res) => {
       if (ignore) return;
       const list = res.data.DATA || [];
-      const userCanteenIds = (user?.CANTEENROLES || []).map((r) => r.CANTEENID);
-      const hasAdminRole = (user?.SYSTEMROLES || []).includes("SYSADM");
-
-      const allowed = hasAdminRole
-        ? list
-        : list.filter((c) => userCanteenIds.includes(c.CANTEENID));
+      const allowed = filterAccessibleCanteens(user, list);
 
       setCanteens(allowed);
 

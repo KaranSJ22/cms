@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import api from '../../../config/axios';
 import { useAuth } from '../../../hooks/useAuth';
+import { filterAccessibleCanteens } from '../../../utils/roles';
 import {
   getOfficialServices,
   createOfficialService,
@@ -63,14 +64,7 @@ export default function OfficialServicesManagerPage() {
   useEffect(() => {
     api.get('/canteens').then((res) => {
       const list = res.data.DATA || [];
-      const userCanteenIds = (user?.CANTEENROLES || []).map(
-        (r) => r.CANTEENID
-      );
-      const hasAdminRole = (user?.SYSTEMROLES || []).includes('SYSADM');
-
-      const allowed = hasAdminRole
-        ? list
-        : list.filter((c) => userCanteenIds.includes(c.CANTEENID));
+      const allowed = filterAccessibleCanteens(user, list);
 
       setCanteens(allowed);
 

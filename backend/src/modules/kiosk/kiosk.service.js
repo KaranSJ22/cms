@@ -684,6 +684,60 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
           bookNo: result.bookNo,
           message: "Walk-in serving synchronized successfully",
         });
+      } else if (eventType === "CANCEL") {
+        const { bookingId, customerId, cancelledBy, cancelReason } = payload;
+        const cleanBookId = Number(bookingId);
+
+        // Check if booking exists in central database
+        const existing = await KioskRepository.getBookingBasic(cleanBookId);
+
+        if (!existing) {
+          results.push({
+            eventUuid,
+            status: "SYNCED",
+            message: `Booking #${cleanBookId} not found in central database (Idempotent)`,
+          });
+          continue;
+        }
+
+        // Idempotency: already cancelled
+        if (existing.STATUSCODE === "CAN" || existing.STATUSID === 60) {
+          results.push({
+            eventUuid,
+            status: "SYNCED",
+            message: "Booking already marked as cancelled (Idempotent)",
+          });
+          continue;
+        }
+
+        // If already served, cannot cancel
+        if (existing.STATUSCODE === "SRV" || existing.STATUSID === 32) {
+          results.push({
+            eventUuid,
+            status: "REJECTED",
+            message: "Cannot cancel booking: already marked as served",
+          });
+          continue;
+        }
+
+        // Resolve user id for audit tracking
+        let effectiveUserId = cancelledBy;
+        if (!effectiveUserId && customerId) {
+          const customerRow = await getCustomerUser(Number(customerId));
+          effectiveUserId = customerRow?.USERID || 1;
+        }
+
+        await KioskRepository.cancelBooking(
+          cleanBookId,
+          effectiveUserId || 1,
+          cancelReason || `Cancelled offline at Kiosk [${kioskCode || kiosk?.deviceCode || "Kiosk"}]`
+        );
+
+        results.push({
+          eventUuid,
+          status: "SYNCED",
+          message: "Booking cancellation synchronized successfully",
+        });
       } else {
         results.push({
           eventUuid,

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
+import { getDefaultCanteenId } from '../../../utils/roles';
 import { menuTemplateApi } from '../api/menuTemplateApi';
-import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
 import { BulkGenerateModal } from '../components/BulkGenerateModal';
 import { TemplateCreateModal } from '../components/TemplateCreateModal';
 
@@ -27,7 +27,7 @@ export default function MenuTemplatesPage() {
   const fetchTemplates = useCallback(async () => {
     try {
       setLoading(true);
-      const effectiveCanteenId = activeCanteenId || user?.CANTEENROLES?.[0]?.CANTEENID;
+      const effectiveCanteenId = activeCanteenId || getDefaultCanteenId(user);
       if (!effectiveCanteenId) {
         setLoading(false);
         return;
@@ -69,7 +69,7 @@ export default function MenuTemplatesPage() {
     }
   };
 
-  const currentCanteenId = activeCanteenId || user?.CANTEENROLES?.[0]?.CANTEENID;
+  const currentCanteenId = activeCanteenId || getDefaultCanteenId(user);
 
   return (
     <div className="p-6 md:p-8 space-y-6 animate-in fade-in duration-500">

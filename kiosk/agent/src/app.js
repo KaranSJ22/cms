@@ -1,12 +1,14 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import helmet from "helmet";
 import apiRoutes from "./routes/index.routes.js";
 import { requestLogger } from "./middlewares/requestLogger.middleware.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import { env } from "./config/env.js";
+import { logger } from "./utils/logger.js";
 
 const app = express();
 
@@ -56,8 +58,11 @@ app.get("/health", (req, res) => {
 app.use("/api", apiRoutes);
 
 // Serve static frontend build from public/ if present
-const publicDir = path.resolve("public");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const publicDir = path.resolve(__dirname, "../public");
 if (fs.existsSync(publicDir)) {
+  logger.info({ publicDir }, "Serving kiosk static frontend from public folder");
   app.use(express.static(publicDir));
   app.use((req, res, next) => {
     if (req.path.startsWith("/api") || req.method !== "GET") {
@@ -65,6 +70,8 @@ if (fs.existsSync(publicDir)) {
     }
     return res.sendFile(path.join(publicDir, "index.html"));
   });
+} else {
+  logger.warn({ publicDir }, "Static frontend public directory not found");
 }
 
 // 404 Handler for API routes

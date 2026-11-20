@@ -13,11 +13,8 @@ import {
   SparklesIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
-  CurrencyRupeeIcon,
   InformationCircleIcon,
   LockClosedIcon,
-  BuildingOfficeIcon,
-  UserIcon,
 } from "@heroicons/react/24/outline";
 
 export default function OfficialBookingForm({ onSuccess, initialData = null }) {

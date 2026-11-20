@@ -1,10 +1,18 @@
 import { useAuth } from './useAuth'
+import {
+  ROLES,
+  STAFF_ROLES,
+  hasSystemRole,
+  isSysAdmin,
+  hasAnyCanteenRole,
+  hasCanteenRoleFor,
+  canAccessCanteen,
+  getUserCanteenIds,
+  getDefaultCanteenId,
+} from '../utils/roles'
 
 /**
- * Role-checking utilities based on the backend's dual role system:
- *   SYSTEMROLES  — global roles: 'ADMIN', 'CTNMGR'
- *   CANTEENROLES — canteen-scoped roles: [{CANTEENID, ROLECODE, ISDEFAULT}]
- *                  ROLECODE values: 'CTNMGR', 'CTNAST', 'CTNSTF'
+ * Role-checking utilities based on centralized role governance.
  */
 export function usePermissions() {
   const { user } = useAuth()
@@ -13,6 +21,10 @@ export function usePermissions() {
     return {
       hasSystemRole: () => false,
       hasCanteenRole: () => false,
+      hasCanteenRoleFor: () => false,
+      canAccessCanteen: () => false,
+      getUserCanteenIds: () => [],
+      getDefaultCanteenId: () => null,
       isAdmin: false,
       isCanteenManager: false,
       isCanteenAssistant: false,
@@ -27,48 +39,36 @@ export function usePermissions() {
     }
   }
 
-  const sysRoles = user.SYSTEMROLES ?? []
-  const canteenRoles = (user.CANTEENROLES ?? []).map(r => r.ROLECODE)
-
-  /** Check if user has a specific SYSTEMROLE */
-  function hasSystemRole(...roles) {
-    if (user?.LOGINID === 'admin' || user?.USERID === 1) {
-      if (roles.includes('SYSADM') || roles.includes('ADMIN')) return true;
-    }
-    return roles.some(r => sysRoles.includes(r));
-  }
-
-  /** Check if user has a specific CANTEENROLE */
-  function hasCanteenRole(...roles) {
-    return roles.some(r => canteenRoles.includes(r));
-  }
-
-  const isAdmin = hasSystemRole('SYSADM', 'ADMIN') || user?.LOGINID === 'admin' || user?.USERID === 1;
-  const isCanteenManager = hasCanteenRole('CNTMGR')
-  const isCanteenAssistant = hasCanteenRole('CNTAST')
-  const isCanteenStaff = hasCanteenRole('CNTSTF')
-  const isCanteenWorker = isCanteenManager || isCanteenAssistant || isCanteenStaff
+  const isAdmin = isSysAdmin(user)
+  const isCanteenManager = hasAnyCanteenRole(user, ROLES.CNTMGR)
+  const isCanteenAssistant = hasAnyCanteenRole(user, ROLES.CNTAST)
+  const isCanteenStaff = hasAnyCanteenRole(user, ROLES.CNTSTF)
+  const isCanteenWorker = hasAnyCanteenRole(user, STAFF_ROLES)
 
   // Employee = has a CUSTOMER record but no canteen roles
   const isEmployee = !isCanteenWorker && !isAdmin
 
   // Feature-level permission shortcuts
-  const canManageMenu = isCanteenManager || isCanteenAssistant
+  const canManageMenu = hasAnyCanteenRole(user, ROLES.CNTMGR, ROLES.CNTAST)
   const canApproveDayMenu = isCanteenManager
-  const canManageWallet = isAdmin || isCanteenManager
-  const canServeBookings = isCanteenManager || isCanteenStaff
+  const canManageWallet = isCanteenManager
+  const canServeBookings = isCanteenWorker
 
   // Derive primary role label for nav/display
   let primaryRole = null
-  if (isAdmin) primaryRole = 'SYSADM'
-  else if (isCanteenManager) primaryRole = 'CNTMGR'
-  else if (isCanteenAssistant) primaryRole = 'CNTAST'
-  else if (isCanteenStaff) primaryRole = 'CNTSTF'
+  if (isAdmin) primaryRole = ROLES.SYSADM
+  else if (isCanteenManager) primaryRole = ROLES.CNTMGR
+  else if (isCanteenAssistant) primaryRole = ROLES.CNTAST
+  else if (isCanteenStaff) primaryRole = ROLES.CNTSTF
   else if (isEmployee) primaryRole = 'EMPLOYEE'
 
   return {
-    hasSystemRole,
-    hasCanteenRole,
+    hasSystemRole: (...roles) => hasSystemRole(user, ...roles),
+    hasCanteenRole: (...roles) => hasAnyCanteenRole(user, ...roles),
+    hasCanteenRoleFor: (canteenId, ...roles) => hasCanteenRoleFor(user, canteenId, ...roles),
+    canAccessCanteen: (canteenId, ...roles) => canAccessCanteen(user, canteenId, ...roles),
+    getUserCanteenIds: (...roles) => getUserCanteenIds(user, ...roles),
+    getDefaultCanteenId: (preferredRoles) => getDefaultCanteenId(user, preferredRoles),
     isAdmin,
     isCanteenManager,
     isCanteenAssistant,

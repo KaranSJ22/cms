@@ -33,11 +33,16 @@ export const getLocalEmployeeProfile = (identifier) => {
     today
   );
 
+  // Set of outbox slot keys to exclude duplicate guard entries from cachedRows
+  const outboxSlotKeys = new Set(
+    outboxRows.map((r) => `${r.service_id}:${r.serv_date}`)
+  );
+
   // Normalize upcoming bookings for React UI
   const upcomingBookings = [
     ...outboxRows.map((r) => ({
       bookId: r.offline_uuid,
-      bookNo: r.token_no,
+      bookNo: r.token_no || "OFFLINE",
       serviceId: r.service_id,
       serviceName: r.service_name,
       serviceDate: r.serv_date,
@@ -45,14 +50,16 @@ export const getLocalEmployeeProfile = (identifier) => {
       syncStatus: r.sync_status,
       isLocalOutbox: true,
     })),
-    ...cachedRows.map((r) => ({
-      bookId: r.book_id || r.token_no,
-      bookNo: r.token_no,
-      serviceId: r.service_id,
-      serviceName: r.service_name,
-      serviceDate: r.serv_date,
-      isLocalOutbox: false,
-    })),
+    ...cachedRows
+      .filter((r) => !outboxSlotKeys.has(`${r.service_id}:${r.serv_date}`) && (r.book_id || r.token_no))
+      .map((r) => ({
+        bookId: String(r.book_id || r.token_no),
+        bookNo: r.token_no || `B-${r.book_id}`,
+        serviceId: r.service_id,
+        serviceName: r.service_name,
+        serviceDate: r.serv_date,
+        isLocalOutbox: false,
+      })),
   ];
 
   // Retrieve recent declined bookings to alert employee
@@ -169,14 +176,29 @@ export const scanEmployee = async (identifier) => {
   return getLocalEmployeeProfile(identifier);
 };
 
+let servicesCache = null;
+const menuCache = new Map();
+
 /**
- * Returns tomorrow's available meal services
+ * Invalidates in-memory hot cache for next day services & menu
+ */
+export const invalidateMenuCache = () => {
+  servicesCache = null;
+  menuCache.clear();
+  logger.debug("In-memory kiosk menu & services cache invalidated");
+};
+
+/**
+ * Returns tomorrow's available meal services (cached in memory)
  */
 export const getNextDayServices = () => {
   const tomorrow = getTomorrowIST();
-  const rows = KioskRepository.getNextDaySlots(tomorrow);
+  if (servicesCache && servicesCache.targetDate === tomorrow) {
+    return servicesCache;
+  }
 
-  return {
+  const rows = KioskRepository.getNextDaySlots(tomorrow);
+  const result = {
     targetDate: tomorrow,
     services: rows.map((r) => ({
       serviceId: r.service_id,
@@ -186,13 +208,21 @@ export const getNextDayServices = () => {
       totalItems: Number(r.total_items || 0),
     })),
   };
+
+  servicesCache = result;
+  return result;
 };
 
 /**
- * Returns tomorrow's menu grouped by service
+ * Returns tomorrow's menu grouped by service (cached in memory)
  */
 export const getNextDayMenu = (serviceId = null) => {
   const tomorrow = getTomorrowIST();
+  const cacheKey = `${tomorrow}:${serviceId || "all"}`;
+  if (menuCache.has(cacheKey)) {
+    return menuCache.get(cacheKey);
+  }
+
   const items = KioskRepository.getNextDayMenuItems(tomorrow, serviceId);
 
   const serviceMap = new Map();
@@ -221,8 +251,11 @@ export const getNextDayMenu = (serviceId = null) => {
     });
   }
 
-  return {
+  const result = {
     targetDate: tomorrow,
     services: Array.from(serviceMap.values()),
   };
+
+  menuCache.set(cacheKey, result);
+  return result;
 };

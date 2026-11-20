@@ -85,6 +85,14 @@ export const SYNC_QUERIES = {
       AND payment_method = 'WALLET'
   `,
 
+  GET_ALL_PENDING_WALLET_DEDUCTIONS: `
+    SELECT customer_id, SUM(total_amount) AS total
+    FROM outbox_bookings
+    WHERE sync_status IN ('PENDING', 'SYNCING')
+      AND payment_method = 'WALLET'
+    GROUP BY customer_id
+  `,
+
   UPSERT_WALLET: `
     INSERT INTO cached_wallets (customer_id, balance, status_id, updated_at)
     VALUES (?, ?, ?, datetime('now'))

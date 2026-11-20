@@ -4,7 +4,7 @@ import { ForbiddenError, BadRequestError, NotFoundError, UnauthorizedError } fro
 import * as authService from "../auth/auth.service.js";
 import { WalkinService } from "../walkin/walkin.service.js";
 import * as KioskService from "./kiosk.service.js";
-
+import { STAFF_ROLES, isSysAdmin, hasAnyCanteenRole } from "../../utils/roles.js";
 /**
  * Handshake endpoint: returns terminal config based on client IP
  */
@@ -280,13 +280,8 @@ export const counterLoginController = async (req, res, next) => {
       throw new BadRequestError("Staff Login ID with password or RFID badge tap is required");
     }
 
-    const ALLOWED_STAFF_ROLES = ["CNTSTF", "CNTMGR", "CTNMNG", "CNTAST", "CTNAST", "SYSADM"];
-    const systemRoles = authResult.USER?.SYSTEMROLES || [];
     const canteenRoles = authResult.USER?.CANTEENROLES || [];
-    const isSystemAdmin = systemRoles.includes("SYSADM");
-    const hasCanteenRole = canteenRoles.some((cr) => ALLOWED_STAFF_ROLES.includes(cr.ROLECODE));
-
-    if (!isSystemAdmin && !hasCanteenRole) {
+    if (!isSysAdmin(authResult.USER) && !hasAnyCanteenRole(authResult.USER, STAFF_ROLES)) {
       throw new ForbiddenError(
         "Access denied. You do not have an active Canteen Staff, Manager, or Assistant assignment."
       );

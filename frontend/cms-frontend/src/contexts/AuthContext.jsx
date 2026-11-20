@@ -6,7 +6,7 @@ import { AuthContext } from './authContextDef'
 function getInitialAuthState() {
   try {
     const savedToken = localStorage.getItem(config.TOKEN_KEY)
-    const savedUser  = localStorage.getItem(config.USER_KEY)
+    const savedUser = localStorage.getItem(config.USER_KEY)
     if (savedToken && savedUser) {
       const parsed = JSON.parse(savedUser)
       const cRoles = parsed.USER?.CANTEENROLES || []
@@ -26,9 +26,7 @@ function getInitialAuthState() {
         localStorage.setItem('cms_active_canteen_id', String(activeCanteenId))
       }
 
-      if ((parsed.USER?.LOGINID === 'admin' || parsed.USER?.USERID === 1) && !parsed.USER?.SYSTEMROLES?.includes('SYSADM')) {
-        parsed.USER.SYSTEMROLES = [...(parsed.USER?.SYSTEMROLES || []), 'SYSADM'];
-      }
+
 
       return {
         token: savedToken,
@@ -113,9 +111,6 @@ export function AuthProvider({ children }) {
   /** Persist auth data to state + localStorage */
   function _persist(data) {
     const { TOKEN, USER: userData, CUSTOMER: customerData } = data
-    if ((userData?.LOGINID === 'admin' || userData?.USERID === 1) && !userData?.SYSTEMROLES?.includes('SYSADM')) {
-      userData.SYSTEMROLES = [...(userData?.SYSTEMROLES || []), 'SYSADM'];
-    }
     setToken(TOKEN)
     setUser(userData)
     setCustomer(customerData ?? null)
@@ -167,23 +162,21 @@ export function AuthProvider({ children }) {
   const activeCanteen = user?.CANTEENROLES?.find(r => r.CANTEENID === activeCanteenId) || user?.CANTEENROLES?.[0] || null
 
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      customer, 
-      token, 
+    <AuthContext.Provider value={{
+      user,
+      customer,
+      token,
       activeCanteenId: activeCanteenId || activeCanteen?.CANTEENID || customer?.DEFAULTCANTEENID || user?.DEFAULTCANTEENID || null,
       activeCanteen,
       setActiveCanteenId,
-      loading, 
-      error, 
-      setError, 
-      login, 
-      ssoLogin, 
-      logout 
+      loading,
+      error,
+      setError,
+      login,
+      ssoLogin,
+      logout
     }}>
       {children}
     </AuthContext.Provider>
   )
 }
-
-export { useAuth } from '../hooks/useAuth'

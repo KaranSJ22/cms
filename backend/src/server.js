@@ -1,7 +1,7 @@
 import readline from "readline";
 import app from "./app.js";
 import { env } from "./config/env.js";
-import { logger } from "./utils/logger.js";
+import { logger, logStream } from "./utils/logger.js";
 import { pool, testDbConnection } from "./db/connection.js";
 
 const server = app.listen(env.PORT, "0.0.0.0", async () => {
@@ -65,6 +65,11 @@ const gracefulShutdown = async (signal) => {
       logger.info("Database pool closed successfully");
     } catch (poolErr) {
       logger.error({ err: poolErr }, "Error closing database pool");
+    }
+
+    // Flush rotating log file stream if active
+    if (logStream && typeof logStream.end === "function") {
+      logStream.end();
     }
 
     // Allow pino worker transport (pino-pretty) time to flush buffers to stdout

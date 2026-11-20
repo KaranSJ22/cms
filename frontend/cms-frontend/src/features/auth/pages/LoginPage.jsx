@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { FormField } from '../../../components/ui/FormComponents'
 import { PrimaryBtn } from '../../../components/ui/Buttons'
 import { useAuth } from '../../../hooks/useAuth'
-import { ShieldCheckIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 
 export default function LoginPage() {
   const { login, ssoLogin, error, setError } = useAuth()

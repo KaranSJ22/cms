@@ -8,7 +8,7 @@ import {
 } from "../api/walletApi";
 import { formatINR } from "../../../utils/formatters";
 import { useAuth } from "../../../hooks/useAuth";
-
+import { ROLES, getDefaultCanteenID } from "../../../utils/roles";
 /**
  * Custom hook to manage customer/employee wallet lookup,
  * initial wallet account creation, cash top-ups, and transaction history.
@@ -88,7 +88,7 @@ export function useWalletLookup() {
     } catch (err) {
       setLookupError(
         err.response?.data?.message ||
-          "Customer or Employee not found. Please check Employee ID or Customer ID."
+        "Customer or Employee not found. Please check Employee ID or Customer ID."
       );
     } finally {
       setLookupLoading(false);
@@ -157,8 +157,7 @@ export function useWalletLookup() {
 
     const resolvedCanteenId =
       Number(activeCanteenId) ||
-      Number(user?.CANTEENROLES?.find((r) => r.ROLECODE === "CNTMGR")?.CANTEENID) ||
-      Number(user?.CANTEENROLES?.[0]?.CANTEENID) ||
+      getDefaultCanteenID(user, [ROLES.CNTMGR]) ||
       Number(localStorage.getItem("cms_active_canteen_id")) ||
       1;
 

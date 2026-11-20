@@ -2,7 +2,7 @@ import * as bookingRepository from "./booking.repository.js";
 import * as daymenuService from "../daymenu/daymenu.service.js";
 import { BadRequestError, NotFoundError, ForbiddenError } from "../../common/errors/appError.js";
 import { isPastCutoff, toMySQLDate } from "../../utils/dateTime.js";
-
+import { isSysAdmin, hasAnyCanteenRole, getUserCanteenIds } from "../../utils/roles.js";
 /**
  * Finds an active pre-booking (STATUSID = 30 'CRT') for a customer in a specific canteen + service + serving date.
  */
@@ -228,17 +228,17 @@ async function fetchBookingsWithCanteenFilter(filters) {
 
 export const listBookings = async (filters, user = null) => {
   const finalFilters = { ...filters };
-  const hasCanteenRole = (user?.CANTEENROLES || []).length > 0;
-  const isSysAdmin = (user?.SYSTEMROLES || []).includes("SYSADM");
+  const hasCanteenRole = hasAnyCanteenRole(user);
+  const isAdmin = isSysAdmin(user);
 
   // Only restrict to personal customerId if user is purely a customer (no canteen staff/admin privileges)
-  if (!hasCanteenRole && !isSysAdmin && user && user.CUSTOMERID) {
+  if (!hasCanteenRole && !isAdmin && user && user.CUSTOMERID) {
     finalFilters.PCUSTOMERID = user.CUSTOMERID;
   }
 
   // If user has canteen staff/manager role, enforce/validate canteen access
-  if (hasCanteenRole && !isSysAdmin) {
-    const userCanteenIds = (user.CANTEENROLES || []).map((r) => Number(r.CANTEENID));
+  if (hasCanteenRole && !isAdmin) {
+    const userCanteenIds = getUserCanteenIds(user);
     if (finalFilters.PCANTEENID) {
       if (!userCanteenIds.includes(Number(finalFilters.PCANTEENID))) {
         throw new ForbiddenError("Access denied: You do not have permissions for this canteen");

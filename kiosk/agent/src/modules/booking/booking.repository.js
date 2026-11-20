@@ -152,3 +152,27 @@ export const removeCachedActivePreBooking = (customerId, bookingId) => {
     // Ignore if not present
   }
 };
+
+/**
+ * Finds an active pre-booking from local cache by customerId and bookingId/token
+ */
+export const findActivePreBookingById = (customerId, bookingId) => {
+  const db = getDb();
+  try {
+    const isNum = !isNaN(Number(bookingId));
+    if (isNum) {
+      return (
+        db
+          .prepare(BOOKING_QUERIES.FIND_CACHED_ACTIVE_NUMERIC)
+          .get(customerId, Number(bookingId), String(bookingId)) || null
+      );
+    }
+    return (
+      db
+        .prepare(BOOKING_QUERIES.FIND_CACHED_ACTIVE_STRING)
+        .get(customerId, String(bookingId)) || null
+    );
+  } catch {
+    return null;
+  }
+};

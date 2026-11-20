@@ -1,0 +1,10 @@
+[
+  { "loginId": "perm1", "password": "admin123", "customerId": 1 },
+  { "loginId": "perm2", "password": "admin123", "customerId": 2 },
+  { "loginId": "perm3", "password": "admin123", "customerId": 3 },
+  { "loginId": "perm4", "password": "admin123", "customerId": 4 },
+  { "loginId": "perm5", "password": "admin123", "customerId": 5 },
+  { "loginId": "perm6", "password": "admin123", "customerId": 6 },
+  { "loginId": "perm7", "password": "admin123", "customerId": 7 },
+  { "loginId": "admin", "password": "admin123", "customerId": 1 }
+]

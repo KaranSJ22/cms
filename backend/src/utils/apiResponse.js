@@ -20,11 +20,18 @@ export const sendError = (
   res,
   message = "Something went wrong",
   statusCode = 500,
-  errors = null
+  errors = null,
+  correlationId = null
 ) => {
-  return res.status(statusCode).json({
+  const resolvedCorrelationId = correlationId || res.req?.id || null;
+
+  const response = {
     SUCCESS: false,
     MESSAGE: message,
-    ERRORS: errors,
-  });
+    CORRELATION_ID: resolvedCorrelationId,
+  };
+  if (errors !== null && errors !== undefined) {
+    response.ERRORS = errors;
+  }
+  return res.status(statusCode).json(response);
 };

@@ -7,6 +7,12 @@ import { getServices } from '../../services/api/servicesApi';
 import { getMenuItems } from '../../menu/api/menuApi';
 import { holidayApi } from '../../holidays/api/holidayApi';
 import { getMonday, addDays } from '../../../utils/date';
+import {
+  ROLES,
+  canAccessCanteen,
+  hasCanteenRoleFor,
+  filterAccessibleCanteens,
+} from '../../../utils/roles';
 
 export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const DAY_FULL = [
@@ -135,15 +141,7 @@ export function useBulkMenuPlanner() {
               .getHolidays({ year: new Date().getFullYear() })
               .catch(() => ({ data: [] })),
           ]);
-        const userCanteenIds = (user?.CANTEENROLES || []).map(
-          (r) => r.CANTEENID
-        );
-        const hasAdmin = (user?.SYSTEMROLES || []).includes('SYSADM');
-        const filtered = hasAdmin
-          ? canteenData || []
-          : (canteenData || []).filter((c) =>
-              userCanteenIds.includes(c.CANTEENID)
-            );
+        const filtered = filterAccessibleCanteens(user, canteenData || []);
         setCanteens(filtered);
         setServices((serviceData || []).filter((s) => s.STATUSCODE === 'ACT'));
         setMenuItems((itemData || []).filter((m) => m.STATUSCODE === 'ACT'));
@@ -396,7 +394,6 @@ export function useBulkMenuPlanner() {
   );
 
   const applyToDays = (filterFn, label) => {
-    let appliedDaysCount = 0;
     const source = weekItems[activeDayIndex] || {};
     const sourceCount = Object.keys(source).length;
     if (sourceCount === 0) return;
@@ -413,7 +410,6 @@ export function useBulkMenuPlanner() {
         if (targetDate && holidayMap[targetDate] && !holidayOverrides[i]) {
           return currDay;
         }
-        appliedDaysCount++;
         const dayStart = startTime;
         const cloned = {};
         Object.entries(source).forEach(([menuItemId, cfg]) => {
@@ -490,26 +486,15 @@ export function useBulkMenuPlanner() {
     });
   };
 
-  const isManager = useMemo(() => {
-    if (!user) return false;
-    const isSysAdmin =
-      (user.SYSTEMROLES || []).includes('SYSADM') ||
-      (user.SYSTEMROLES || []).includes('ADMIN') ||
-      user.LOGINID === 'admin' ||
-      user.USERID === 1;
-    if (isSysAdmin) return true;
-    if (!canteenId) return false;
-    return (user.CANTEENROLES || []).some(
-      (r) => String(r.CANTEENID) === String(canteenId) && r.ROLECODE === 'CNTMGR'
-    );
-  }, [user, canteenId]);
+  const isManager = useMemo(
+    () => canAccessCanteen(user, canteenId, ROLES.CNTMGR),
+    [user, canteenId]
+  );
 
-  const isAssistant = useMemo(() => {
-    if (!user || !canteenId) return false;
-    return (user.CANTEENROLES || []).some(
-      (r) => String(r.CANTEENID) === String(canteenId) && r.ROLECODE === 'CNTAST'
-    );
-  }, [user, canteenId]);
+  const isAssistant = useMemo(
+    () => hasCanteenRoleFor(user, canteenId, ROLES.CNTAST),
+    [user, canteenId]
+  );
 
   const handleSubmit = async (action) => {
     if (!canteenId || !serviceId || !startDate || !startTime || !endTime) {
@@ -549,8 +534,8 @@ export function useBulkMenuPlanner() {
         effectiveAction === 'DRAFT'
           ? 'saved as draft'
           : effectiveAction === 'SUBMIT'
-          ? 'submitted for manager approval'
-          : 'published successfully';
+            ? 'submitted for manager approval'
+            : 'published successfully';
 
       const processedCount = Array.isArray(res) ? res.filter((r) => !r.skipped).length : 0;
       const skippedCount = Array.isArray(res) ? res.filter((r) => r.skipped).length : 0;

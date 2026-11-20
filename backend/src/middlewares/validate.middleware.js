@@ -33,6 +33,7 @@ export const validate = (schema) => {
         SUCCESS: false,
         MESSAGE: errorMessage,
         ERRORS: result.error?.flatten ? result.error.flatten() : result.error,
+        CORRELATION_ID: req.id || null,
       });
     }
 

@@ -7,6 +7,7 @@ import StaffTerminalLayout from '../layouts/StaffTerminalLayout'
 import ProtectedRoute from './ProtectedRoute'
 import { usePermissions } from '../hooks/usePermissions'
 import { getDefaultTab } from './routeConfig'
+import { ROLES, STAFF_ROLES } from '../utils/roles'
 
 // Lazy-load all pages for code splitting
 const LoginPage         = lazy(() => import('../features/auth/pages/LoginPage'))
@@ -87,29 +88,29 @@ export default function AppRoutes() {
         <Route path="/dayslots"   element={<PageSuspense><DaySlotsPage /></PageSuspense>} />
         <Route path="/daymenu"    element={<PageSuspense><DayMenuPage /></PageSuspense>} />
         <Route path="/bulk-menu"  element={
-          <ProtectedRoute allowedRoles={['CNTMGR', 'CNTAST']}>
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
             <PageSuspense><BulkMenuCreatorPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/menu-monitor" element={
-          <ProtectedRoute allowedRoles={['CNTMGR', 'CNTAST']}>
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
             <PageSuspense><MenuMonitorPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/kitchen-prep" element={<Navigate to="/dashboard" replace />} />
         <Route path="/bookings"   element={<PageSuspense><BookingsMonitorPage /></PageSuspense>} />
         <Route path="/official-bookings" element={
-          <ProtectedRoute allowedRoles={['CNTMGR']}>
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR]}>
             <PageSuspense><OfficialBookingsMonitorPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/official-kitchen-prep" element={
-          <ProtectedRoute allowedRoles={['CNTMGR', 'CNTAST', 'CNTSTF']}>
+          <ProtectedRoute allowedRoles={STAFF_ROLES}>
             <PageSuspense><OfficialKitchenPrepPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/official-services" element={
-          <ProtectedRoute allowedRoles={['CNTMGR']}>
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR]}>
             <PageSuspense><OfficialServicesManagerPage /></PageSuspense>
           </ProtectedRoute>
         } />
@@ -124,40 +125,40 @@ export default function AppRoutes() {
           </ProtectedRoute>
         } />
         {/* <Route path="/menu-templates" element={
-          <ProtectedRoute allowedRoles={['CNTMGR', 'CNTAST']}>
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
             <PageSuspense><MenuTemplatesPage /></PageSuspense>
           </ProtectedRoute>
         } /> */}
         <Route path="/reports/kitchen-summary" element={<Navigate to="/dashboard" replace />} />
         <Route path="/reports/payroll" element={
-          <ProtectedRoute allowedRoles={['CNTMGR', 'CNTAST']}>
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
             <PageSuspense><MonthlyPayrollReportPage /></PageSuspense>
           </ProtectedRoute>
         } />
         
         {/* SYSADM routes */}
         <Route path="/kiosk-devices" element={
-          <ProtectedRoute allowedRoles={['SYSADM']}>
+          <ProtectedRoute allowedRoles={[ROLES.SYSADM]}>
             <PageSuspense><KioskDevicesPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/canteen-facilities" element={
-          <ProtectedRoute allowedRoles={['SYSADM']}>
+          <ProtectedRoute allowedRoles={[ROLES.SYSADM]}>
             <PageSuspense><CanteenFacilitiesPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/identity"   element={
-          <ProtectedRoute allowedRoles={['SYSADM']}>
+          <ProtectedRoute allowedRoles={[ROLES.SYSADM]}>
             <PageSuspense><IdentityPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/level-mappings" element={
-          <ProtectedRoute allowedRoles={['SYSADM']}>
+          <ProtectedRoute allowedRoles={[ROLES.SYSADM]}>
             <PageSuspense><LevelMappingPage /></PageSuspense>
           </ProtectedRoute>
         } />
         <Route path="/holidays"   element={
-          <ProtectedRoute allowedRoles={['SYSADM', 'CNTMGR']}>
+          <ProtectedRoute allowedRoles={[ROLES.SYSADM, ROLES.CNTMGR]}>
             <PageSuspense><HolidaysPage /></PageSuspense>
           </ProtectedRoute>
         } />

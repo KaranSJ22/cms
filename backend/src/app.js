@@ -65,11 +65,10 @@ app.use(
   })
 );
 
+app.use(requestLogger);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
 app.use(detectKiosk);
-app.use(requestLogger);
 
 app.use(
   "/api/auth/login",
@@ -78,9 +77,12 @@ app.use(
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
-    message: {
-      SUCCESS: false,
-      MESSAGE: "Too many login attempts. Please try again later.",
+    handler: (req, res) => {
+      return res.status(429).json({
+        SUCCESS: false,
+        MESSAGE: "Too many login attempts. Please try again later.",
+        CORRELATION_ID: req.id || null,
+      });
     },
   })
 );
@@ -120,6 +122,7 @@ app.use((req, res) => {
   return res.status(404).json({
     SUCCESS: false,
     MESSAGE: "Route not found",
+    CORRELATION_ID: req.id || null,
   });
 });
 

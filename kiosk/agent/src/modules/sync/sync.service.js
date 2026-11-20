@@ -1,5 +1,6 @@
 import { centralClient } from "./sync.client.js";
 import * as SyncRepository from "./sync.repository.js";
+import { invalidateMenuCache } from "../kiosk/kiosk.service.js";
 import { logger } from "../../utils/logger.js";
 import { env } from "../../config/env.js";
 import { SYNC_CONFIG } from "../../config/constants.js";
@@ -47,6 +48,40 @@ export const pushOutboxBatch = async () => {
     SyncRepository.markChunkRetryable(offlineUuids, errMsg);
     return { processedCount: 0, error: errMsg };
   }
+};
+
+/**
+ * Drains queued outbox bookings sequentially (up to maxChunks) to fast-recover from offline backlogs
+ */
+export const drainOutboxBatch = async (maxChunks = 6) => {
+  let totalProcessed = 0;
+  let chunkCount = 0;
+  while (chunkCount < maxChunks) {
+    const res = await pushOutboxBatch();
+    if (!res || !res.processedCount || res.processedCount === 0 || res.error) {
+      break;
+    }
+    totalProcessed += res.processedCount;
+    chunkCount++;
+  }
+  return { totalProcessed, chunkCount };
+};
+
+/**
+ * Drains queued outbox serving events sequentially (up to maxChunks)
+ */
+export const drainServingEventsBatch = async (maxChunks = 6) => {
+  let totalProcessed = 0;
+  let chunkCount = 0;
+  while (chunkCount < maxChunks) {
+    const res = await pushServingEventsBatch();
+    if (!res || !res.processedCount || res.processedCount === 0 || res.error) {
+      break;
+    }
+    totalProcessed += res.processedCount;
+    chunkCount++;
+  }
+  return { totalProcessed, chunkCount };
 };
 
 /**
@@ -124,6 +159,9 @@ export const pullBootstrapPackage = async () => {
       todayBookItems: data.todayBookItems || [],
     });
 
+    // Invalidate in-memory hot cache for next day services & menu
+    invalidateMenuCache();
+
     const newLastModified =
       res.headers?.["x-last-modified"] || data.lastModified || data.syncedAt || new Date().toISOString();
     SyncRepository.setMeta("last_master_sync_at", newLastModified);
@@ -159,6 +197,8 @@ export const sendHeartbeatTelemetry = async (telemetryData = {}) => {
   try {
     const pendingCount = SyncRepository.getPendingOutboxCount();
     const payload = {
+      KIOSKID: Number(env.KIOSK_ID || 1),
+      kioskId: Number(env.KIOSK_ID || 1),
       kioskCode: env.KIOSK_CODE,
       status: "ONLINE",
       outboxPending: pendingCount,

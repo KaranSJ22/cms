@@ -69,7 +69,11 @@ export default function AppLayout() {
       const next = !prev
       try {
         localStorage.setItem('isro_cms_sidebar_collapsed', String(next))
-      } catch {}
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.warn('Unable to persist sidebar state to localStorage:', err)
+        }
+      }
       return next
     })
   }, [])

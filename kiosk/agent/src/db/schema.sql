@@ -6,14 +6,14 @@
 -- 1. Cached Customers & Badges (Supports employees without RFID card)
 CREATE TABLE IF NOT EXISTS cached_customers (
     customer_id INTEGER PRIMARY KEY,
-    rfid_uid TEXT,                       -- NULLABLE for users without card
-    login_id TEXT NOT NULL UNIQUE,       -- Real Employee ID (EMP1042 / ISRO-5421)
+    rfid_uid TEXT COLLATE NOCASE,                       -- Case-insensitive RFID UID
+    login_id TEXT NOT NULL UNIQUE COLLATE NOCASE,       -- Real Employee ID (EMP1042 / ISRO-5421)
     disp_name TEXT NOT NULL,
     ctype_code TEXT NOT NULL,            -- 'REG', 'CONTEMP', 'VIS', 'PRM'
     ctype_name TEXT DEFAULT 'Employee'
 );
-CREATE INDEX IF NOT EXISTS ix_cust_rfid ON cached_customers(rfid_uid);
-CREATE INDEX IF NOT EXISTS ix_cust_login ON cached_customers(login_id);
+CREATE INDEX IF NOT EXISTS ix_cust_rfid ON cached_customers(rfid_uid COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS ix_cust_login ON cached_customers(login_id COLLATE NOCASE);
 
 -- 2. Cached Contract & Visitor Wallets (For Local View & Validation)
 CREATE TABLE IF NOT EXISTS cached_wallets (
@@ -93,10 +93,10 @@ CREATE TABLE IF NOT EXISTS system_meta (
 -- 9. Today's Canteen Serving Manifest (Downlinked from Central)
 CREATE TABLE IF NOT EXISTS cached_today_bookings (
     book_id INTEGER PRIMARY KEY,
-    book_no TEXT NOT NULL,
+    book_no TEXT NOT NULL COLLATE NOCASE,
     customer_id INTEGER NOT NULL,
-    login_id TEXT NOT NULL,
-    rfid_uid TEXT,
+    login_id TEXT NOT NULL COLLATE NOCASE,
+    rfid_uid TEXT COLLATE NOCASE,
     disp_name TEXT NOT NULL,
     ctype_code TEXT NOT NULL,            -- 'PRM', 'CNT', 'VIS'
     service_id INTEGER NOT NULL,
@@ -107,8 +107,11 @@ CREATE TABLE IF NOT EXISTS cached_today_bookings (
     served_on TEXT,
     total_amount REAL DEFAULT 0.00
 );
-CREATE INDEX IF NOT EXISTS ix_srv_rfid ON cached_today_bookings(rfid_uid);
-CREATE INDEX IF NOT EXISTS ix_srv_login ON cached_today_bookings(login_id);
+CREATE INDEX IF NOT EXISTS ix_srv_rfid ON cached_today_bookings(rfid_uid COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS ix_srv_login ON cached_today_bookings(login_id COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS ix_srv_bookno ON cached_today_bookings(book_no COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS ix_srv_rfid_status ON cached_today_bookings(rfid_uid COLLATE NOCASE, status_code);
+CREATE INDEX IF NOT EXISTS ix_srv_login_status ON cached_today_bookings(login_id COLLATE NOCASE, status_code);
 
 -- 10. Line Items for Today's Bookings
 CREATE TABLE IF NOT EXISTS cached_today_bookitems (

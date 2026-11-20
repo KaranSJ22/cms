@@ -5,6 +5,7 @@ import { getWeeklyPublishedMenu } from "../../booking/api/bookingApi";
 import * as servicesApi from "../../services/api/servicesApi";
 import { useAuth } from "../../../hooks/useAuth";
 import { getMondayDate, formatDateISO } from "../../../utils/date";
+import { filterAccessibleCanteens } from "../../../utils/roles";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import MenuMonitorFilterBar from "../components/monitor/MenuMonitorFilterBar";
 import DayMenuCard from "../components/monitor/DayMenuCard";
@@ -57,13 +58,7 @@ export default function MenuMonitorPage() {
           servicesApi.getServices(),
         ]);
 
-        const userCanteenIds = (user?.CANTEENROLES || []).map((r) => r.CANTEENID);
-        const hasAdminRole = (user?.SYSTEMROLES || []).includes("SYSADM");
-
-        let filtered = canteenData || [];
-        if (!hasAdminRole && userCanteenIds.length > 0) {
-          filtered = filtered.filter((c) => userCanteenIds.includes(c.CANTEENID));
-        }
+        const filtered = filterAccessibleCanteens(user, canteenData || []);
 
         setCanteens(filtered);
         if (filtered.length > 0 && !selectedCanteen) {

@@ -1,4 +1,4 @@
-import { getDb } from "../../db/sqlite.js";
+import { getDb, withTransaction } from "../../db/sqlite.js";
 import { SERVING_QUERIES } from "./serving.queries.js";
 import { logger } from "../../utils/logger.js";
 
@@ -52,6 +52,42 @@ export const markBookingCancelledLocally = (bookId) => {
   } catch (err) {
     logger.warn({ err: err.message, bookId }, "Failed to update local booking status to CAN");
   }
+};
+
+/**
+ * Looks up today's booking by numeric book_id
+ */
+export const findTodayBookingById = (bookId) => {
+  const db = getDb();
+  return db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING_BY_ID).get(Number(bookId)) || null;
+};
+
+/**
+ * Atomically cancels today's booking in SQLite and refunds wallet if eligible
+ */
+export const cancelAndRefundTodayBookingLocally = (bookId) => {
+  return withTransaction((db) => {
+    const booking = db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING_BY_ID).get(Number(bookId));
+    if (!booking) return null;
+
+    db.prepare(SERVING_QUERIES.MARK_BOOKING_CANCELLED).run(Number(bookId));
+
+    if (booking.total_amount > 0 && ["CNT", "VIS", "CONTEMP", "VISITOR"].includes(booking.ctype_code)) {
+      db.prepare(SERVING_QUERIES.REFUND_WALLET).run(Number(booking.total_amount), booking.customer_id);
+    }
+    return booking;
+  });
+};
+
+/**
+ * Queues a cancellation event into outbox_serving_events for uplink sync
+ */
+export const queueCancelOutboxEvent = (eventUuid, payload) => {
+  const db = getDb();
+  db.prepare(SERVING_QUERIES.INSERT_CANCEL_OUTBOX_EVENT).run(
+    eventUuid,
+    typeof payload === "string" ? payload : JSON.stringify(payload)
+  );
 };
 
 /**

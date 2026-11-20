@@ -19,7 +19,7 @@ export const walletValidation = {
     body: z.object({
       customerId: z.number().int().positive(),
       canteenId: z.coerce.number().int().positive().optional(),
-      amount: z.coerce.number().min(100, "Top-up amount must be at least 100"),
+      amount: z.coerce.number().positive("Top-up amount must be greater than zero"),
       paymentMethod: z.literal("CASH").default("CASH"),
       refNo: z.string().max(80).optional().nullable(),
       remarks: z.string().max(500).optional().nullable(),
@@ -55,7 +55,7 @@ export const walletValidation = {
 
   requestWithdrawal: z.object({
     body: z.object({
-      customerId: z.number().int().positive(),
+      customerId: z.number().int().positive().optional(),
       amount: z.number().positive(),
       remarks: z.string().max(500).optional().nullable(),
     }),

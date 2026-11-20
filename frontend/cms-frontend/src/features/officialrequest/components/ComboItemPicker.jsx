@@ -1,11 +1,10 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import {
   MagnifyingGlassIcon,
   XMarkIcon,
   PlusIcon,
   CheckIcon,
   SparklesIcon,
-  CurrencyRupeeIcon,
 } from "@heroicons/react/24/outline";
 
 export function ComboItemPicker({

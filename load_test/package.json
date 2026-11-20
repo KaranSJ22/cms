@@ -1,0 +1,11 @@
+{
+  "name": "cms-load-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test:smoke": "k6 run scenarios/01_smoke.js",
+    "test:browse": "k6 run scenarios/02_menu_browse.js",
+    "test:booking": "k6 run scenarios/03_booking_rush.js",
+    "test:soak": "k6 run scenarios/04_soak_memory_leak.js"
+  }
+}

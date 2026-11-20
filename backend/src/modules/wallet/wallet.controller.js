@@ -1,8 +1,8 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendSuccess } from "../../utils/apiResponse.js";
-import { BadRequestError } from "../../common/errors/appError.js";
+import { BadRequestError, ForbiddenError } from "../../common/errors/appError.js";
 import { WalletService } from "./wallet.service.js";
-
+import { ROLES, hasAnyCanteenRole, getDefaultCanteenId } from "../../utils/roles.js";
 export class WalletController {
   static customerLookup = asyncHandler(async (req, res) => {
     const identifier =
@@ -32,8 +32,7 @@ export class WalletController {
       canteenId =
         req.kiosk?.canteenId ||
         (req.headers["x-canteen-id"] ? Number(req.headers["x-canteen-id"]) : null) ||
-        req.user?.CANTEENROLES?.find((r) => r.ROLECODE === "CNTMGR")?.CANTEENID ||
-        req.user?.CANTEENROLES?.[0]?.CANTEENID;
+        getDefaultCanteenId(req.user, [ROLES.CNTMGR]);
     }
 
     if (!canteenId) {
@@ -79,10 +78,17 @@ export class WalletController {
   });
 
   static requestWithdrawal = asyncHandler(async (req, res) => {
+    const userCustomerId = req.user?.CUSTOMERID ?? req.user?.CUSTOMER?.CUSTOMERID;
+    if (!userCustomerId) {
+      throw new ForbiddenError("Only registered wallet customers can request withdrawals");
+    }
     const { customerId, amount, remarks } = req.validated.body;
+    if (customerId !== undefined && customerId !== null && Number(customerId) !== userCustomerId) {
+      throw new ForbiddenError("Withdrawal requests can only be submitted for your own wallet");
+    }
     const requestedBy = req.user.USERID;
 
-    const data = await WalletService.requestWithdrawal(customerId, amount, requestedBy, remarks);
+    const data = await WalletService.requestWithdrawal(userCustomerId, amount, requestedBy, remarks);
     return sendSuccess(res, data, "Withdrawal requested successfully", 201);
   });
 
@@ -131,18 +137,15 @@ export class WalletController {
   static cancelWithdrawal = asyncHandler(async (req, res) => {
     const { walletWdId } = req.validated.params;
     const { remarks } = req.validated.body || {};
+    const isMgr = hasAnyCanteenRole(req.user, ROLES.CNTMGR);
 
-    const sysRoles = req.user?.SYSTEMROLES || [];
-    const canteenRoles = req.user?.CANTEENROLES || [];
-    const isMgr =
-      sysRoles.includes("SYSADM") ||
-      canteenRoles.some((r) => ["CNTMGR", "CNTAST", "CMGR"].includes(r.ROLECODE));
-
-    // If caller is canteen staff or sysadm, pass null for customerId (staff cancellation).
+    // If caller is canteen manager, pass null for customerId (staff cancellation) and pass req.user.
     // If caller is customer, pass their CUSTOMERID to enforce ownership in CMSCANWALLETWD.
-    const customerId = isMgr ? null : (req.user?.CUSTOMERID ?? null);
+    const customerId = isMgr
+      ? null
+      : (req.user?.CUSTOMERID ?? req.user?.CUSTOMER?.CUSTOMERID ?? null);
 
-    const data = await WalletService.cancelWithdrawal(walletWdId, customerId, remarks);
+    const data = await WalletService.cancelWithdrawal(walletWdId, customerId, remarks, req.user);
     return sendSuccess(res, data, "Withdrawal request cancelled successfully");
   });
 }
