@@ -4,6 +4,7 @@ import { getDefaultCanteenId } from '../../../utils/roles';
 import { menuTemplateApi } from '../api/menuTemplateApi';
 import { BulkGenerateModal } from '../components/BulkGenerateModal';
 import { TemplateCreateModal } from '../components/TemplateCreateModal';
+import PageHeader from '../../../components/common/PageHeader';
 
 const DAY_NAMES = {
   1: 'Monday',
@@ -72,32 +73,22 @@ export default function MenuTemplatesPage() {
   const currentCanteenId = activeCanteenId || getDefaultCanteenId(user);
 
   return (
-    <div className="p-6 md:p-8 space-y-6 animate-in fade-in duration-500">
-      {/* ── ISRO Hero Banner ── */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden">
-        {/* Abstract background glow accents */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-              </span>
-              <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">Menu Templates</h1>
-            </div>
-            <p className="text-blue-100/70 text-sm max-w-xl">
-              Configure reusable meal templates by service and weekday, and generate week menus in bulk.
-            </p>
-          </div>
-
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <PageHeader
+        badge="MENU PLANNING"
+        badgeVariant="orange"
+        icon={
+          <svg className="w-5 h-5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+          </svg>
+        }
+        title="Menu Templates"
+        subtitle="Configure reusable meal templates by service and weekday, and generate week menus in bulk."
+        actions={
           <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={() => setIsBulkModalOpen(true)}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-xl border border-white/20 transition-colors flex items-center gap-2 shadow-sm"
+              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-xl border border-white/20 transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
             >
               <svg className="w-4 h-4 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -106,7 +97,7 @@ export default function MenuTemplatesPage() {
             </button>
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center gap-2"
+              className="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
@@ -114,8 +105,8 @@ export default function MenuTemplatesPage() {
               New Template
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Main Content Split Panels ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

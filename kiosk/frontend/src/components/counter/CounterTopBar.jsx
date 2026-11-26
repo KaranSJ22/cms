@@ -43,80 +43,79 @@ export default function CounterTopBar({
   }, []);
 
   return (
-    <header className="p-3 md:p-4 border-b border-slate-900 bg-slate-900/40 backdrop-blur sticky top-0 z-40 select-none">
-      <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3 w-full">
-        {/* Left: Terminal Scope & Canteen */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="text-xs uppercase tracking-widest font-black text-emerald-400 font-mono">
-              Serving Counter
+    <header className="py-1.5 px-3 border-b border-blue-900/40 bg-[#060c1d] select-none shrink-0">
+      <div className="flex items-center justify-between gap-2 w-full">
+        {/* Left: Terminal Scope, Canteen & Slot */}
+        <div className="flex items-center gap-2 min-w-0">
+          {/* Serving Counter Status Badge */}
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0d1a38] border border-blue-800/60 shadow-sm shrink-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-[11px] font-bold text-slate-300 font-mono tracking-wider">
+              COUNTER
             </span>
           </div>
 
           {/* Sync Status Badge */}
           {healthStatus.pendingOutbox > 0 ? (
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-              OFFLINE QUEUE ({healthStatus.pendingOutbox})
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center gap-1 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+              OFFLINE ({healthStatus.pendingOutbox})
             </span>
           ) : (
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              {healthStatus.online ? "ONLINE" : "OFFLINE READY"}
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              {healthStatus.online ? "ONLINE" : "LOCAL"}
             </span>
           )}
-
-          <div className="h-4 w-px bg-slate-800 hidden sm:block"></div>
 
           {/* Canteen Facility Pill */}
           <button
             type="button"
             onClick={onSwitchCanteen}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition-all cursor-pointer active:scale-95 shadow"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#101e42] hover:bg-[#1a336b] border border-blue-900/60 text-xs font-bold text-cyan-300 transition-all cursor-pointer active:scale-95 shadow-sm shrink-0 truncate max-w-[150px]"
             title="Click to switch operating canteen"
           >
-            <span>📍 {selectedCanteen?.canteenName || "Canteen Facility"}</span>
+            <span>📍</span>
+            <span className="truncate">{selectedCanteen?.canteenName || "Canteen"}</span>
             <span className="text-[10px] text-slate-400">⇄</span>
           </button>
 
           {/* Meal Slot Badge */}
           {activeSlot ? (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
-              <span>🍲 {activeSlot.SERVNAME || "Meal Slot"}</span>
-              <span className="text-[10px] text-emerald-300 font-mono">
-                ({activeSlot.STARTTIME ? String(activeSlot.STARTTIME).slice(0, 5) : ""} -{" "}
-                {activeSlot.ENDTIME ? String(activeSlot.ENDTIME).slice(0, 5) : ""})
+            <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold shrink-0 truncate max-w-[170px]">
+              <span>🍲</span>
+              <span className="truncate">{activeSlot.SERVNAME || "Meal Slot"}</span>
+              <span className="text-[10px] text-emerald-300/80 font-mono">
+                ({activeSlot.STARTTIME ? String(activeSlot.STARTTIME).slice(0, 5) : ""}-{activeSlot.ENDTIME ? String(activeSlot.ENDTIME).slice(0, 5) : ""})
               </span>
             </div>
           ) : (
-            <div className="text-[10px] text-slate-500 italic font-mono">No slot active</div>
+            <div className="text-[10px] text-slate-500 italic font-mono shrink-0">No slot active</div>
           )}
         </div>
 
         {/* Right: Actions & Staff Profile */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           {/* On-Spot Surplus Food Button */}
           <button
             type="button"
             onClick={onOpenOnSpot}
-            className="px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 border border-amber-500/40 text-amber-300 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 active:scale-95 border border-amber-500/40 text-amber-300 font-bold text-xs rounded-lg transition-all flex items-center gap-1 shadow-sm cursor-pointer shrink-0"
           >
             <span>➕</span>
-            <span>On-Spot Food (Walk-In)</span>
+            <span>On-Spot Food</span>
           </button>
 
-          {/* Staff Identity */}
-          <div className="hidden sm:flex flex-col text-right pr-1">
-            <span className="text-xs font-bold text-white leading-tight">{staffName}</span>
-            <span className="text-[10px] text-slate-400 font-mono">{staffRole}</span>
+          {/* Staff Identity Pill */}
+          <div className="px-2 py-0.5 rounded-lg bg-[#0d1a38] border border-blue-900/60 text-right shrink-0">
+            <span className="text-[11px] font-bold text-slate-200 block leading-tight">{staffName}</span>
           </div>
 
-          {/* End Shift / Logout Button - Identical to End Session in Self-Service */}
+          {/* End Shift / Logout Button */}
           <button
             type="button"
             onClick={onLogout}
-            className="px-4 py-2 bg-slate-800 hover:bg-rose-950 hover:text-rose-300 border border-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer active:scale-95 shadow"
+            className="px-2.5 py-1 bg-[#101e42] hover:bg-rose-950 hover:text-rose-300 hover:border-rose-700/60 border border-blue-900/60 text-slate-300 text-xs font-bold rounded-lg transition-all cursor-pointer active:scale-95 shadow-sm shrink-0"
           >
             End Shift ✕
           </button>

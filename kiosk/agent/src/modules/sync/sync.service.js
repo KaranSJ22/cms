@@ -127,14 +127,16 @@ export const pushServingEventsBatch = async () => {
 /**
  * Pulls master data snapshot from central server to populate local SQLite cache
  */
-export const pullBootstrapPackage = async () => {
+export const pullBootstrapPackage = async (force = false) => {
   try {
     const lastSync = SyncRepository.getMeta("last_master_sync_at");
     const params = {
       kioskCode: env.KIOSK_CODE,
       canteenId: env.CANTEEN_ID,
     };
-    if (lastSync) {
+    if (force) {
+      params.force = "true";
+    } else if (lastSync) {
       params.since = lastSync;
     }
 

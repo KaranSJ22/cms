@@ -10,7 +10,7 @@ This setup runs the complete ISRO Canteen Management System on **Rocky Linux 9**
 
 ---
 
-## 🚀 1-Step Setup & Launch
+## 1-Step Setup & Launch
 
 Clone the repository and launch the entire stack:
 
@@ -30,7 +30,7 @@ That's it! Everything starts automatically in dependency order.
 
 ---
 
-## 🌐 Accessing the Application
+##  Accessing the Application
 
 Once `docker compose up -d` finishes:
 
@@ -44,7 +44,7 @@ Once `docker compose up -d` finishes:
 
 ---
 
-## 🔑 Default Test Login Credentials
+##  Default Test Login Credentials
 
 All seed accounts use the default password: **`admin123`**
 
@@ -60,7 +60,7 @@ All seed accounts use the default password: **`admin123`**
 
 ---
 
-## 🧪 Quick Verification & Testing Commands
+##  Quick Verification & Testing Commands
 
 Verify all services are running and healthy:
 
@@ -82,7 +82,7 @@ docker compose logs -f db
 
 ---
 
-## 🛠️ Helpful Management Commands
+##  Helpful Management Commands
 
 ### Check PM2 Status inside the Backend:
 ```bash

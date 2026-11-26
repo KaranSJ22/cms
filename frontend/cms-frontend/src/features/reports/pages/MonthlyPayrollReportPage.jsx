@@ -11,6 +11,7 @@ import PayrollFilterBar from "../components/payroll/PayrollFilterBar";
 import PayrollKPISection from "../components/payroll/PayrollKPISection";
 import PayrollDataTable from "../components/payroll/PayrollDataTable";
 import EmployeeBreakdownModal from "../components/payroll/EmployeeBreakdownModal";
+import PageHeader from "../../../components/common/PageHeader";
 
 const MONTHS = [
   { value: 1, label: "January" },
@@ -131,26 +132,14 @@ export default function MonthlyPayrollReportPage() {
   };
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 font-inter print:p-0">
+    <div className="space-y-6 font-inter print:p-0">
       {/* ── Space Blue ISRO Header ── */}
-      <div className="bg-[#0F172A] rounded-3xl p-6 md:p-8 shadow-xl text-white relative overflow-hidden print:bg-white print:text-black print:border-b">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-orange-400 font-mono text-xs tracking-wider uppercase">
-              <span>Accounts & Billing Module</span>
-              <span>•</span>
-              <span>Salary Recovery</span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk tracking-tight mt-1 text-white print:text-slate-900">
-              Monthly Payroll Deduction Report
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1 print:text-slate-600">
-              Monthly meal bookings, canteen usage, and deduction amounts for Permanent & Other Centre Employees.
-            </p>
-          </div>
-
-          {/* Quick Action Buttons */}
+      <PageHeader
+        badge="ACCOUNTS & BILLING MODULE • SALARY RECOVERY"
+        badgeVariant="orange"
+        title="Monthly Payroll Deduction Report"
+        subtitle="Monthly meal bookings, canteen usage, and deduction amounts for Permanent & Other Centre Employees."
+        actions={
           <div className="flex flex-wrap items-center gap-2.5 print:hidden">
             <button
               onClick={handleExport}
@@ -178,8 +167,8 @@ export default function MonthlyPayrollReportPage() {
               <ArrowPathIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Filter Controls Card ── */}
       <PayrollFilterBar

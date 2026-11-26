@@ -11,6 +11,7 @@ import {
   PrinterIcon,
   ArrowPathIcon,
 } from "@heroicons/react/24/outline";
+import PageHeader from "../../../components/common/PageHeader";
 import { formatEventDate, formatEventTime } from "../../../utils/date";
 import PrepFilterBar from "../components/kitchen/PrepFilterBar";
 import ItemAggregationTable from "../components/kitchen/ItemAggregationTable";
@@ -230,28 +231,17 @@ export default function OfficialKitchenPrepPage() {
       `}</style>
 
       {/* ── ISRO Space Blue / Saffron Hero Banner ── */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden text-white no-print">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-orange-500 text-slate-950 font-grotesk tracking-wider uppercase">
-                OPERATIONAL PREPARATION
-              </span>
-              <span className="text-[0.68rem] text-slate-400 font-mono">
-                ISRO-HSFC CMS
-              </span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Official Kitchen Prep & Schedule
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-blue-100/80 max-w-xl">
-              Consolidated kitchen cooking batch quantities & event delivery timeline for confirmed catering orders.
-            </p>
-          </div>
-
+      <PageHeader
+        badge="OPERATIONAL PREPARATION"
+        badgeVariant="orange"
+        badgeExtra={
+          <span className="text-[0.68rem] text-slate-400 font-mono">
+            ISRO-HSFC CMS
+          </span>
+        }
+        title="Official Kitchen Prep & Schedule"
+        subtitle="Consolidated kitchen cooking batch quantities & event delivery timeline for confirmed catering orders."
+        actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Canteen Selector */}
             <select
@@ -292,8 +282,8 @@ export default function OfficialKitchenPrepPage() {
               <span>{activeTab === "prep" ? "Print Batch Sheet" : "Print Delivery Slips"}</span>
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Date Filters & View Tabs ── */}
       <PrepFilterBar

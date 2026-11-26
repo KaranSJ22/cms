@@ -9,6 +9,7 @@ import {
   ClipboardDocumentCheckIcon,
 } from "@heroicons/react/24/outline";
 import { PrimaryBtn } from "../../../components/ui/Buttons";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function LevelMappingPage() {
   const [mappings, setMappings] = useState([]);
@@ -67,32 +68,28 @@ export default function LevelMappingPage() {
   const l2Count = mappings.filter((m) => m.APPRLVL === "L2").length;
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
-      {/* ── Top Header Canvas (Stripe Style) ── */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <ShieldCheckIcon className="w-6 h-6 text-orange-500" />
-            <h1 className="text-xl sm:text-2xl font-bold font-grotesk text-slate-900 tracking-tight">
-              Official Approver Level Configuration
-            </h1>
+    <div className="space-y-6 font-inter">
+      {/* ── Top Header ── */}
+      <PageHeader
+        icon={ShieldCheckIcon}
+        badge="ADMINISTRATION"
+        badgeVariant="orange"
+        title="Official Approver Level Configuration"
+        subtitle="Map employee grade levels to L1 and L2 approver tiers for official VIP & meeting requests."
+        actions={
+          <div className="flex items-center gap-3">
+            <button
+              onClick={loadMappings}
+              disabled={loading}
+              title="Refresh Mappings"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-grotesk bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md border border-slate-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+            >
+              <ArrowPathIcon className={`w-4 h-4 text-slate-400 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
           </div>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Map employee grade levels to L1 and L2 approver tiers for official VIP &amp; meeting requests.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={loadMappings}
-            disabled={loading}
-            title="Refresh Mappings"
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-grotesk bg-white hover:bg-slate-50 text-slate-700 rounded-md border border-slate-300 transition-colors shadow-xs disabled:opacity-50"
-          >
-            <ArrowPathIcon className={`w-4 h-4 text-slate-500 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Summary Stats ── */}
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">

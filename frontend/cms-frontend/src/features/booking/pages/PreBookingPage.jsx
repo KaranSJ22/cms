@@ -20,6 +20,7 @@ import {
   SparklesIcon,
   CalendarDaysIcon,
 } from "@heroicons/react/24/outline";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function PreBookingPage() {
   const [plannerMode, setPlannerMode] = useState("WEEKLY"); // "WEEKLY" | "DAILY"
@@ -207,39 +208,41 @@ export default function PreBookingPage() {
   };
 
   return (
-    <div className="max-w-[1550px] mx-auto pb-28 px-4 sm:px-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-[#0F172A] mb-2">Pre-Book Meals</h1>
-        {/* <p className="text-slate-500">Plan ahead, reserve weekly passes, or update reservations to avoid the rush.</p> */}
-      </div>
-
-      {/* Mode Switcher */}
-      <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit mb-6 shadow-xs border border-slate-200">
-        <button
-          type="button"
-          onClick={() => setPlannerMode("WEEKLY")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-            plannerMode === "WEEKLY"
-              ? "bg-[#0F172A] text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <SparklesIcon className="w-4 h-4 text-orange-400" />
-          <span>Weekly Pass (7-Day)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setPlannerMode("DAILY")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-            plannerMode === "DAILY"
-              ? "bg-[#0F172A] text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <CalendarDaysIcon className="w-4 h-4" />
-          <span>Single Day Booking</span>
-        </button>
-      </div>
+    <div className="space-y-6 pb-28">
+      <PageHeader
+        badge="EMPLOYEE MEAL RESERVATION"
+        badgeVariant="orange"
+        title="Pre-Book Meals"
+        subtitle="Plan ahead, reserve weekly passes, or schedule advance dining."
+        actions={
+          <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setPlannerMode("WEEKLY")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                plannerMode === "WEEKLY"
+                  ? "bg-orange-500 text-slate-950 shadow-sm"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <SparklesIcon className="w-3.5 h-3.5" />
+              <span>Weekly Pass</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlannerMode("DAILY")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                plannerMode === "DAILY"
+                  ? "bg-orange-500 text-slate-950 shadow-sm"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <CalendarDaysIcon className="w-3.5 h-3.5" />
+              <span>Single Day</span>
+            </button>
+          </div>
+        }
+      />
 
       {plannerMode === "WEEKLY" ? (
         <WeeklyMealPlanner />

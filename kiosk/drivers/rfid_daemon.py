@@ -29,6 +29,7 @@ SPI_SPEED = int(os.getenv("RFID_SPI_SPEED", "1000000"))  # 1 MHz
 RST_GPIO_PIN = int(os.getenv("RFID_RST_PIN", "25"))  # Pin 22 / GPIO 25 on Pi 5
 DEBOUNCE_COOLDOWN = float(os.getenv("RFID_DEBOUNCE_SEC", "2.0"))  # 2s cooldown for same card
 USE_COLON_FORMAT = os.getenv("RFID_COLON_SEPARATED", "false").lower() == "true"
+EMIT_KEYSTROKES = os.getenv("RFID_EMIT_KEYSTROKES", "true").lower() == "true"
 
 # RC522 Registers
 CommandReg    = 0x01
@@ -356,8 +357,9 @@ def main():
                     is_past_cooldown = (current_time - last_scan_time) >= DEBOUNCE_COOLDOWN
 
                     if is_new_card or is_past_cooldown:
-                        print(f"[{time.strftime('%X')}] [TAP] Card detected: {uid_string} -> Emitting keystrokes & network broadcast...")
-                        emit_keystrokes(uinput_device, uid_string)
+                        print(f"[{time.strftime('%X')}] [TAP] Card detected: {uid_string} -> Broadcasting to local agent...")
+                        if EMIT_KEYSTROKES and uinput_device:
+                            emit_keystrokes(uinput_device, uid_string)
                         notify_agent(uid_string)
                         last_uid = uid_string
                         last_scan_time = current_time

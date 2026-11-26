@@ -14,6 +14,7 @@ import { PlusIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import ServiceFormModal from '../components/services/ServiceFormModal';
 import ServiceListCard from '../components/services/ServiceListCard';
 import ComboStudioSection from '../components/services/ComboStudioSection';
+import PageHeader from '../../../components/common/PageHeader';
 
 /**
  * Official Services & Combos Management Page
@@ -373,48 +374,44 @@ export default function OfficialServicesManagerPage() {
         /* VIEW 2: SERVICES & COMBOS OVERVIEW LIST */
         <div>
           {/* Top Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight font-grotesk">
-                Official Services &amp; Combos
-              </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Configure official catering categories, predefined combo bundles,
-                and lead-time cutoffs.
-              </p>
-            </div>
+          <PageHeader
+            badge="OFFICIAL SERVICES"
+            badgeVariant="orange"
+            title="Official Services & Combos"
+            subtitle="Configure official catering categories, predefined combo bundles, and lead-time cutoffs."
+            actions={
+              <div className="flex items-center gap-3">
+                <select
+                  value={selectedCanteenId}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setSelectedCanteenId(val);
+                    setActiveCanteenId(val);
+                  }}
+                  className="px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-semibold text-white outline-none cursor-pointer"
+                >
+                  {canteens.map((c) => (
+                    <option
+                      key={c.CANTEENID}
+                      value={c.CANTEENID}
+                      className="bg-slate-900 text-white"
+                    >
+                      {c.CANTEENNAME} ({c.CANTEENCODE})
+                    </option>
+                  ))}
+                </select>
 
-            <div className="flex items-center gap-3">
-              <select
-                value={selectedCanteenId}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  setSelectedCanteenId(val);
-                  setActiveCanteenId(val);
-                }}
-                className="px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
-              >
-                {canteens.map((c) => (
-                  <option
-                    key={c.CANTEENID}
-                    value={c.CANTEENID}
-                    className="bg-slate-900 text-white"
-                  >
-                    {c.CANTEENNAME} ({c.CANTEENCODE})
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setShowServiceModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs rounded-xl shadow-md shadow-orange-500/20 transition cursor-pointer"
-              >
-                <PlusIcon className="w-4 h-4" />
-                <span>New Service</span>
-              </button>
-            </div>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setShowServiceModal(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs rounded-xl shadow-md shadow-orange-500/20 transition cursor-pointer"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  <span>New Service</span>
+                </button>
+              </div>
+            }
+          />
 
           {/* Services List */}
           {loading ? (

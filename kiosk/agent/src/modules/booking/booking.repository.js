@@ -61,7 +61,7 @@ export const saveOfflinePreBooking = ({
       serviceId,
       servDate,
       null,
-      ""
+      `OFF-${finalUuid.slice(0, 8).toUpperCase()}`
     );
 
     // 3. Deduct local balance view for contract/visitor wallets

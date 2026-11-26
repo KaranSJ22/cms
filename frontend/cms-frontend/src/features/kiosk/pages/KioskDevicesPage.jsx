@@ -14,6 +14,7 @@ import {
 import { kioskDeviceService } from '../api/kioskDeviceService';
 import { canteenService } from '../../canteen/api/canteenService';
 import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
+import PageHeader from '../../../components/common/PageHeader';
 
 function getDeviceHeartbeatStatus(lastHeartbeatAt) {
   if (!lastHeartbeatAt) {
@@ -263,36 +264,32 @@ export default function KioskDevicesPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 font-inter">
-      {/* ── Page Header (Stripe Clean Canvas) ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between px-6 lg:px-8 py-5 bg-white border-b border-slate-200 shadow-xs gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <ComputerDesktopIcon className="w-6 h-6 text-orange-500" />
-            <h1 className="text-xl sm:text-2xl font-bold font-grotesk text-slate-900 tracking-tight">
-              Kiosk Terminal Fleet Management
-            </h1>
+    <div className="space-y-6 font-inter">
+      {/* ── Page Header ── */}
+      <PageHeader
+        icon={ComputerDesktopIcon}
+        badge="HARDWARE & KIOSKS"
+        badgeVariant="orange"
+        title="Kiosk Terminal Fleet Management"
+        subtitle="Physical hardware terminals, self-service kiosks, and counter devices across ISRO campus canteens."
+        actions={
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => fetchData(true)}
+              disabled={refreshing || loading}
+              title="Refresh Fleet Telemetry"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-grotesk bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md border border-slate-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+            >
+              <ArrowPathIcon className={`w-4 h-4 text-slate-400 ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <PrimaryBtn onClick={handleOpenRegister} className="!w-auto">
+              <PlusIcon className="w-4 h-4" />
+              <span>Register Terminal</span>
+            </PrimaryBtn>
           </div>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Physical hardware terminals, self-service kiosks, and counter devices across ISRO campus canteens.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => fetchData(true)}
-            disabled={refreshing || loading}
-            title="Refresh Fleet Telemetry"
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-grotesk bg-white hover:bg-slate-50 text-slate-700 rounded-md border border-slate-300 transition-colors shadow-xs disabled:opacity-50"
-          >
-            <ArrowPathIcon className={`w-4 h-4 text-slate-500 ${refreshing ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-          <PrimaryBtn onClick={handleOpenRegister} className="!w-auto">
-            <PlusIcon className="w-4 h-4" />
-            <span>Register Terminal</span>
-          </PrimaryBtn>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Fleet Telemetry Stat Cards ── */}
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">

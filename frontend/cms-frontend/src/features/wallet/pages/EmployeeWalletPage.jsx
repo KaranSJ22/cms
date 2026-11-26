@@ -8,6 +8,7 @@ import {
   cancelWithdrawal,
 } from "../api/walletApi";
 import { formatINR } from "../../../utils/formatters";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function EmployeeWalletPage() {
   const { customer, user } = useAuth();
@@ -147,21 +148,13 @@ export default function EmployeeWalletPage() {
 
   if (!loading && !wallet) {
     return (
-      <div className="flex-1 bg-slate-50 p-6 md:p-8 space-y-8 font-inter overflow-y-auto">
-        <div className="bg-[#0F172A] rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden text-white">
-          <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-          <div className="relative z-10">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 font-grotesk tracking-wide">
-              PREPAID CANTEEN ACCOUNT
-            </span>
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk mt-2 tracking-tight">
-              My Wallet & Statement
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1 max-w-xl">
-              Check your available meal credits, audit recent transactions, or submit cash withdrawal requests.
-            </p>
-          </div>
-        </div>
+      <div className="space-y-8 font-inter">
+        <PageHeader
+          badge="PREPAID CANTEEN ACCOUNT"
+          badgeVariant="emerald"
+          title="My Wallet & Statement"
+          subtitle="Check your available meal credits, audit recent transactions, or submit cash withdrawal requests."
+        />
 
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 md:p-12 max-w-xl mx-auto text-center space-y-4">
           <div className="w-20 h-20 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-3xl">
@@ -182,25 +175,14 @@ export default function EmployeeWalletPage() {
   }
 
   return (
-    <div className="flex-1 bg-slate-50 p-6 md:p-8 space-y-8 font-inter overflow-y-auto">
+    <div className="space-y-8 font-inter">
       {/* ── Header ── */}
-      <div className="bg-[#0F172A] rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden text-white">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 font-grotesk tracking-wide">
-              PREPAID CANTEEN ACCOUNT
-            </span>
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk mt-2 tracking-tight">
-              My Wallet & Statement
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1 max-w-xl">
-              Check your available meal credits, audit recent transactions, or submit cash withdrawal requests.
-            </p>
-          </div>
-
+      <PageHeader
+        badge="PREPAID CANTEEN ACCOUNT"
+        badgeVariant="emerald"
+        title="My Wallet & Statement"
+        subtitle="Check your available meal credits, audit recent transactions, or submit cash withdrawal requests."
+        actions={
           <button
             onClick={() => {
               if (!hasDefaultCanteen) return;
@@ -208,7 +190,7 @@ export default function EmployeeWalletPage() {
               setWdFeedback(null);
             }}
             disabled={!hasDefaultCanteen}
-            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-900 transition-all shadow-md flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-900 transition-all shadow-md flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             title={!hasDefaultCanteen ? "Default canteen assignment required" : ""}
           >
             <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -216,8 +198,8 @@ export default function EmployeeWalletPage() {
             </svg>
             Request Cash Withdrawal
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Default Canteen Missing Warning (Contract Employees) ── */}
       {!hasDefaultCanteen && (

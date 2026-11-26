@@ -12,6 +12,7 @@ import {
   CalendarDaysIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
+import PageHeader from "../../components/common/PageHeader";
 
 export default function EmployeeHomePage() {
   const { user, customer } = useAuth();
@@ -87,33 +88,24 @@ export default function EmployeeHomePage() {
   }, [customer?.CUSTOMERID, todayStr, isContractWorker]);
 
   return (
-    <div className="flex-1 bg-slate-100 p-4 md:p-6 space-y-4 font-inter">
+    <div className="space-y-4 font-inter">
       {/* ── Welcome Banner ── */}
-      <div className="bg-slate-900 border border-slate-800 rounded-md p-4 md:p-5 shadow-sm text-white">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-orange-500 text-slate-950 font-grotesk tracking-wider uppercase">
-                ISRO HSFC CANTEEN PORTAL
-              </span>
-              <span className="text-[0.68rem] text-slate-400 font-mono">
-                SELF SERVICE
-              </span>
-            </div>
-            <h1 className="text-xl md:text-2xl font-bold font-grotesk mt-1 tracking-tight text-white">
-              Welcome, {user?.FULLNAME || customer?.DISPNAME || "Employee"}
-            </h1>
-            <p className="text-xs text-slate-300 mt-0.5 max-w-xl">
-              Track your daily meal reservations, check serving counters, and schedule advance bookings.
-            </p>
-          </div>
-
-          {/* Quick Actions */}
+      <PageHeader
+        badge="ISRO HSFC CANTEEN PORTAL"
+        badgeVariant="orange"
+        badgeExtra={
+          <span className="text-[0.68rem] text-slate-400 font-mono">
+            SELF SERVICE
+          </span>
+        }
+        title={`Welcome, ${user?.FULLNAME || customer?.DISPNAME || "Employee"}`}
+        subtitle="Track your daily meal reservations, check serving counters, and schedule advance bookings."
+        actions={
           <div className="flex flex-wrap gap-2 pt-1 md:pt-0">
             <button
               type="button"
               onClick={() => navigate("/prebooking")}
-              className="px-3.5 py-2 rounded-md text-xs font-bold bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-slate-950 transition-colors shadow-xs flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-slate-950 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
               <ShoppingBagIcon className="w-4 h-4" />
               Pre-Book Meals
@@ -121,14 +113,14 @@ export default function EmployeeHomePage() {
             <button
               type="button"
               onClick={() => navigate("/mybookings")}
-              className="px-3.5 py-2 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors border border-slate-700 flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors border border-slate-700 flex items-center gap-1.5 cursor-pointer"
             >
               <DocumentTextIcon className="w-4 h-4" />
               Booking History
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Top Summary Grid ── */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

@@ -3,6 +3,8 @@ import { useMenu } from '../hooks/useMenu';
 import { MenuTable } from '../components/MenuTable';
 import { MenuForm } from '../components/MenuForm';
 import { getServices } from '../../services/api/servicesApi';
+import PageHeader from '../../../components/common/PageHeader';
+import { PlusIcon } from '@heroicons/react/24/outline';
 
 export default function MenuCatalogPage() {
   const { menus, loading, error, addMenu, editMenu } = useMenu();
@@ -63,30 +65,26 @@ export default function MenuCatalogPage() {
   });
 
   return (
-    <div className="flex flex-col h-full bg-slate-50">
+    <div className="space-y-6">
       {/* Space Blue Header */}
-      <div className="px-8 py-6 shadow-sm border-b" style={{ backgroundColor: '#0F172A', borderColor: 'rgba(255,255,255,0.08)' }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold font-grotesk text-white">Menu Catalog</h1>
-            <p className="text-[0.75rem] mt-1" style={{ color: 'rgba(255,255,255,0.65)' }}>
-              Manage your global food and beverage offerings and service associations.
-            </p>
-          </div>
+      <PageHeader
+        badge="MENU PLANNING & CATALOG"
+        badgeVariant="orange"
+        title="Menu Catalog"
+        subtitle="Manage your global food and beverage offerings and service associations."
+        actions={
           <button
             onClick={handleOpenAdd}
-            className="px-5 py-2 text-sm font-semibold text-slate-900 bg-orange-500 rounded hover:bg-orange-400 transition-all shadow-sm focus:outline-none flex items-center gap-2"
+            className="px-5 py-2 text-sm font-semibold text-slate-900 bg-orange-500 rounded-xl hover:bg-orange-400 transition-all shadow-sm focus:outline-none flex items-center gap-2 cursor-pointer"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
+            <PlusIcon className="w-4 h-4" />
             Add Menu Item
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Main Content Area */}
-      <div className="flex-1 p-8 overflow-y-auto space-y-4">
+      <div className="space-y-4">
         {/* Toolbar Filter */}
         <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">

@@ -9,6 +9,7 @@ import BookingsTableView from "../components/mybookings/BookingsTableView";
 import BookingsCalendarView from "../components/mybookings/BookingsCalendarView";
 import BookingDetailModal from "../components/mybookings/BookingDetailModal";
 import DayBookingsDrawer from "../components/mybookings/DayBookingsDrawer";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function MyBookingsPage() {
   const {
@@ -44,22 +45,13 @@ export default function MyBookingsPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto">
-      {/* Header aligned with ISRO Space Blue / Saffron design */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Booking History
-            </h1>
-            <p className="mt-1.5 text-blue-100/80 max-w-xl text-sm">
-              Comprehensive log of your meal reservations, monthly expenditure, and service records.
-            </p>
-          </div>
-
-          {/* View Mode Toggle Buttons */}
+      <PageHeader
+        badge="EMPLOYEE SERVICES"
+        badgeVariant="orange"
+        badgeExtra={user?.EMPCODE ? `ID: ${user.EMPCODE}` : undefined}
+        title="Booking History"
+        subtitle="Comprehensive log of your meal reservations, monthly expenditure, and service records."
+        actions={
           <div className="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/80 shrink-0">
             <button
               onClick={() => setViewMode("table")}
@@ -84,8 +76,8 @@ export default function MyBookingsPage() {
               <span>Calendar View</span>
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {error && (
         <div className="p-4 bg-rose-50/80 text-rose-700 border border-rose-200 rounded-xl flex items-start gap-3">

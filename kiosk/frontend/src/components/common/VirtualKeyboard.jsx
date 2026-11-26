@@ -1,139 +1,224 @@
 import React, { useState } from "react";
 
-const KEYBOARD_ROWS = [
-  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "_"],
-  ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-  ["A", "S", "D", "F", "G", "H", "J", "K", "L", "@"],
-  ["Z", "X", "C", "V", "B", "N", "M", "."],
-];
-
 /**
- * Reusable On-Screen Virtual Keyboard for touch kiosks
- * Handles uppercase/lowercase, symbols, backspace, clear, space, and submit actions.
+ * Reusable 5-Row Touch Virtual Keyboard tailored for 7-inch Landscape Displays
+ * - Preserves input focus with onMouseDown preventDefault
+ * - Supports Shift/Caps toggle, 123/Symbols mode, Space, Backspace, Clear, and Enter
  */
 export default function VirtualKeyboard({
   onChar,
   onBackspace,
+  onSpace,
   onClear,
   onSubmit,
-  submitLabel = "Verify & Proceed ➔",
+  submitLabel = "Enter",
   submitDisabled = false,
   loading = false,
-  uppercaseOnly = false,
-  showSpace = false,
-  extraActions = null,
-  compact = false,
+  defaultUppercase = false,
+  showClear = true,
+  className = "",
 }) {
-  const [isShiftActive, setIsShiftActive] = useState(false);
+  const [isShift, setIsShift] = useState(defaultUppercase);
+  const [isSymbols, setIsSymbols] = useState(false);
 
-  const handleKeyClick = (char) => {
+  const handleKeyClick = (key) => {
     if (!onChar) return;
-    if (uppercaseOnly) {
-      onChar(char.toUpperCase());
-    } else {
-      onChar(isShiftActive ? char.toUpperCase() : char.toLowerCase());
+    let outputChar = key;
+    if (/[a-zA-Z]/.test(key)) {
+      outputChar = isShift ? key.toUpperCase() : key.toLowerCase();
+    }
+    onChar(outputChar);
+  };
+
+  const handleSpace = () => {
+    if (onSpace) {
+      onSpace();
+    } else if (onChar) {
+      onChar(" ");
     }
   };
 
-  const keyHeightClass = compact ? "h-11 md:h-12" : "h-12 md:h-14";
-  const fontSizeClass = compact ? "text-sm md:text-base" : "text-base md:text-lg";
+  const row1 = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+  const row2 = isSymbols
+    ? ["!", "#", "$", "%", "&", "*", "(", ")", "-", "="]
+    : ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"];
+  const row3 = isSymbols
+    ? ["+", "[", "]", "{", "}", ":", ";", "\"", "/", "\\"]
+    : ["a", "s", "d", "f", "g", "h", "j", "k", "l"];
+  const row4Letters = isSymbols
+    ? ["<", ">", "?", ",", "~", "`", "^"]
+    : ["z", "x", "c", "v", "b", "n", "m"];
 
   return (
-    <div className="w-full select-none">
-      {/* Keyboard Grid */}
-      <div className="space-y-2 mb-3">
-        {KEYBOARD_ROWS.map((row, rIdx) => (
-          <div key={rIdx} className="flex justify-center gap-1.5 md:gap-2">
-            {/* Shift/Caps Toggle on the 4th row */}
-            {rIdx === 3 && !uppercaseOnly && (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setIsShiftActive((prev) => !prev)}
-                className={`px-3 md:px-4 ${keyHeightClass} rounded-xl font-bold text-xs uppercase tracking-wider transition-all active:scale-95 cursor-pointer border ${
-                  isShiftActive
-                    ? "bg-emerald-600 border-emerald-400 text-white shadow-lg shadow-emerald-600/30"
-                    : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300"
-                }`}
-              >
-                {isShiftActive ? "⇧ Caps ON" : "⇧ Caps"}
-              </button>
-            )}
-
-            {row.map((char) => {
-              const displayChar = uppercaseOnly || isShiftActive ? char.toUpperCase() : char.toLowerCase();
-              return (
-                <button
-                  key={char}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleKeyClick(char)}
-                  className={`flex-1 max-w-[56px] ${keyHeightClass} bg-slate-800 hover:bg-slate-700 active:bg-emerald-600 active:text-white active:scale-95 text-white font-mono font-bold ${fontSizeClass} rounded-xl border border-slate-700 shadow-sm transition-all cursor-pointer flex items-center justify-center`}
-                >
-                  {displayChar}
-                </button>
-              );
-            })}
-
-            {/* Backspace and Clear on row 4 when in compact or standard layout */}
-            {rIdx === 3 && (
-              <>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onBackspace}
-                  title="Backspace"
-                  className={`px-3 md:px-4 ${keyHeightClass} bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 font-bold text-base md:text-lg rounded-xl border border-slate-700 shadow-sm transition-all cursor-pointer flex items-center justify-center`}
-                >
-                  ⌫
-                </button>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={onClear}
-                  title="Clear All"
-                  className={`px-2.5 md:px-3 ${keyHeightClass} bg-slate-800 hover:bg-rose-950 hover:text-rose-300 active:scale-95 text-slate-400 font-bold text-xs uppercase tracking-wider rounded-xl border border-slate-700 shadow-sm transition-all cursor-pointer flex items-center justify-center`}
-                >
-                  Clr
-                </button>
-              </>
-            )}
-          </div>
+    <div className={`w-full h-full flex flex-col justify-between select-none ${className}`}>
+      {/* Row 1: Numbers (1 2 3 4 5 6 7 8 9 0) */}
+      <div className="flex gap-1 sm:gap-1.5 h-[18%]">
+        {row1.map((key) => (
+          <button
+            key={key}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => handleKeyClick(key)}
+            className="flex-1 bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-white font-mono font-bold text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center shadow-sm cursor-pointer"
+          >
+            {key}
+          </button>
         ))}
       </div>
 
-      {/* Spacebar if enabled */}
-      {showSpace && (
-        <div className="flex justify-center mb-3">
+      {/* Row 2: Q W E R T Y U I O P */}
+      <div className="flex gap-1 sm:gap-1.5 h-[18%]">
+        {row2.map((key) => {
+          const display = isShift ? key.toUpperCase() : key.toLowerCase();
+          return (
+            <button
+              key={key}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleKeyClick(key)}
+              className="flex-1 bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-white font-mono font-bold text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center shadow-sm cursor-pointer"
+            >
+              {display}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Row 3: A S D F G H J K L (Centered) */}
+      <div className="flex justify-center gap-1 sm:gap-1.5 h-[18%] px-2 sm:px-3">
+        {row3.map((key) => {
+          const display = isShift ? key.toUpperCase() : key.toLowerCase();
+          return (
+            <button
+              key={key}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleKeyClick(key)}
+              className="flex-1 bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-white font-mono font-bold text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center shadow-sm cursor-pointer"
+            >
+              {display}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Row 4: Shift (⇧) + Z X C V B N M + Backspace (⌫) */}
+      <div className="flex gap-1 sm:gap-1.5 h-[18%]">
+        {/* Shift Key */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setIsShift(!isShift)}
+          className={`w-[13%] rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 flex items-center justify-center cursor-pointer border ${
+            isShift
+              ? "bg-cyan-500 border-cyan-300 text-black shadow-[0_0_10px_rgba(6,182,212,0.4)]"
+              : "bg-[#132247] hover:bg-[#1a3064] border-blue-900/60 text-white"
+          }`}
+          title="Toggle Caps / Shift"
+        >
+          ⇧
+        </button>
+
+        {row4Letters.map((key) => {
+          const display = isShift ? key.toUpperCase() : key.toLowerCase();
+          return (
+            <button
+              key={key}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleKeyClick(key)}
+              className="flex-1 bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-white font-mono font-bold text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center shadow-sm cursor-pointer"
+            >
+              {display}
+            </button>
+          );
+        })}
+
+        {/* Backspace Key */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onBackspace}
+          className="w-[13%] bg-[#132247] hover:bg-[#1a3064] active:bg-rose-600 active:text-white border border-blue-900/60 rounded-xl text-amber-300 font-bold text-sm sm:text-base transition-all active:scale-95 flex items-center justify-center cursor-pointer shadow-sm"
+          title="Backspace"
+        >
+          ⌫
+        </button>
+      </div>
+
+      {/* Row 5: 123 + @ + Space + . / Clr + Enter */}
+      <div className="flex gap-1 sm:gap-1.5 h-[18%]">
+        {/* Symbols toggle (123 / ABC) */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setIsSymbols(!isSymbols)}
+          className={`w-[13%] rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center cursor-pointer border ${
+            isSymbols
+              ? "bg-cyan-500 border-cyan-300 text-black"
+              : "bg-[#132247] hover:bg-[#1a3064] border-blue-900/60 text-cyan-300"
+          }`}
+        >
+          {isSymbols ? "ABC" : "123"}
+        </button>
+
+        {/* @ Key */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => handleKeyClick("@")}
+          className="w-[9%] bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-white font-mono font-bold text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center cursor-pointer shadow-sm"
+        >
+          @
+        </button>
+
+        {/* Space Bar */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleSpace}
+          className="flex-1 bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-slate-300 font-bold text-xs tracking-wider transition-all active:scale-95 flex items-center justify-center cursor-pointer shadow-sm"
+        >
+          Space
+        </button>
+
+        {/* Clear or Period Key */}
+        {showClear && onClear ? (
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onChar && onChar(" ")}
-            className={`w-1/2 ${keyHeightClass} bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-mono font-bold text-xs uppercase tracking-widest rounded-xl border border-slate-700 shadow-sm transition-all cursor-pointer flex items-center justify-center`}
+            onClick={onClear}
+            className="w-[11%] bg-[#132247] hover:bg-[#1a3064] active:bg-rose-500 active:text-white border border-blue-900/60 rounded-xl text-slate-400 hover:text-white font-mono font-bold text-xs transition-all active:scale-95 flex items-center justify-center cursor-pointer shadow-sm"
+            title="Clear all text"
           >
-            ␣ Space
+            Clr
           </button>
-        </div>
-      )}
+        ) : (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => handleKeyClick(".")}
+            className="w-[9%] bg-[#132247] hover:bg-[#1a3064] active:bg-cyan-500 active:text-black border border-blue-900/60 rounded-xl text-white font-mono font-bold text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center cursor-pointer shadow-sm"
+          >
+            .
+          </button>
+        )}
 
-      {/* Control / Submit Bar */}
-      {(extraActions || onSubmit) && (
-        <div className="flex items-center justify-between gap-2 pt-1">
-          {extraActions && <div className="flex items-center gap-2 flex-wrap">{extraActions}</div>}
-
-          {onSubmit && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={onSubmit}
-              disabled={loading || submitDisabled}
-              className={`flex-1 min-w-[140px] ${keyHeightClass} bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 active:scale-95 text-slate-950 font-black text-sm md:text-base rounded-xl shadow-lg shadow-emerald-500/20 transition-all cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide`}
-            >
-              {loading ? <span>Verifying...</span> : <span>{submitLabel}</span>}
-            </button>
+        {/* Enter / Submit Key */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onSubmit}
+          disabled={submitDisabled}
+          className="w-[18%] bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 active:scale-95 border border-cyan-400/60 rounded-xl text-white font-bold text-xs font-grotesk tracking-wide transition-all flex items-center justify-center cursor-pointer shadow-[0_0_12px_rgba(6,182,212,0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {loading ? (
+            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+          ) : (
+            submitLabel
           )}
-        </div>
-      )}
+        </button>
+      </div>
     </div>
   );
 }

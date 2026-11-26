@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useDaySlots } from "../hooks/useDaySlots";
 import DaySlotsTable from "../components/DaySlotsTable";
 import DaySlotForm from "../components/DaySlotForm";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function DaySlotsPage() {
   const { daySlots, loading, error, pagination, setPage, setPageSize, addDaySlot, editDaySlot } = useDaySlots();
@@ -40,23 +41,15 @@ export default function DaySlotsPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header aligned with ISRO Space Blue / Saffron design */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden">
-        {/* Abstract background accents */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Day Slots
-            </h1>
-            <p className="mt-2 text-blue-100/80 max-w-xl">
-              Schedule services for specific canteens on specific dates.
-            </p>
-          </div>
+      <PageHeader
+        badge="MENU PLANNING & CATALOG"
+        badgeVariant="orange"
+        title="Day Slots"
+        subtitle="Schedule services for specific canteens on specific dates."
+        actions={
           <button
             onClick={handleOpenAddForm}
-            className="shrink-0 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center gap-2"
+            className="shrink-0 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-xl shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -74,8 +67,8 @@ export default function DaySlotsPage() {
             </svg>
             Add Day Slot
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Main Content Area */}
       <div>

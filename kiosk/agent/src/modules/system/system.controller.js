@@ -13,8 +13,9 @@ export const getHealthController = async (req, res, next) => {
 
 export const triggerSyncController = async (req, res, next) => {
   try {
+    const isForce = req.query.force !== "false";
     const pushResult = await SyncService.pushOutboxBatch();
-    const pullResult = await SyncService.pullBootstrapPackage();
+    const pullResult = await SyncService.pullBootstrapPackage(isForce);
     return sendSuccess(
       res,
       { push: pushResult, pull: pullResult },

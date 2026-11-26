@@ -16,6 +16,7 @@ import {
   MapPinIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function MyOfficialBookingsPage() {
   const navigate = useNavigate();
@@ -99,26 +100,23 @@ export default function MyOfficialBookingsPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Official Catering Bookings
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Manage official requests for meetings, VIP delegations, and departmental seminars.
-          </p>
-        </div>
-
-        <button
-          onClick={() => navigate("/official-booking")}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-orange-500/20 transition cursor-pointer self-start sm:self-auto"
-        >
-          <PlusIcon className="w-4 h-4" />
-          <span>New Official Request</span>
-        </button>
-      </div>
+      <PageHeader
+        badge="OFFICIAL REQUESTS"
+        badgeVariant="orange"
+        title="Official Catering Bookings"
+        subtitle="Manage official requests for meetings, VIP delegations, and departmental seminars."
+        actions={
+          <button
+            onClick={() => navigate("/official-booking")}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-orange-500/20 transition cursor-pointer self-start sm:self-auto"
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>New Official Request</span>
+          </button>
+        }
+      />
 
       {/* Filter Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-2 mb-6 border-b border-slate-200 dark:border-slate-800 text-sm font-medium">

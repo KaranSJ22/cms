@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import VirtualKeyboard from "../common/VirtualKeyboard";
+import KioskHeader from "../common/KioskHeader";
 
 export default function CounterShiftLogin({
   staffSession,
@@ -9,17 +10,13 @@ export default function CounterShiftLogin({
   canteensList = [],
   onExitMode,
 }) {
-  // Mode: 'RFID' (Default Card Tap) or 'MANUAL' (Touch Keypad / Credentials)
-  const [authMode, setAuthMode] = useState("RFID");
   const [activeField, setActiveField] = useState("loginId"); // 'loginId' | 'password'
-
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
-  const [rfidBuffer, setRfidBuffer] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const rfidInputRef = useRef(null);
   const bufferRef = useRef("");
   const lastKeyTimeRef = useRef(0);
   const errorTimerRef = useRef(null);
@@ -36,12 +33,8 @@ export default function CounterShiftLogin({
     };
   }, []);
 
-  // Global RFID keystroke capture buffer for hardware card scanners
+  // Background RFID card scan listener (Staff badge tap)
   useEffect(() => {
-    if (authMode === "RFID") {
-      rfidInputRef.current?.focus();
-    }
-
     const handleWindowKeyDown = (e) => {
       const now = Date.now();
       const isRapid = now - lastKeyTimeRef.current < 80;
@@ -50,7 +43,6 @@ export default function CounterShiftLogin({
       if (e.key === "Enter") {
         const buffered = bufferRef.current.trim();
         bufferRef.current = "";
-        // If there was a rapid burst of characters, it is an RFID badge scan
         if (buffered.length >= 2) {
           e.preventDefault();
           handleRfidScan(buffered.toUpperCase());
@@ -64,22 +56,10 @@ export default function CounterShiftLogin({
       }
     };
 
-    const handlePointerDown = () => {
-      if (authMode === "RFID" && rfidInputRef?.current && document.activeElement !== rfidInputRef.current) {
-        setTimeout(() => rfidInputRef.current?.focus(), 60);
-      }
-    };
-
     window.addEventListener("keydown", handleWindowKeyDown);
-    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("keydown", handleWindowKeyDown);
+  }, []);
 
-    return () => {
-      window.removeEventListener("keydown", handleWindowKeyDown);
-      window.removeEventListener("pointerdown", handlePointerDown);
-    };
-  }, [authMode]);
-
-  // Handle direct RFID badge tap
   const handleRfidScan = async (scannedUid) => {
     if (!scannedUid || loading) return;
     setLoading(true);
@@ -90,15 +70,11 @@ export default function CounterShiftLogin({
       showError(err.message || "Staff badge not recognized or not authorized");
     } finally {
       setLoading(false);
-      setRfidBuffer("");
-      if (rfidInputRef?.current) {
-        setTimeout(() => rfidInputRef.current?.focus(), 150);
-      }
     }
   };
 
-  // Handle touch virtual keyboard clicks
-  const handleCharClick = (char) => {
+  // Keyboard character handling directed to the active field
+  const handleKeyClick = (char) => {
     if (activeField === "loginId") {
       setLoginId((prev) => prev + char);
     } else {
@@ -114,22 +90,22 @@ export default function CounterShiftLogin({
     }
   };
 
-  const handleClear = () => {
+  const handleSpace = () => {
     if (activeField === "loginId") {
-      setLoginId("");
+      setLoginId((prev) => prev + " ");
     } else {
-      setPassword("");
+      setPassword((prev) => prev + " ");
     }
   };
 
-  // Submit manual login
-  const handleSubmitManual = async (e) => {
+  const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     const cleanId = loginId.trim();
     const cleanPwd = password.trim();
 
     if (!cleanId) {
-      showError("Please enter Staff Login ID or tap staff badge");
+      showError("Please enter Staff Login ID or tap badge");
+      setActiveField("loginId");
       return;
     }
 
@@ -160,244 +136,206 @@ export default function CounterShiftLogin({
           }));
 
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 md:p-6 select-none animate-fadeIn">
-        <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl">
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto mb-3 text-3xl shadow-lg shadow-emerald-500/20 animate-pulse">
-              📍
-            </div>
-            <h2 className="text-2xl md:text-3xl font-black text-white font-grotesk tracking-tight">
-              Select Canteen Counter
-            </h2>
-            <p className="text-slate-400 text-xs md:text-sm mt-1 font-mono">
-              Signed in as <span className="text-emerald-400 font-bold">{staffSession.user.fullName}</span> ({staffSession.user.loginId})
-            </p>
-          </div>
+      <div className="h-screen w-screen bg-[#060c1d] flex flex-col justify-between p-4 select-none overflow-hidden text-white font-sans">
+        {/* Header */}
+        <KioskHeader
+          subtitle="Select Canteen Counter"
+          leftContent={
+            <button
+              type="button"
+              onClick={onExitMode}
+              className="px-3 py-1.5 bg-[#12234a] hover:bg-[#1a336b] text-cyan-300 text-xs font-bold rounded-xl border border-cyan-500/30 transition-all cursor-pointer active:scale-95 flex items-center gap-1"
+            >
+              ← Exit Shift
+            </button>
+          }
+        />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
+        {/* Canteen Cards */}
+        <div className="flex-1 my-3 flex items-center justify-center">
+          <div className="grid grid-cols-2 gap-3 w-full max-w-2xl max-h-[70vh] overflow-y-auto p-1">
             {availableCanteens.map((c) => (
               <button
                 key={c.canteenId}
                 type="button"
                 onClick={() => onSelectCanteen(c)}
-                className="p-5 text-left rounded-2xl border border-slate-700/80 bg-slate-800/70 hover:bg-emerald-500/10 hover:border-emerald-500/80 transition-all duration-150 group active:scale-[0.98] cursor-pointer shadow-sm"
+                className="p-4 text-left rounded-2xl border border-blue-800/60 bg-[#0d1a38] hover:bg-[#142650] hover:border-cyan-400/80 transition-all group active:scale-[0.98] cursor-pointer shadow-lg"
               >
-                <div className="text-[10px] font-bold text-slate-400 group-hover:text-emerald-300 uppercase tracking-widest font-mono">
+                <div className="text-[10px] font-bold text-cyan-400/80 group-hover:text-cyan-300 uppercase tracking-widest font-mono">
                   {c.canteenCode || `CANTEEN-${c.canteenId}`}
                 </div>
-                <div className="text-lg font-black text-white mt-1 group-hover:text-emerald-400 font-grotesk">
+                <div className="text-base font-black text-white mt-1 group-hover:text-cyan-400 font-grotesk">
                   {c.canteenName}
                 </div>
-                <div className="text-xs text-slate-400 mt-2 font-mono">
-                  Role: <span className="text-slate-300 font-semibold">{c.roleName || "Counter Operator"}</span>
+                <div className="text-xs text-slate-400 mt-1 font-mono">
+                  Role: <span className="text-slate-300">{c.roleName || "Counter Operator"}</span>
                 </div>
               </button>
             ))}
           </div>
+        </div>
 
-          <div className="flex justify-between items-center pt-4 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={onExitMode}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition-all cursor-pointer active:scale-95"
-            >
-              ← Back to Self-Service
-            </button>
-          </div>
+        <div className="text-center text-xs text-slate-400 font-mono pb-1">
+          Signed in as <span className="text-cyan-400 font-bold">{staffSession.user.fullName}</span> ({staffSession.user.loginId})
         </div>
       </div>
     );
   }
 
   // ------------------------------------------------------------------
-  // STEP 1: SHIFT AUTHENTICATION (RFID TAP vs TOUCH KEYPAD)
+  // STEP 1: LOGIN (2-Column Landscape UI tailored for 7-inch display)
   // ------------------------------------------------------------------
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-3 md:p-6 select-none animate-fadeIn">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="text-center mb-5">
-          <div className="w-14 h-14 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto mb-2.5 text-2xl shadow-lg shadow-emerald-500/20">
-            🛡️
-          </div>
-          <h2 className="text-2xl md:text-3xl font-black text-white font-grotesk tracking-tight">
-            Staff Shift Sign-In
-          </h2>
-          <p className="text-slate-400 text-xs md:text-sm mt-0.5 font-mono">
-            Canteen Counter Terminal Authentication
-          </p>
-        </div>
-
-        {/* Error Notification */}
-        {error && (
-          <div
-            onClick={() => setError(null)}
-            className="mb-4 p-3.5 rounded-2xl bg-rose-950/80 border border-rose-600 text-rose-200 text-xs font-bold text-center animate-bounce font-mono cursor-pointer flex items-center justify-between gap-2 shadow-lg"
-            title="Tap to dismiss"
-          >
-            <span className="flex-1">{error}</span>
-            <span className="text-rose-400 hover:text-white font-mono">✕</span>
-          </div>
-        )}
-
-        {/* ============================================================ */}
-        {/* MODE A: TAP STAFF RFID SMART CARD (DEFAULT)                  */}
-        {/* ============================================================ */}
-        {authMode === "RFID" ? (
-          <div className="flex flex-col items-center justify-center py-4">
-            {/* Pulse Reader Animation */}
-            <div className="relative mb-5">
-              <div className="w-28 h-28 rounded-full bg-emerald-500/10 border-2 border-emerald-500/30 flex items-center justify-center animate-pulse">
-                <div className="w-20 h-20 rounded-full bg-emerald-500/20 border-2 border-emerald-500/60 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-                  <svg className="w-11 h-11 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            <h3 className="text-xl md:text-2xl font-black text-white font-grotesk mb-1.5">
-              Tap Staff RFID Badge
-            </h3>
-            <p className="text-xs md:text-sm text-slate-400 max-w-sm text-center mb-6 leading-relaxed">
-              Hold staff smart card against the reader to start your serving shift automatically.
-            </p>
-
-            {/* Active listener input for USB RFID / barcode scans */}
-            <form onSubmit={(e) => { e.preventDefault(); handleRfidScan(rfidBuffer); }} className="w-full max-w-sm mb-5">
-              <input
-                ref={rfidInputRef}
-                type="text"
-                value={rfidBuffer}
-                onChange={(e) => setRfidBuffer(e.target.value.toUpperCase())}
-                disabled={loading}
-                placeholder={loading ? "Authenticating Staff..." : "Waiting for badge scan..."}
-                className="w-full px-5 py-3.5 bg-slate-950 border-2 border-slate-700 focus:border-emerald-500 rounded-2xl text-center text-base font-mono font-bold text-white tracking-widest placeholder-slate-600 outline-none transition-all shadow-inner"
-                autoComplete="off"
-                autoFocus
-              />
-            </form>
-
-            {/* Switch to Touch Keypad Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode("MANUAL");
-                setError(null);
-              }}
-              className="px-6 py-3.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs md:text-sm font-bold rounded-2xl border border-slate-700 shadow-xl transition-all cursor-pointer flex items-center gap-2"
-            >
-              <span>⌨️</span>
-              <span>Type Username & Password (Touch Keypad)</span>
-            </button>
-          </div>
-        ) : (
-          /* ============================================================ */
-          /* MODE B: ON-SCREEN TOUCH VIRTUAL KEYBOARD                      */
-          /* ============================================================ */
-          <div className="space-y-4">
-            {/* Field 1: Login ID */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono">
-                  Staff Login ID / Username
-                </label>
-                {activeField === "loginId" && (
-                  <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider font-mono">
-                    ● Active Field
-                  </span>
-                )}
-              </div>
-              <input
-                type="text"
-                value={loginId}
-                onFocus={() => setActiveField("loginId")}
-                onClick={() => setActiveField("loginId")}
-                onChange={(e) => setLoginId(e.target.value)}
-                placeholder="Enter Staff Login ID"
-                className={`w-full px-4 py-3 bg-slate-950 border-2 ${
-                  activeField === "loginId" ? "border-emerald-500 shadow-emerald-500/10 shadow-lg" : "border-slate-800"
-                } rounded-2xl text-white text-base font-mono outline-none transition-all placeholder:text-slate-600`}
-                autoComplete="off"
-              />
-            </div>
-
-            {/* Field 2: Password */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono">
-                  Password / Shift PIN
-                </label>
-                {activeField === "password" && (
-                  <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider font-mono">
-                    ● Active Field
-                  </span>
-                )}
-              </div>
-              <input
-                type="password"
-                value={password}
-                onFocus={() => setActiveField("password")}
-                onClick={() => setActiveField("password")}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className={`w-full px-4 py-3 bg-slate-950 border-2 ${
-                  activeField === "password" ? "border-emerald-500 shadow-emerald-500/10 shadow-lg" : "border-slate-800"
-                } rounded-2xl text-white text-base font-mono outline-none transition-all placeholder:text-slate-600`}
-                autoComplete="off"
-              />
-            </div>
-
-            {/* Reusable On-Screen Virtual Keyboard */}
-            <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-3 md:p-4">
-              <VirtualKeyboard
-                onChar={handleCharClick}
-                onBackspace={handleBackspace}
-                onClear={handleClear}
-                onSubmit={handleSubmitManual}
-                submitLabel="Sign In to Shift ➔"
-                submitDisabled={!loginId.trim()}
-                loading={loading}
-                compact={true}
-                extraActions={
-                  <>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setActiveField((f) => (f === "loginId" ? "password" : "loginId"))}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-                    >
-                      <span>⇄</span>
-                      <span>Switch: {activeField === "loginId" ? "To Password" : "To Login ID"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setAuthMode("RFID");
-                        setError(null);
-                      }}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-emerald-400 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
-                    >
-                      <span>🪪</span>
-                      <span>Tap Badge Mode</span>
-                    </button>
-                  </>
-                }
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Footer / Back to Self Service */}
-        <div className="mt-5 pt-4 border-t border-slate-800 text-center">
+    <div className="h-screen w-screen bg-[#070e24] flex flex-col justify-between p-2.5 sm:p-3 select-none overflow-hidden text-white font-sans">
+      {/* ---------------- Top Header Bar ---------------- */}
+      <KioskHeader
+        subtitle="Canteen Counter Terminal"
+        leftContent={
           <button
             type="button"
             onClick={onExitMode}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition-all cursor-pointer active:scale-95"
+            className="px-2.5 py-1 bg-[#101e42] hover:bg-[#192f66] text-cyan-300 text-xs font-bold rounded-xl border border-blue-900/60 transition-all cursor-pointer active:scale-95 flex items-center gap-1 shadow-sm"
+            title="Return to Employee Self-Service"
           >
-            ← Back to Self-Service Kiosk
+            ← Kiosk
           </button>
+        }
+      />
+
+      {/* ---------------- Main Content: 2-Column Grid ---------------- */}
+      <div className="flex-1 flex gap-2.5 sm:gap-3 min-h-0">
+        {/* ========================================================= */}
+        {/* LEFT COLUMN: Login Card (~36% Width)                      */}
+        {/* ========================================================= */}
+        <div className="w-[36%] bg-[#0d1838] border-2 border-blue-600/40 rounded-2xl p-3 flex flex-col justify-between shadow-2xl relative">
+          <div>
+            <h2 className="text-lg font-black text-white tracking-tight font-grotesk">
+              Login
+            </h2>
+            <p className="text-[11px] text-slate-400 font-mono mb-2">
+              Enter your credentials
+            </p>
+
+            {/* Error banner if active */}
+            {error && (
+              <div
+                onClick={() => setError(null)}
+                className="mb-2 p-1.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-[10px] font-bold text-center font-mono cursor-pointer animate-pulse truncate"
+                title="Tap to dismiss"
+              >
+                {error}
+              </div>
+            )}
+
+            {/* Input 1: Username / Employee ID */}
+            <div className="mb-2">
+              <div
+                onClick={() => setActiveField("loginId")}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#091126] border-2 transition-all cursor-text ${
+                  activeField === "loginId"
+                    ? "border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)]"
+                    : "border-blue-900/50 hover:border-blue-700/60"
+                }`}
+              >
+                <svg className={`w-4 h-4 shrink-0 ${activeField === "loginId" ? "text-cyan-400" : "text-slate-500"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <input
+                  type="text"
+                  value={loginId}
+                  inputMode="none"
+                  readOnly
+                  placeholder="Username / Employee ID"
+                  className="w-full bg-transparent text-xs sm:text-sm font-mono text-white placeholder:text-slate-500 outline-none select-none cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {/* Input 2: Password / Shift PIN */}
+            <div className="mb-2">
+              <div
+                onClick={() => setActiveField("password")}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#091126] border-2 transition-all cursor-text ${
+                  activeField === "password"
+                    ? "border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)]"
+                    : "border-blue-900/50 hover:border-blue-700/60"
+                }`}
+              >
+                <svg className={`w-4 h-4 shrink-0 ${activeField === "password" ? "text-cyan-400" : "text-slate-500"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  inputMode="none"
+                  readOnly
+                  placeholder="Password"
+                  className="w-full bg-transparent text-xs sm:text-sm font-mono text-white placeholder:text-slate-500 outline-none select-none cursor-pointer tracking-wider"
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowPassword(!showPassword);
+                  }}
+                  className="p-0.5 text-slate-400 hover:text-cyan-300 transition-colors"
+                  title={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                    </svg>
+                  ) : (
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Actions: Big Login Button + RFID Badge Hint */}
+          <div className="space-y-1.5 pt-1">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={loading || !loginId.trim()}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 active:scale-[0.98] text-white text-xs sm:text-sm font-black tracking-wide font-grotesk shadow-[0_0_15px_rgba(6,182,212,0.35)] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+            >
+              {loading ? (
+                <>
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Signing In...</span>
+                </>
+              ) : (
+                <span>Login</span>
+              )}
+            </button>
+
+            <div className="text-center text-[10px] text-cyan-400/80 font-mono flex items-center justify-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping inline-block" />
+              <span>Or tap staff badge on reader</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================= */}
+        {/* RIGHT COLUMN: Reusable Touch Keyboard (~64% Width)        */}
+        {/* ========================================================= */}
+        <div className="w-[64%] bg-[#0d1838] border-2 border-blue-600/40 rounded-2xl p-2 sm:p-2.5 flex flex-col justify-between shadow-2xl">
+          <VirtualKeyboard
+            onChar={handleKeyClick}
+            onBackspace={handleBackspace}
+            onSpace={handleSpace}
+            onSubmit={handleSubmit}
+            submitLabel="Enter"
+            submitDisabled={loading}
+            defaultUppercase={false}
+            showClear={false}
+          />
         </div>
       </div>
     </div>

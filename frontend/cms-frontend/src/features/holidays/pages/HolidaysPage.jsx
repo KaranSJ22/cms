@@ -13,6 +13,7 @@ import {
 import { holidayApi } from '../api/holidayApi';
 import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
 import { formatDate, formatFullDate } from '../../../utils/date';
+import PageHeader from '../../../components/common/PageHeader';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -216,56 +217,52 @@ export default function HolidaysPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 font-inter">
-      {/* ── Page Header Banner (Stripe Clean Canvas) ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between px-6 lg:px-8 py-5 bg-white border-b border-slate-200 shadow-xs gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <CalendarDaysIcon className="w-6 h-6 text-orange-500" />
-            <h1 className="text-xl sm:text-2xl font-bold font-grotesk text-slate-900 tracking-tight">
-              Canteen Holiday Calendar
-            </h1>
-          </div>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Gazetted national holidays, restricted holidays, and planned canteen closure schedules.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* Year Picker */}
-          <div className="flex items-center bg-white border border-slate-300 rounded-md px-2.5 py-1.5 shadow-xs">
-            <span className="text-[0.70rem] font-bold uppercase tracking-wider text-slate-500 mr-2 font-grotesk">
-              Year:
-            </span>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
-              className="bg-transparent text-xs font-bold font-grotesk text-slate-800 focus:outline-none cursor-pointer"
+    <div className="space-y-6 font-inter">
+      {/* ── Page Header Banner ── */}
+      <PageHeader
+        icon={CalendarDaysIcon}
+        badge="ADMINISTRATION"
+        badgeVariant="orange"
+        title="Canteen Holiday Calendar"
+        subtitle="Gazetted national holidays, restricted holidays, and planned canteen closure schedules."
+        actions={
+          <div className="flex items-center gap-3">
+            {/* Year Picker */}
+            <div className="flex items-center bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1.5 shadow-xs">
+              <span className="text-[0.70rem] font-bold uppercase tracking-wider text-slate-400 mr-2 font-grotesk">
+                Year:
+              </span>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
+                className="bg-transparent text-xs font-bold font-grotesk text-white focus:outline-none cursor-pointer"
+              >
+                <option value={currentYear - 1} className="bg-slate-900 text-white">{currentYear - 1}</option>
+                <option value={currentYear} className="bg-slate-900 text-white">{currentYear}</option>
+                <option value={currentYear + 1} className="bg-slate-900 text-white">{currentYear + 1}</option>
+              </select>
+            </div>
+
+            <button
+              onClick={() => fetchHolidays(true)}
+              disabled={refreshing || loading}
+              title="Refresh Holiday Calendar"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-grotesk bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md border border-slate-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
             >
-              <option value={currentYear - 1}>{currentYear - 1}</option>
-              <option value={currentYear}>{currentYear}</option>
-              <option value={currentYear + 1}>{currentYear + 1}</option>
-            </select>
+              <ArrowPathIcon className={`w-4 h-4 text-slate-400 ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+
+            <PrimaryBtn onClick={handleOpenAdd} className="!w-auto">
+              <PlusIcon className="w-4 h-4" />
+              <span>Add Holiday</span>
+            </PrimaryBtn>
           </div>
-
-          <button
-            onClick={() => fetchHolidays(true)}
-            disabled={refreshing || loading}
-            title="Refresh Holiday Calendar"
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-grotesk bg-white hover:bg-slate-50 text-slate-700 rounded-md border border-slate-300 transition-colors shadow-xs disabled:opacity-50"
-          >
-            <ArrowPathIcon className={`w-4 h-4 text-slate-500 ${refreshing ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-
-          <PrimaryBtn onClick={handleOpenAdd} className="!w-auto">
-            <PlusIcon className="w-4 h-4" />
-            <span>Add Holiday</span>
-          </PrimaryBtn>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Annual Metrics & Countdown Cards ── */}
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="max-w-7xl w-full mx-auto space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Card 1: Annual Calendar Holidays */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">

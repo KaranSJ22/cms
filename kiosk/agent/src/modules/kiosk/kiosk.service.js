@@ -42,24 +42,29 @@ export const getLocalEmployeeProfile = (identifier) => {
   const upcomingBookings = [
     ...outboxRows.map((r) => ({
       bookId: r.offline_uuid,
-      bookNo: r.token_no || "OFFLINE",
+      bookNo: r.token_no || `OFF-${String(r.offline_uuid).slice(0, 8).toUpperCase()}`,
       serviceId: r.service_id,
-      serviceName: r.service_name,
+      serviceName: r.service_name || "Meal Service",
       serviceDate: r.serv_date,
       totalAmount: r.total_amount,
       syncStatus: r.sync_status,
       isLocalOutbox: true,
     })),
     ...cachedRows
-      .filter((r) => !outboxSlotKeys.has(`${r.service_id}:${r.serv_date}`) && (r.book_id || r.token_no))
-      .map((r) => ({
-        bookId: String(r.book_id || r.token_no),
-        bookNo: r.token_no || `B-${r.book_id}`,
-        serviceId: r.service_id,
-        serviceName: r.service_name,
-        serviceDate: r.serv_date,
-        isLocalOutbox: false,
-      })),
+      .filter((r) => !outboxSlotKeys.has(`${r.service_id}:${r.serv_date}`))
+      .map((r) => {
+        const isOffline = !r.book_id;
+        const displayNo = r.token_no || (r.book_id ? `B-${r.book_id}` : "PENDING");
+        return {
+          bookId: String(r.book_id || r.token_no || `SLOT-${r.service_id}-${r.serv_date}`),
+          bookNo: displayNo,
+          serviceId: r.service_id,
+          serviceName: r.service_name || "Meal Service",
+          serviceDate: r.serv_date,
+          syncStatus: isOffline ? "PENDING" : "CONFIRMED",
+          isLocalOutbox: isOffline,
+        };
+      }),
   ];
 
   // Retrieve recent declined bookings to alert employee

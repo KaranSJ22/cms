@@ -9,6 +9,7 @@ import { filterAccessibleCanteens } from "../../../utils/roles";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import MenuMonitorFilterBar from "../components/monitor/MenuMonitorFilterBar";
 import DayMenuCard from "../components/monitor/DayMenuCard";
+import PageHeader from "../../../components/common/PageHeader";
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -199,20 +200,12 @@ export default function MenuMonitorPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 w-full pb-12">
       {/* ── ISRO Space Blue Hero Banner ─────────────────────────────────── */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Weekly Menu Monitor
-            </h1>
-            <p className="mt-1.5 text-blue-100/80 max-w-3xl text-sm">
-              Live inspection of scheduled dishes, serving hours, pricing, and availability across all services for the week.
-            </p>
-          </div>
-
+      <PageHeader
+        badge="MENU PLANNING & CATALOG"
+        badgeVariant="orange"
+        title="Weekly Menu Monitor"
+        subtitle="Live inspection of scheduled dishes, serving hours, pricing, and availability across all services for the week."
+        actions={
           <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={() => navigate("/bulk-menu")}
@@ -227,8 +220,8 @@ export default function MenuMonitorPage() {
               <span>Single Day Planner</span>
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {error && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-start gap-3">

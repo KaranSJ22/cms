@@ -14,7 +14,7 @@ export default function ActiveOrderCard({
   const isCancelled = header?.STATUSCODE === "CAN";
   const isReady = header?.STATUSCODE === "CRT" || (!isServed && !isCancelled);
 
-  // Keyboard shortcut: Press Enter to immediately serve (when not typing in an input)
+  // Keyboard shortcuts: Press Enter to serve order, Escape to clear
   useEffect(() => {
     const handleKeyDown = (e) => {
       const activeTag = document.activeElement?.tagName?.toLowerCase();
@@ -33,158 +33,159 @@ export default function ActiveOrderCard({
 
   const customerBadge =
     header?.CTYPECODE === "PRM"
-      ? { label: "Staff", bg: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" }
+      ? { label: "Staff", bg: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" }
       : header?.CTYPECODE === "CNT"
-      ? { label: "Contractor", bg: "bg-amber-500/10 text-amber-400 border-amber-500/30" }
-      : { label: "Visitor", bg: "bg-purple-500/10 text-purple-400 border-purple-500/30" };
+      ? { label: "Contractor", bg: "bg-amber-500/20 text-amber-300 border-amber-500/40" }
+      : { label: "Visitor", bg: "bg-purple-500/20 text-purple-300 border-purple-500/40" };
 
   const firstLetter = (header?.CUSTOMERNAME || "E")[0].toUpperCase();
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-3 md:p-6 select-none max-w-4xl mx-auto w-full animate-fadeIn">
-      <div className="w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden">
-        {/* Top Header Row with Customer Avatar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-black text-xl shadow">
+    <div className="h-full w-full flex gap-2.5 sm:gap-3 select-none overflow-hidden text-white font-sans">
+      {/* ========================================================= */}
+      {/* LEFT COLUMN: Customer Profile & Dispense Controls (~38%)   */}
+      {/* ========================================================= */}
+      <div className="w-[38%] bg-[#0d1838] border-2 border-blue-600/40 rounded-2xl p-3 flex flex-col justify-between shadow-2xl relative">
+        <div>
+          {/* Customer Identity Block */}
+          <div className="flex items-center gap-2.5 pb-2.5 mb-2.5 border-b border-blue-900/50">
+            <div className="w-10 h-10 rounded-full bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-300 font-black text-lg shadow-sm shrink-0">
               {firstLetter}
             </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${customerBadge.bg}`}>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className={`px-2 py-0.2 rounded-full text-[9px] font-bold uppercase tracking-wider border ${customerBadge.bg}`}>
                   {customerBadge.label}
                 </span>
-                <span className="text-xs font-mono text-slate-400 font-bold">
+                <span className="text-[10px] font-mono text-slate-400 truncate">
                   ID: {header?.LOGINID || header?.CUSTOMERID}
                 </span>
               </div>
-              <h2 className="text-xl md:text-2xl font-black text-white font-grotesk tracking-tight leading-tight">
+              <h2 className="text-sm sm:text-base font-black text-white font-grotesk tracking-tight leading-tight truncate">
                 {header?.CUSTOMERNAME || "Customer Name"}
               </h2>
-              <div className="text-xs text-slate-400 mt-0.5 font-mono">
-                Token: <span className="text-emerald-400 font-bold">#{header?.BOOKNO}</span> • {header?.SERVNAME || "Meal Slot"}
-              </div>
             </div>
           </div>
 
-          {/* Status Indicator */}
-          <div className="text-right">
-            {isReady && (
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                Ready to Serve
+          {/* Token & Slot Box */}
+          <div className="p-2.5 rounded-xl bg-[#091126] border border-blue-900/50 mb-2">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-slate-400">Token Number:</span>
+              <span className="text-base font-black text-cyan-400">
+                #{header?.BOOKNO}
               </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mt-1">
+              <span>Service Slot:</span>
+              <span className="text-white font-bold">{header?.SERVNAME || "Meal Slot"}</span>
+            </div>
+          </div>
+
+          {/* Status Indicator Banner */}
+          <div className="mb-2">
+            {isReady && (
+              <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
+                <span>Ready to Dispense</span>
+              </div>
             )}
             {isServed && (
-              <div className="px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold uppercase tracking-wider">
+              <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold">
                 ⚠️ Already Served {header?.SERVEDON ? `(${String(header.SERVEDON).slice(11, 16)})` : ""}
               </div>
             )}
             {isCancelled && (
-              <span className="px-3.5 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold uppercase tracking-wider">
-                Cancelled
-              </span>
+              <div className="p-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">
+                ✕ Booking Cancelled
+              </div>
             )}
           </div>
         </div>
 
-        {/* High-Contrast Warning if already served */}
-        {isServed && (
-          <div className="my-4 p-4 rounded-2xl bg-amber-950/60 border-2 border-amber-600/80 text-amber-200 text-sm flex items-center gap-3 shadow-lg">
-            <span className="text-2xl">⚠️</span>
-            <div>
-              <p className="font-bold text-amber-100">Meal Already Collected!</p>
-              <p className="text-xs text-amber-300 font-mono mt-0.5">
-                Marked served on {header?.SERVEDON ? String(header.SERVEDON).slice(0, 16) : "today"}. Do not dispense duplicate food.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Dishes List */}
-        <div className="py-6 space-y-3">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 font-mono">
-            Dishes to Dispense ({items.length} items)
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5">
-            {items.map((item, idx) => (
-              <div
-                key={item.BOOKITEMID || idx}
-                className="flex items-center justify-between p-4 rounded-2xl bg-slate-950/70 border border-slate-800 text-white shadow-inner"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-lg">
-                    🍲
-                  </div>
-                  <div>
-                    <div className="text-sm md:text-base font-bold text-white leading-tight">
-                      {item.ITEMNAME || "Dish Item"}
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                      Portion: Standard Canteen Serving
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-xl md:text-2xl font-black text-emerald-400 font-mono">
-                    ×{item.QTY || 1}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Action Buttons Row */}
-        <div className="pt-6 border-t border-slate-800 space-y-3">
-          {/* Giant Serve Target Button */}
+        {/* Action Controls */}
+        <div className="space-y-2 pt-2 border-t border-blue-900/50">
           {isReady && (
             <button
+              type="button"
               onClick={onServe}
               disabled={serveLoading}
-              className="w-full py-4 md:py-5 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-50 text-slate-950 font-black text-lg md:text-xl rounded-2xl transition-all shadow-xl shadow-emerald-500/25 flex items-center justify-center gap-3 tracking-wide cursor-pointer uppercase"
+              className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 active:scale-[0.98] text-slate-950 font-black text-sm sm:text-base rounded-xl transition-all shadow-[0_0_15px_rgba(16,185,129,0.35)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {serveLoading ? (
                 <>
-                  <span className="w-6 h-6 border-3 border-slate-950/20 border-t-slate-950 rounded-full animate-spin"></span>
-                  <span>Dispensing Order...</span>
+                  <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                  <span>Serving Order...</span>
                 </>
               ) : (
                 <>
                   <span>SERVE ORDER ✓</span>
-                  <span className="text-xs px-2.5 py-1 rounded bg-black/15 font-mono font-bold text-slate-950">
-                    Press [Enter]
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/15 font-mono font-bold text-slate-950">
+                    [Enter]
                   </span>
                 </>
               )}
             </button>
           )}
 
-          {/* Secondary Actions */}
-          <div className="flex items-center justify-between pt-1">
-            {isReady ? (
-              <button
-                type="button"
-                onClick={onCancelClick}
-                className="px-4 py-2.5 text-xs md:text-sm text-rose-400 hover:text-rose-300 font-bold hover:bg-rose-950/40 rounded-xl border border-rose-900/40 transition-all cursor-pointer active:scale-95"
-              >
-                Cancel Booking & Refund ✕
-              </button>
-            ) : (
-              <div></div>
-            )}
-
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={onClear}
-              className="px-5 py-2.5 text-xs md:text-sm text-slate-300 hover:text-white font-bold bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700 transition-all cursor-pointer active:scale-95 shadow"
+              className="flex-1 py-1.5 bg-[#101e42] hover:bg-[#182c61] border border-blue-900/60 rounded-xl text-xs font-bold text-slate-300 transition-all cursor-pointer active:scale-95 text-center"
             >
-              Next Customer (Esc) →
+              Clear [Esc]
+            </button>
+            <button
+              type="button"
+              onClick={onCancelClick}
+              className="py-1.5 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 rounded-xl text-xs font-bold text-rose-300 transition-all cursor-pointer active:scale-95 text-center"
+            >
+              Cancel Order
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* ========================================================= */}
+      {/* RIGHT COLUMN: Food Portion Tray / Checklist (~62%)         */}
+      {/* ========================================================= */}
+      <div className="w-[62%] bg-[#0d1838] border-2 border-blue-600/40 rounded-2xl p-2.5 flex flex-col min-h-0 shadow-2xl">
+        <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-blue-900/40 px-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
+            Dishes to Dispense ({items.length} items)
+          </span>
+          <span className="text-[10px] font-mono text-cyan-300/80">
+            Standard Serving Portions
+          </span>
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+          {items.map((item, idx) => (
+            <div
+              key={item.BOOKITEMID || idx}
+              className="flex items-center justify-between p-3 rounded-xl bg-[#091126] border border-blue-900/60 text-white shadow-sm"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#132247] border border-blue-800/60 flex items-center justify-center text-base shrink-0">
+                  🍲
+                </div>
+                <div className="truncate">
+                  <div className="text-xs sm:text-sm font-bold text-white truncate font-sans">
+                    {item.ITEMNAME || "Dish Item"}
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-mono">
+                    Meal Portion
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0 px-2 py-1 rounded-lg bg-[#070e24] border border-blue-900/60">
+                <span className="text-base sm:text-lg font-black text-cyan-400 font-mono">
+                  ×{item.QTY || 1}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

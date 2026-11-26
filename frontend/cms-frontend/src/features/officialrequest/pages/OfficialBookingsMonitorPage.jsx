@@ -16,6 +16,7 @@ import {
   InboxIcon,
   FireIcon,
 } from "@heroicons/react/24/outline";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function OfficialBookingsMonitorPage() {
   const navigate = useNavigate();
@@ -111,44 +112,41 @@ export default function OfficialBookingsMonitorPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Official Bookings Monitor
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Review requests approved by departmental officers and provide final canteen confirmation.
-          </p>
-        </div>
+      <PageHeader
+        badge="MONITORING & AUDIT"
+        badgeVariant="orange"
+        title="Official Bookings Monitor"
+        subtitle="Review requests approved by departmental officers and provide final canteen confirmation."
+        actions={
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate("/official-kitchen-prep")}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            >
+              <FireIcon className="w-4 h-4 text-orange-600" />
+              <span>Kitchen Prep & Schedule</span>
+            </button>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate("/official-kitchen-prep")}
-            className="flex items-center gap-2 px-3.5 py-2.5 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-          >
-            <FireIcon className="w-4 h-4 text-orange-600" />
-            <span>Kitchen Prep & Schedule</span>
-          </button>
-
-          <select
-            value={selectedCanteenId}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              setSelectedCanteenId(val);
-              setActiveCanteenId(val);
-            }}
-            className="px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 outline-none cursor-pointer"
-          >
-            {canteens.map((c) => (
-              <option key={c.CANTEENID} value={c.CANTEENID}>
-                {c.CANTEENNAME} ({c.CANTEENCODE})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+            <select
+              value={selectedCanteenId}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setSelectedCanteenId(val);
+                setActiveCanteenId(val);
+              }}
+              className="px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-semibold text-white outline-none cursor-pointer"
+            >
+              {canteens.map((c) => (
+                <option key={c.CANTEENID} value={c.CANTEENID} className="bg-slate-900 text-white">
+                  {c.CANTEENNAME} ({c.CANTEENCODE})
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {feedback && (
         <div

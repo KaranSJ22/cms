@@ -1,3 +1,5 @@
+import PageHeader from "../../../../components/common/PageHeader";
+
 /**
  * Header and feedback alert banners for Bulk Menu Creator
  */
@@ -10,38 +12,28 @@ export default function PublishSummaryBanner({
 }) {
   return (
     <>
-      {/* ── Header ── */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 shadow-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400">
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </svg>
-              </span>
-              <h1 className="text-2xl font-bold text-white tracking-tight">
-                Bulk Menu Creator (7-Day Horizon)
-              </h1>
-            </div>
-            <p className="text-blue-100/60 text-sm max-w-xl">
-              Configure items for Monday through Sunday (7 days). Any holidays in
-              between are automatically skipped unless overridden. Set serving
-              hours and menu items for the entire week.
-            </p>
-          </div>
-          {results && (
+      <PageHeader
+        badge="PLANNING & SCHEDULE"
+        badgeVariant="orange"
+        icon={
+          <svg
+            className="w-5 h-5 text-orange-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+          </svg>
+        }
+        title="Bulk Menu Creator (7-Day Horizon)"
+        subtitle="Configure items for Monday through Sunday (7 days). Any holidays in between are automatically skipped unless overridden. Set serving hours and menu items for the entire week."
+        actions={
+          results && (
             <button
               type="button"
               onClick={onReset}
@@ -49,9 +41,9 @@ export default function PublishSummaryBanner({
             >
               + New Batch
             </button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {/* ── Error Banner ── */}
       {error && (

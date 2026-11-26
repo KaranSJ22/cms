@@ -335,6 +335,7 @@ export function useSelfServiceKiosk() {
     setIdentifier,
     loading,
     error,
+    setError,
     employeeData,
     activeTab,
     setActiveTab,

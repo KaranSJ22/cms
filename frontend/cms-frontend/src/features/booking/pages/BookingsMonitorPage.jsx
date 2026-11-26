@@ -5,6 +5,8 @@ import { getActiveCanteens } from "../../dayslot/api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
 import { formatINR } from "../../../utils/formatters";
 import { filterAccessibleCanteens } from "../../../utils/roles";
+import PageHeader from "../../../components/common/PageHeader";
+import { ArrowPathIcon } from "@heroicons/react/24/outline";
 
 export default function BookingsMonitorPage() {
   const { user, activeCanteenId, setActiveCanteenId } = useAuth();
@@ -198,41 +200,31 @@ export default function BookingsMonitorPage() {
   const totalAmount = filteredBookings.reduce((sum, b) => sum + (Number(b.TOTALAMOUNT) || 0), 0);
 
   return (
-    <div className="flex-1 bg-slate-50 p-6 md:p-8 space-y-6 font-inter overflow-y-auto">
+    <div className="space-y-6 font-inter">
       {/* ── Header ── */}
-      <div className="bg-[#0F172A] rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden text-white">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-500 text-slate-950 font-grotesk tracking-wide">
-                MONITORING & AUDIT
-              </span>
-              {currentCanteen && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1">
-                  📍 {currentCanteen.CANTEENNAME} ({currentCanteen.CANTEENCODE})
-                </span>
-              )}
-            </div>
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk mt-2 tracking-tight">
-              Bookings Monitor
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Live audit of advance meal reservations, serving status, and order details.
-            </p>
-          </div>
+      <PageHeader
+        badge="MONITORING & AUDIT"
+        badgeVariant="orange"
+        badgeExtra={
+          currentCanteen && (
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1">
+              📍 {currentCanteen.CANTEENNAME} ({currentCanteen.CANTEENCODE})
+            </span>
+          )
+        }
+        title="Bookings Monitor"
+        subtitle="Live audit of advance meal reservations, serving status, and order details."
+        actions={
           <button
             onClick={loadBookings}
             disabled={loading}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-all border border-slate-700 flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-all border border-slate-700 flex items-center gap-1.5 cursor-pointer"
           >
-            <svg className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
+            <ArrowPathIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Filter Controls ── */}
       <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">

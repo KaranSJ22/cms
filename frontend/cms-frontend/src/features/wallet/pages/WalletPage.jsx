@@ -9,6 +9,7 @@ import CustomerLookupCard from "../components/topup/CustomerLookupCard";
 import RechargeForm from "../components/topup/RechargeForm";
 import CustomerTxnLedger from "../components/topup/CustomerTxnLedger";
 import WalletAccountCard from "../components/topup/WalletAccountCard";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function WalletPage() {
   const [activeTab, setActiveTab] = useState("topup"); // 'topup' | 'withdrawals'
@@ -65,30 +66,21 @@ export default function WalletPage() {
   }, [activeTab, loadWithdrawals]);
 
   return (
-    <div className="flex-1 bg-slate-50 p-6 md:p-8 space-y-8 font-inter overflow-y-auto">
+    <div className="space-y-8 font-inter">
       {/* ── Header ── */}
-      <div className="bg-[#0F172A] rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden text-white">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk mt-2 tracking-tight">
-              Canteen Wallet Console
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1 max-w-xl">
-              Cash top-ups, balance oversight, and withdrawal approvals for Contract Employees & Visitors.
-            </p>
-          </div>
-
-          {/* Navigation Pill Buttons */}
+      <PageHeader
+        badge="TARIFFS & WALLET"
+        badgeVariant="orange"
+        title="Canteen Wallet Console"
+        subtitle="Cash top-ups, balance oversight, and withdrawal approvals for Contract Employees & Visitors."
+        actions={
           <WithdrawalsFilterTabs
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             withdrawalsCount={withdrawals.length}
           />
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Tab 1: Pending Withdrawals ── */}
       {activeTab === "withdrawals" && (

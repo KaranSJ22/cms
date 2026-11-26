@@ -6,6 +6,7 @@ import DayMenuTable from "../components/DayMenuTable";
 import PendingApprovalsQueue from "../components/PendingApprovalsQueue";
 import { useAuth } from "../../../hooks/useAuth";
 import { CheckCircleIcon } from "@heroicons/react/24/outline";
+import PageHeader from "../../../components/common/PageHeader";
 
 import * as servicesApi from "../../services/api/servicesApi";
 import { getActiveCanteens, getDaySlots, getDaySlot, createDaySlot, updateDaySlot } from "../../dayslot/api/daySlotsApi";
@@ -486,19 +487,12 @@ export default function DayMenuPlannerPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header aligned with ISRO Space Blue / Saffron design */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10">
-          <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-            Day Menu Planner
-          </h1>
-          <p className="mt-2 text-blue-100/80 max-w-xl">
-            Streamlined UX to manage, approve, and publish complete day slot menus.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        badge="MENU PLANNING & CATALOG"
+        badgeVariant="orange"
+        title="Day Menu Planner"
+        subtitle="Streamlined UX to manage, approve, and publish complete day slot menus."
+      />
 
       {/* Success Notification Banner */}
       {successMessage && (

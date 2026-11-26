@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import KitchenContextBar from "../../booking/components/KitchenContextBar";
 import { getKitchenPrep } from "../../booking/api/bookingApi";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function KitchenSummaryPage() {
   const [activeSlot, setActiveSlot] = useState(null);
@@ -34,24 +35,18 @@ export default function KitchenSummaryPage() {
   const totalRemaining = totalBooked > totalServed ? totalBooked - totalServed : 0;
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6 font-inter">
-      {/* Space Blue Header */}
-      <div className="bg-[#0F172A] rounded-3xl p-6 md:p-8 shadow-xl text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk tracking-tight">
-              Kitchen Production Summary
-            </h1>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
-              Detailed meal and dish summary reports by canteen, date, and service.
-            </p>
-          </div>
-          {activeSlot && (
+    <div className="max-w-7xl mx-auto space-y-6 font-inter">
+      <PageHeader
+        badge="REPORTS & AUDIT"
+        badgeVariant="orange"
+        title="Kitchen Production Summary"
+        subtitle="Detailed meal and dish summary reports by canteen, date, and service."
+        actions={
+          activeSlot && (
             <div className="flex gap-2">
               <button
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-all border border-slate-700 flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-all border border-slate-700 flex items-center gap-1.5 cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -59,9 +54,9 @@ export default function KitchenSummaryPage() {
                 Print Report
               </button>
             </div>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {/* Context Selector */}
       <KitchenContextBar onSlotResolved={handleSlotResolved} />

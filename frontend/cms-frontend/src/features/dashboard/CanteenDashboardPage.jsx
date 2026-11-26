@@ -6,6 +6,7 @@ import { getKitchenPrep } from "../booking/api/bookingApi";
 import { getPendingDayMenus } from "../daymenu/api/daymenuApi";
 import { fetchWithdrawals } from "../wallet/api/walletApi";
 import { today } from "../../utils/date";
+import PageHeader from "../../components/common/PageHeader";
 import {
   ArrowPathIcon,
   PrinterIcon,
@@ -108,27 +109,18 @@ export default function CanteenDashboardPage() {
     <div className="flex-1 space-y-4 font-inter">
       
       {/* ── Space Blue Operations Banner ── */}
-      <div className="bg-slate-900 border border-slate-800 rounded-md p-4 md:p-5 shadow-sm text-white">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-orange-500 text-slate-950 font-grotesk tracking-wider uppercase">
-                OPERATIONAL DASHBOARD
-              </span>
-              <span className="text-[0.68rem] text-slate-400 font-mono">
-                ISRO-HSFC CMS
-              </span>
-            </div>
-            <h1 className="text-xl md:text-2xl font-bold font-grotesk mt-1 tracking-tight text-white">
-              {canteenName}
-            </h1>
-            <p className="text-xs text-slate-300 mt-0.5 max-w-xl">
-              Live preparation metrics, meal counter fulfillment status, and pending approvals.
-            </p>
-          </div>
-
-          {/* Date Picker & Action Shortcuts */}
-          <div className="flex flex-wrap items-center gap-2 pt-1 lg:pt-0">
+      <PageHeader
+        badge="OPERATIONAL DASHBOARD"
+        badgeVariant="orange"
+        badgeExtra={
+          <span className="text-[0.68rem] text-slate-400 font-mono">
+            ISRO-HSFC CMS
+          </span>
+        }
+        title={canteenName}
+        subtitle="Live preparation metrics, meal counter fulfillment status, and pending approvals."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             {/* Date Selector */}
             <div className="bg-slate-950 border border-slate-700 px-3 py-1.5 rounded-md flex items-center gap-2 text-xs">
               <CalendarDaysIcon className="w-4 h-4 text-orange-400" />
@@ -144,7 +136,7 @@ export default function CanteenDashboardPage() {
             <button
               type="button"
               onClick={() => navigate("/kiosk/serving-terminal")}
-              className="px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-xs flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
               <ComputerDesktopIcon className="w-4 h-4" />
               Serving Terminal
@@ -152,7 +144,7 @@ export default function CanteenDashboardPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors border border-slate-700 flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors border border-slate-700 flex items-center gap-1.5 cursor-pointer"
             >
               <PrinterIcon className="w-3.5 h-3.5" />
               Print Sheet
@@ -164,14 +156,14 @@ export default function CanteenDashboardPage() {
                 loadDashboardData();
               }}
               disabled={refreshing}
-              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors border border-slate-700 flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors border border-slate-700 flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowPathIcon className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
               Refresh
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ── Pending Tasks & Alerts (if any) ── */}
       {(pendingMenusCount > 0 || pendingWithdrawalsCount > 0) && (

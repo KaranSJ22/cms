@@ -7,6 +7,11 @@ export const walkinValidation = {
             query: z.string().trim().min(1, "Search query is required"),
         })
     }),
+    employeeLookup: z.object({
+        query: z.object({
+            query: z.string().trim().min(1, "Search query is required"),
+        })
+    }),
     // GET /api/walkin/visitor-lookup?query=...
     visitorLookup: z.object({
         query: z.object({

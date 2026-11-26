@@ -49,7 +49,7 @@ export default function App() {
 
     // Active Serving Counter Interface
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col justify-between select-none">
+      <div className="h-screen w-screen bg-[#070e24] flex flex-col justify-between p-2 select-none overflow-hidden text-white font-sans">
         {/* Counter Top Bar */}
         <CounterTopBar
           staffSession={counter.staffSession}
@@ -67,26 +67,26 @@ export default function App() {
 
         {/* Success Flash Banner (1.5s Auto-Dismiss) */}
         {counter.serveSuccess && (
-          <div className="p-4 mx-6 mt-4 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/50 text-emerald-300 flex items-center justify-between shadow-2xl animate-fadeIn">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">✓</span>
+          <div className="p-2.5 mx-2 my-1 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/50 text-emerald-300 flex items-center justify-between shadow-2xl animate-fadeIn shrink-0">
+            <div className="flex items-center gap-2.5">
+              <span className="text-2xl">✓</span>
               <div>
-                <h4 className="text-lg font-black tracking-wide text-white">
+                <h4 className="text-sm font-black tracking-wide text-white">
                   {counter.serveSuccess.isCancelled ? "BOOKING CANCELLED" : "ORDER SERVED SUCCESSFULLY"}
                 </h4>
-                <p className="text-xs text-emerald-300/90 font-mono">
+                <p className="text-[11px] text-emerald-300/90 font-mono">
                   {counter.serveSuccess.customerName} • Ref: #{counter.serveSuccess.bookNo} • {counter.serveSuccess.time || "Dispensed"}
                 </p>
               </div>
             </div>
-            <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/30 font-bold uppercase tracking-wider">
+            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/30 font-bold uppercase tracking-wider">
               {counter.serveSuccess.isCancelled ? "Refund Processed" : "Ready for next"}
             </span>
           </div>
         )}
 
         {/* Main Canvas: Order Card OR Scan Hero */}
-        <main className="flex-1 flex flex-col items-center justify-center p-4">
+        <main className="flex-1 flex flex-col items-center justify-center p-1.5 min-h-0 overflow-hidden">
           {counter.orderData ? (
             <ActiveOrderCard
               orderData={counter.orderData}
@@ -132,24 +132,24 @@ export default function App() {
         {/* Counter Cancel Confirmation Modal */}
         {counter.cancelModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md select-none animate-fadeIn">
-            <div className="bg-slate-900 border-2 border-rose-500/80 rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl text-center">
+            <div className="bg-[#0d1838] border-2 border-rose-500/80 rounded-2xl p-5 max-w-md w-full shadow-2xl text-center">
               {/* Status Icon */}
-              <div className="w-16 h-16 rounded-full bg-rose-500/20 border-2 border-rose-500 text-rose-400 flex items-center justify-center mx-auto mb-3 text-3xl shadow-lg shadow-rose-500/20 animate-pulse">
+              <div className="w-12 h-12 rounded-full bg-rose-500/20 border-2 border-rose-500 text-rose-400 flex items-center justify-center mx-auto mb-2 text-2xl shadow-lg shadow-rose-500/20 animate-pulse">
                 ⚠️
               </div>
 
-              <h2 className="text-2xl md:text-3xl font-black text-white font-grotesk tracking-tight mb-2">
+              <h2 className="text-xl font-black text-white font-grotesk tracking-tight mb-1">
                 Cancel Booking at Counter?
               </h2>
-              <p className="text-xs md:text-sm text-slate-400 mb-6 leading-relaxed font-mono">
-                This will cancel booking <span className="font-mono text-emerald-400 font-bold">#{counter.orderData?.HEADER?.BOOKNO}</span> for <strong className="text-white font-semibold">{counter.orderData?.HEADER?.CUSTOMERNAME}</strong> and automatically trigger eligible wallet refunds.
+              <p className="text-xs text-slate-400 mb-4 leading-relaxed font-mono">
+                This will cancel booking <span className="font-mono text-cyan-400 font-bold">#{counter.orderData?.HEADER?.BOOKNO}</span> for <strong className="text-white font-semibold">{counter.orderData?.HEADER?.CUSTOMERNAME}</strong> and trigger wallet refunds.
               </p>
 
-              <div className="flex gap-3 justify-center">
+              <div className="flex gap-2.5 justify-center">
                 <button
                   type="button"
                   onClick={() => counter.setCancelModalOpen(false)}
-                  className="flex-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition-all cursor-pointer active:scale-95 border border-slate-700"
+                  className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-all cursor-pointer active:scale-95 border border-slate-700"
                 >
                   Back
                 </button>
@@ -157,7 +157,7 @@ export default function App() {
                   type="button"
                   onClick={() => counter.handleCancel("Cancelled at counter upon customer request")}
                   disabled={counter.cancelLoading}
-                  className="flex-1 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-sm transition-all disabled:opacity-50 shadow-lg shadow-rose-600/30 cursor-pointer uppercase tracking-wider"
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-xs transition-all disabled:opacity-50 shadow-lg shadow-rose-600/30 cursor-pointer uppercase tracking-wider"
                 >
                   {counter.cancelLoading ? "Cancelling..." : "Confirm Cancel & Refund"}
                 </button>
@@ -167,11 +167,11 @@ export default function App() {
         )}
 
         {/* Footer */}
-        <footer className="p-3 text-center border-t border-slate-900 text-xs text-slate-600 font-mono flex items-center justify-between px-6">
+        <footer className="p-1 px-3 text-center border-t border-blue-900/40 text-[10px] text-slate-500 font-mono flex items-center justify-between shrink-0">
           <span>CMS Serving Counter • Active Shift Mode</span>
           <button
             onClick={() => setTerminalMode("SELF_SERVICE")}
-            className="text-slate-400 hover:text-white font-sans underline"
+            className="text-cyan-400 hover:text-cyan-300 font-sans underline cursor-pointer"
           >
             Switch to Employee Self-Service
           </button>
@@ -221,54 +221,15 @@ export default function App() {
   // 2.1 Idle Screen (Waiting for card scan)
   if (!sessionActive || !employeeData) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
-        {/* Terminal Header */}
-        <header className="p-4 border-b border-slate-900 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-xs font-bold text-slate-300 font-mono tracking-wider">
-              KIOSK TERMINAL K1
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] font-semibold text-slate-500 font-mono">
-              OFFLINE READY
-            </span>
-
-            {/* Staff Counter Mode Switcher */}
-            <button
-              onClick={() => setTerminalMode("STAFF_COUNTER")}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
-              title="Switch to Canteen Staff Serving Screen"
-            >
-              <span>🛡️</span>
-              <span>Staff Counter</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Scan Hero */}
-        <KioskScanHero
-          inputRef={inputRef}
-          identifier={identifier}
-          setIdentifier={setIdentifier}
-          loading={loading}
-          error={error}
-          handleScan={handleScan}
-        />
-
-        {/* Footer */}
-        <footer className="p-4 text-center border-t border-slate-900 text-[11px] text-slate-600 font-mono flex items-center justify-between px-6">
-          <span>Canteen Mitra • Self-Service Terminal</span>
-          <button
-            onClick={() => setTerminalMode("STAFF_COUNTER")}
-            className="text-slate-500 hover:text-slate-300 transition-colors"
-          >
-            Staff Login →
-          </button>
-        </footer>
-      </div>
+      <KioskScanHero
+        inputRef={inputRef}
+        identifier={identifier}
+        setIdentifier={setIdentifier}
+        loading={loading}
+        error={error}
+        handleScan={handleScan}
+        onSwitchToStaff={() => setTerminalMode("STAFF_COUNTER")}
+      />
     );
   }
 
@@ -279,115 +240,130 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-between">
-      {/* Active Session Header */}
-      <header className="p-3 md:p-4 border-b border-slate-900 bg-slate-900/40 backdrop-blur sticky top-0 z-40">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-sm">
-              {customer.displayName ? customer.displayName[0] : "E"}
-            </div>
-            <div>
-              <h2 className="text-sm md:text-base font-bold text-white leading-tight">
-                {customer.displayName || "Employee"}
-              </h2>
-              <span className="text-[10px] text-slate-400 font-mono">
-                ID: {customer.loginId || customer.customerId} •{" "}
-                {customer.customerTypeCode === "PRM"
-                  ? "Staff"
-                  : customer.customerTypeCode === "CNT"
-                    ? "Contractor"
-                    : "Visitor"}
-              </span>
-            </div>
+    <div className="h-screen w-screen bg-[#070e24] flex flex-col justify-between p-2 select-none overflow-hidden text-white font-sans">
+      {/* Active Session Header: Single unified top bar with tabs */}
+      <header className="px-2 pt-0.5 pb-1.5 border-b border-blue-900/40 flex items-center justify-between gap-2 shrink-0">
+        {/* Left: Employee Profile Chip */}
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-300 font-bold text-xs shrink-0">
+            {customer.displayName ? customer.displayName[0] : "E"}
           </div>
-
-          <button
-            type="button"
-            onClick={handleEndSession}
-            className="px-4 py-2 bg-slate-800 hover:bg-rose-950 hover:text-rose-300 border border-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer active:scale-95 shadow"
-          >
-            End Session ✕
-          </button>
+          <div className="leading-tight text-left">
+            <h2 className="text-xs font-bold text-white truncate max-w-[140px] sm:max-w-[200px]">
+              {customer.displayName || "Employee"}
+            </h2>
+            <span className="text-[10px] text-cyan-300/80 font-mono">
+              ID: {customer.loginId || customer.customerId}
+            </span>
+          </div>
         </div>
-      </header>
 
-      {/* Main Interactive Canvas */}
-      <main className="flex-1 p-3 md:p-6 max-w-4xl mx-auto w-full flex flex-col space-y-4">
-        {/* Navigation Tabs */}
-        <div className="flex rounded-2xl bg-slate-900 p-1 border border-slate-800 max-w-lg mx-auto w-full">
-          <button
-            type="button"
-            onClick={() => setActiveTab("bookings")}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${activeTab === "bookings"
-                ? "bg-slate-800 text-white shadow-md border border-slate-700"
-                : "text-slate-400 hover:text-white"
-              }`}
-          >
-            <span>My Bookings ({activeUpcomingBookings.length})</span>
-            {declinedBookings.length > 0 && (
-              <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse">
-                !
-              </span>
-            )}
-          </button>
-
+        {/* Center: Navigation Tabs (Pill Switcher) */}
+        <div className="flex rounded-xl bg-[#091126] p-0.5 border border-blue-900/60 shadow-inner">
           <button
             type="button"
             onClick={() => setActiveTab("book_next_day")}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "book_next_day"
-                ? "bg-emerald-600 text-white shadow-md"
+            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === "book_next_day"
+                ? "bg-cyan-600 text-white shadow-sm"
                 : "text-slate-400 hover:text-white"
-              }`}
+            }`}
           >
-            Book Tomorrow 🍽️
+            <span>🍽️</span>
+            <span>Book Tomorrow</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("bookings")}
+            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === "bookings"
+                ? "bg-[#162750] text-cyan-300 border border-cyan-500/40 shadow-sm"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <span>My Bookings ({activeUpcomingBookings.length})</span>
+            {declinedBookings.length > 0 && (
+              <span className="w-3.5 h-3.5 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center animate-pulse">
+                !
+              </span>
+            )}
           </button>
 
           {customer.isWalletEligible && (
             <button
               type="button"
               onClick={() => setActiveTab("wallet")}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === "wallet"
-                  ? "bg-slate-800 text-white shadow-md border border-slate-700"
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "wallet"
+                  ? "bg-[#162750] text-cyan-300 border border-cyan-500/40 shadow-sm"
                   : "text-slate-400 hover:text-white"
-                }`}
+              }`}
             >
-              Wallet 💳
+              <span>💳 Wallet</span>
             </button>
           )}
         </div>
 
-        {/* Tab Content */}
-        <div className="flex-1">
-          {activeTab === "bookings" && (
-            <TodayBookingsTab
-              upcomingBookings={activeUpcomingBookings}
-              declinedBookings={declinedBookings}
-              handleCancelBooking={handleCancelBooking}
-              cancellingId={cancellingId}
-            />
-          )}
-
-          {activeTab === "book_next_day" && (
-            <NextDayExpressTab
-              targetDate={targetDate}
-              availableServices={availableServices}
-              servicesLoading={servicesLoading}
-              selectedService={selectedService}
-              serviceMenu={serviceMenu}
-              menuLoading={menuLoading}
-              handleSelectService={handleSelectService}
-              handleBackToServices={handleBackToServices}
-              selectedItems={selectedItems}
-              handleQuantityChange={handleQuantityChange}
-              handleConfirmBooking={handleConfirmBooking}
-              bookingLoading={bookingLoading}
-              isServiceBooked={isServiceBooked}
-            />
-          )}
-
-          {activeTab === "wallet" && <MiniWalletTab wallet={wallet} />}
+        {/* Right: End Session Button */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleEndSession}
+            className="px-3 py-1 bg-[#101e42] hover:bg-rose-950 hover:text-rose-300 hover:border-rose-700/60 border border-blue-900/60 text-slate-300 text-xs font-bold rounded-xl transition-all cursor-pointer active:scale-95 shadow-sm"
+          >
+            End Session ✕
+          </button>
         </div>
+      </header>
+
+      {/* Active Session Error Alert */}
+      {error && (
+        <div className="mx-2 my-1 px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-500/80 text-rose-300 flex items-center justify-between text-xs font-bold shadow-lg animate-fadeIn shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-sm">⚠️</span>
+            <span>{error.message || "An error occurred"}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => selfService.setError(null)}
+            className="text-slate-400 hover:text-white px-1.5 py-0.5 rounded cursor-pointer text-xs"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Main Interactive Canvas */}
+      <main className="flex-1 min-h-0 pt-1.5 overflow-hidden">
+        {activeTab === "bookings" && (
+          <TodayBookingsTab
+            upcomingBookings={activeUpcomingBookings}
+            declinedBookings={declinedBookings}
+            handleCancelBooking={handleCancelBooking}
+            cancellingId={cancellingId}
+          />
+        )}
+
+        {activeTab === "book_next_day" && (
+          <NextDayExpressTab
+            targetDate={targetDate}
+            availableServices={availableServices}
+            servicesLoading={servicesLoading}
+            selectedService={selectedService}
+            serviceMenu={serviceMenu}
+            menuLoading={menuLoading}
+            handleSelectService={handleSelectService}
+            handleBackToServices={handleBackToServices}
+            selectedItems={selectedItems}
+            handleQuantityChange={handleQuantityChange}
+            handleConfirmBooking={handleConfirmBooking}
+            bookingLoading={bookingLoading}
+            isServiceBooked={isServiceBooked}
+          />
+        )}
+
+        {activeTab === "wallet" && <MiniWalletTab wallet={wallet} />}
       </main>
 
       {/* Confirmation Modal */}
@@ -404,30 +380,30 @@ export default function App() {
 
       {/* 15-Second Inactivity Warning Modal */}
       {showInactivityWarning && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md select-none animate-fadeIn">
-          <div className="bg-slate-900 border-2 border-amber-500 rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl text-center">
-            <div className="w-16 h-16 rounded-full bg-amber-500/20 border-2 border-amber-500 text-amber-400 flex items-center justify-center mx-auto mb-3 text-3xl shadow-lg shadow-amber-500/20 animate-pulse">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/90 backdrop-blur-md select-none animate-fadeIn">
+          <div className="bg-[#0d1838] border-2 border-amber-500 rounded-2xl p-4 max-w-sm w-full shadow-2xl text-center">
+            <div className="w-10 h-10 rounded-full bg-amber-500/20 border-2 border-amber-500 text-amber-400 flex items-center justify-center mx-auto mb-2 text-xl shadow-lg shadow-amber-500/20 animate-pulse">
               ⏳
             </div>
-            <h3 className="text-xl md:text-2xl font-black text-white font-grotesk tracking-tight mb-2">
+            <h3 className="text-base font-black text-white font-grotesk tracking-tight mb-1">
               Are You Still There?
             </h3>
-            <p className="text-xs md:text-sm text-slate-400 mb-6 font-mono leading-relaxed">
+            <p className="text-xs text-slate-300 mb-3 font-mono leading-relaxed">
               Session will close in{" "}
-              <span className="text-amber-400 font-bold text-lg">{inactivityRemaining}</span> seconds to protect your account.
+              <span className="text-amber-400 font-bold text-base">{inactivityRemaining}</span> seconds to protect your account.
             </p>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={handleEndSession}
-                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs md:text-sm transition-all border border-slate-700 cursor-pointer active:scale-95"
+                className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-all border border-slate-700 cursor-pointer active:scale-95"
               >
                 Exit Now
               </button>
               <button
                 type="button"
                 onClick={handleContinueSession}
-                className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs md:text-sm transition-all shadow-lg shadow-emerald-500/20 cursor-pointer active:scale-95"
+                className="flex-1 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs transition-all shadow-lg shadow-emerald-500/20 cursor-pointer active:scale-95"
               >
                 I'm Still Ordering
               </button>
@@ -435,11 +411,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Footer */}
-      <footer className="p-3 text-center border-t border-slate-900 text-[10px] text-slate-600 font-mono">
-        Auto-logout after 2 minutes of inactivity
-      </footer>
     </div>
   );
 }

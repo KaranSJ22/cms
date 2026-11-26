@@ -15,6 +15,7 @@ import {
   XMarkIcon,
   EyeIcon,
 } from "@heroicons/react/24/outline";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function AssignedApprovalsPage() {
   const [requests, setRequests] = useState([]);
@@ -88,15 +89,13 @@ export default function AssignedApprovalsPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-          Assigned Official Approvals
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Review and approve official catering requests assigned to you by permanent employees.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        badge="GOVERNANCE & AUDIT"
+        badgeVariant="orange"
+        title="Assigned Official Approvals"
+        subtitle="Review and approve official catering requests assigned to you by permanent employees."
+      />
 
       {feedback && (
         <div

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import KitchenContextBar from "../components/KitchenContextBar";
 import PrepItemCard from "../components/PrepItemCard";
 import { useKitchenPrep } from "../hooks/useKitchenPrep";
+import PageHeader from "../../../components/common/PageHeader";
 
 export default function KitchenPrepDashboard() {
   const [activeSlot, setActiveSlot] = useState(null);
@@ -29,21 +30,13 @@ export default function KitchenPrepDashboard() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
-      {/* Header aligned with ISRO Space Blue / Saffron design */}
-      <div className="bg-[#0F172A] rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-32 -mb-16 w-48 h-48 rounded-full bg-orange-500/10 blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-              Kitchen Preparation
-            </h1>
-            <p className="mt-2 text-blue-100/80 max-w-xl">
-              Live aggregate metrics of ordered vs served items for the active service slot.
-            </p>
-          </div>
-          {activeSlot && (
+      <PageHeader
+        badge="KITCHEN OPERATIONS"
+        badgeVariant="orange"
+        title="Kitchen Preparation"
+        subtitle="Live aggregate metrics of ordered vs served items for the active service slot."
+        actions={
+          activeSlot && (
             <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl px-4 py-3 flex items-center gap-3">
               <span className="relative flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -51,9 +44,9 @@ export default function KitchenPrepDashboard() {
               </span>
               <span className="text-white font-medium text-sm">Live Updates Active</span>
             </div>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       {error && (
         <div className="p-4 bg-rose-50/80 text-rose-700 border border-rose-200 rounded-xl flex items-start gap-3">

@@ -220,7 +220,8 @@ export const getTodaySlotsController = async (req, res, next) => {
 export const bootstrapPackageController = async (req, res, next) => {
   try {
     const effectiveCanteenId = req.query.canteenId || req.kiosk?.canteenId || 1;
-    const since = req.query.since || req.headers["if-modified-since"] || null;
+    const isForce = req.query.force === "true" || req.query.force === "1";
+    const since = isForce ? null : (req.query.since || req.headers["if-modified-since"] || null);
     const result = await KioskService.getBootstrapPackage(effectiveCanteenId, since);
     if (result.notModified) {
       return res.status(304).end();

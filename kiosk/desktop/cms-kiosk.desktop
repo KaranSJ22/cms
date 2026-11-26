@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=CMS Kiosk
+GenericName=Canteen Service Kiosk
+Comment=Open the CMS touchscreen kiosk in standalone application mode
+Exec=/home/canteenmitra/Project/kiosk/scripts/start-kiosk.sh --app
+Icon=/home/canteenmitra/Project/kiosk/desktop/cms-kiosk.png
+Terminal=false
+Categories=Utility;Office;
+StartupNotify=false
