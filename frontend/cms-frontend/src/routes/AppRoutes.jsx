@@ -26,6 +26,7 @@ const PricingPage       = lazy(() => import('../features/pricing/pages/PricingPa
 const WalletPage        = lazy(() => import('../features/wallet/pages/WalletPage'))
 // const MenuTemplatesPage = lazy(() => import('../features/menutemplates/pages/MenuTemplatesPage'))
 const MonthlyPayrollReportPage = lazy(() => import('../features/reports/pages/MonthlyPayrollReportPage'))
+const AnalyticsPage            = lazy(() => import('../features/analytics/pages/AnalyticsPage'))
 
 // SYSADM pages
 const KioskDevicesPage      = lazy(() => import('../features/kiosk/pages/KioskDevicesPage'))
@@ -173,6 +174,7 @@ export default function AppRoutes() {
         <Route path="/official-approvals" element={<PageSuspense><AssignedApprovalsPage /></PageSuspense>} />
         <Route path="/my-wallet"  element={<PageSuspense><EmpWalletPage /></PageSuspense>} />
         <Route path="/wallet/me"  element={<Navigate to="/my-wallet" replace />} />
+        <Route path="/analytics"  element={<PageSuspense><AnalyticsPage /></PageSuspense>} />
 
         {/* Default redirect based on role */}
         <Route index element={<LandingRedirect />} />

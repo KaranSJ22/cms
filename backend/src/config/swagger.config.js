@@ -60,6 +60,10 @@ export const swaggerSpec = swaggerJsdoc({
         name: "Wallet",
         description: "Digital wallet and funds management APIs",
       },
+      {
+        name: "Charts",
+        description: "Analytics and dashboard chart APIs",
+      },
     ],
     components: {
       securitySchemes: {

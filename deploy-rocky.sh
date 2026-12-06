@@ -113,13 +113,14 @@ else
     log_warn "Could not verify /etc/os-release. Proceeding assuming  Linux..."
 fi
 
-# 1. Install Node.js 20 if missing
+# 1. Install Node.js 20 + native ODBC build dependencies if missing
 if ! command -v node &>/dev/null; then
     log_info "Node.js not detected. Installing Node.js 20 LTS from NodeSource..."
     curl -fsSL https://rpm.nodesource.com/setup_20.x | bash -
-    dnf install -y nodejs gcc-c++ make
-    log_success "Node.js $(node -v) and npm $(npm -v) installed."
+    dnf install -y nodejs gcc-c++ make python3 unixODBC unixODBC-devel
+    log_success "Node.js $(node -v) and unixODBC installed."
 else
+    dnf install -y unixODBC unixODBC-devel gcc-c++ make python3 >/dev/null 2>&1 || true
     log_success "Node.js is installed: $(node -v)"
 fi
 
@@ -133,16 +134,12 @@ else
     log_success "Nginx is installed: $(nginx -v 2>&1)"
 fi
 
-# 3. Check MySQL service status
-if systemctl is-active --quiet mysqld; then
-    log_success "MySQL service (mysqld) is running."
-elif command -v mysqld &>/dev/null; then
-    log_info "Starting MySQL service..."
-    systemctl enable --now mysqld
-    log_success "MySQL service started."
+# 3. Verify SAP Sybase ASE ODBC driver registration
+if ! odbcinst -q -d 2>/dev/null | grep -qi "Adaptive Server Enterprise"; then
+    log_warn "SAP ASE ODBC driver ('Adaptive Server Enterprise') not registered in /etc/odbcinst.ini."
+    log_warn "Ensure SAP ASE Client/ODBC SDK is installed and DB_HOST/DB_PORT in backend/.env point to ASE."
 else
-    log_warn "MySQL server is not detected on this machine."
-    log_warn "If database is hosted on another server, ensure DB_HOST in backend/.env points to it."
+    log_success "SAP ASE ODBC driver registered in unixODBC."
 fi
 
 # ==============================================================================
@@ -207,15 +204,10 @@ if [ ! -f ".env" ]; then
     fi
 fi
 
-# Install production dependencies
+# Install production dependencies & compile patched ODBC addon against unixODBC
 log_info "Installing backend production npm dependencies..."
 npm ci --omit=dev --no-audit
-
-# Optional Database Migration: run if DB is local and active
-if systemctl is-active --quiet mysqld; then
-    log_info "Checking database initialization..."
-    node scripts/run-all-sql.js --if-empty || log_warn "Database initialization skipped or already seeded."
-fi
+npm --prefix node_modules/odbc run build
 
 # Deploy systemd service unit
 log_info "Configuring systemd service cms-backend..."

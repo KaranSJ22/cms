@@ -48,6 +48,10 @@ const PREFERRED_PROC_ORDER = [
   path.join("officialrequest", "read", "OFFICIAL_READ_PROCEDURES.sql"),
   path.join("reporting", "write", "REPORTING_WRITE_PROCEDURES.sql"),
   path.join("reporting", "read", "REPORTING_READ_PROCEDURES.sql"),
+  path.join("charts", "read", "BOOKING_CHARTS_READ.sql"),
+  path.join("charts", "read", "FINANCE_CUSTOMER_CHARTS_READ.sql"),
+  path.join("charts", "read", "MENU_SERVICE_CHARTS_READ.sql"),
+  path.join("charts", "read", "OPERATIONS_CHARTS_READ.sql"),
 ];
 
 /**

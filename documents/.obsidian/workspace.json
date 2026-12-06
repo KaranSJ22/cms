@@ -4,21 +4,17 @@
     "type": "split",
     "children": [
       {
-        "id": "36dca73c9f2ee415",
+        "id": "c92fb98a6aed3c76",
         "type": "tabs",
         "children": [
           {
-            "id": "97062341a4b4f7c3",
+            "id": "dc0d7c7785ff77cb",
             "type": "leaf",
             "state": {
-              "type": "markdown",
-              "state": {
-                "file": "architecture/frontend-architecture.md",
-                "mode": "preview",
-                "source": false
-              },
+              "type": "empty",
+              "state": {},
               "icon": "lucide-file",
-              "title": "frontend-architecture"
+              "title": "New tab"
             }
           }
         ]
@@ -80,8 +76,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300,
-    "collapsed": true
+    "width": 300
   },
   "right": {
     "id": "cf6456850546b662",
@@ -186,8 +181,9 @@
       "bases:Create new base": false
     }
   },
-  "active": "97062341a4b4f7c3",
+  "active": "dc0d7c7785ff77cb",
   "lastOpenFiles": [
+    "architecture/frontend-architecture.md",
     "view.md",
     "documents/architecture/backend-architecture.md",
     "documents/architecture/system_overview.md",
@@ -215,7 +211,6 @@
     "sql/SCHEMA_02_MENU_SERVICE.md",
     "sql/SCHEMA_01_IDENTITY_ACCESS.md",
     "sql/SCHEMA_00_COMMON.md",
-    "BACKEND_ENDPOINTS_GUIDE.md",
-    "Welcome.md"
+    "BACKEND_ENDPOINTS_GUIDE.md"
   ]
 }

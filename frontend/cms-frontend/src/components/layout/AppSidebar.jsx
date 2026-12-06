@@ -28,6 +28,7 @@ import {
   CubeIcon,
   CheckBadgeIcon,
   FireIcon,
+  ChartBarSquareIcon,
 } from '@heroicons/react/24/outline'
 
 // Icon mapping dictionary
@@ -57,6 +58,7 @@ const ICON_MAP = {
   CubeIcon,
   CheckBadgeIcon,
   FireIcon,
+  ChartBarSquareIcon,
 }
 
 export default function AppSidebar({
@@ -79,7 +81,7 @@ export default function AppSidebar({
     return acc
   }, {})
 
-  const categoryOrder = ['operations', 'menu', 'terminals', 'finance', 'admin', 'employee', 'general']
+  const categoryOrder = ['operations', 'menu', 'terminals', 'finance', 'admin', 'employee', 'analytics', 'general']
 
   const renderNavGroup = (catKey, items) => {
     if (!items || items.length === 0) return null

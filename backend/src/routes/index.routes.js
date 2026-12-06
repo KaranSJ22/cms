@@ -21,6 +21,7 @@ import reportRoutes from "../modules/reports/report.routes.js";
 import kioskRoutes from "../modules/kiosk/kiosk.routes.js";
 import officialRoutes from "../modules/officialrequest/official.routes.js";
 import walkinRoutes from "../modules/walkin/walkin.routes.js";
+import chartsRoutes from "../modules/charts/charts.routes.js";
 
 const router = express.Router();
 
@@ -41,6 +42,7 @@ router.use("/reports", reportRoutes);
 router.use("/kiosk", kioskRoutes);
 router.use("/official-requests", officialRoutes);
 router.use("/walkin", walkinRoutes);
+router.use("/charts", chartsRoutes);
 
 router.get("/me", authenticate, (req, res) => {
   return res.status(200).json({

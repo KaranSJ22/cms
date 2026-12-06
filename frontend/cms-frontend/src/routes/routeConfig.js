@@ -95,6 +95,7 @@ export const CATEGORY_LABELS = {
   finance: 'Tariffs & Wallet',
   admin: 'Administration',
   employee: 'Employee Services',
+  analytics: 'Analytics & Insights',
 }
 
 /**
@@ -151,6 +152,8 @@ export function getNavTabs(perms, user, customer, badges = {}) {
       base.push({ key: 'official-approvals', label: 'Assigned Approvals', category: 'employee', icon: 'ClipboardDocumentCheckIcon' });
     }
   }
+
+  base.push({ key: 'analytics', label: 'Analytics & Charts', category: 'analytics', icon: 'ChartBarSquareIcon' })
 
   return base.map(tab => ({
     ...tab,
