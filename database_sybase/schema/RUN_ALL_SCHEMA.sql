@@ -1,0 +1,3546 @@
+/* ===== 00_INIT_DATABASE.sql ===== */
+/* ============================================================
+   FILE    : 00_INIT_DATABASE.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   PURPOSE : Pre-flight server configuration assertions and
+             database context selection.
+   EXECUTE : Run FIRST before any schema or procedure file.
+   ============================================================ */
+
+-- Select the CMS production database
+USE CMS_DB
+GO
+
+-- Verify we are on the correct database
+IF DB_NAME() != 'CMS_DB'
+BEGIN
+    RAISERROR 20000 'FATAL: Not connected to CMS_DB. Aborting deployment.'
+    RETURN
+END
+GO
+
+-- Confirm page-size is 8KB (minimum recommended for CMS row widths)
+-- DBA must verify: sp_configure 'default data cache size'
+-- isql -S <server> -U sa -Q "sp_configure 'page size'"
+PRINT 'CMS_DB context established. Proceed with schema creation.'
+GO
+
+/* ===== USER_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : USER_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : User Identity
+   TABLES  : CMS_USER
+   ORDER   : Execute FIRST after 00_INIT_DATABASE.sql
+   NOTES   :
+   - LOGINID maps to cowaa.COMMON_MIS_LOGIN_TB.USER_ID (VARCHAR(7)
+     in COWAA, widened to VARCHAR(50) for LOCAL auth flexibility).
+   - ISACTIVE TINYINT(1) -> TINYINT (1=Active, 0=Inactive).
+   - AUTHPROV: 'COWAA' for enterprise users, 'LOCAL' for admin.
+   - EMAIL uniqueness enforced via non-unique index + trigger so
+     multiple NULL emails are permitted (MySQL parity).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_USER') IS NOT NULL
+    DROP TABLE dbo.CMS_USER
+GO
+
+CREATE TABLE dbo.CMS_USER (
+    USERID    INT          IDENTITY,
+    LOGINID   VARCHAR(50)  NOT NULL,
+    FULLNAME  VARCHAR(120) NOT NULL,
+    EMAIL     VARCHAR(120) NULL,
+    MOBILENO  VARCHAR(20)  NULL,
+    PWDHASH   VARCHAR(255) NULL,
+    AUTHPROV  VARCHAR(20)  DEFAULT 'LOCAL' NOT NULL,
+    AUTHID    VARCHAR(120) NULL,
+    ISACTIVE  TINYINT      DEFAULT 1 NOT NULL,
+    CREATEDBY INT          NULL,
+    CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT DATETIME     NULL,
+    PRIMARY KEY (USERID)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_USER_LOGINID
+    ON dbo.CMS_USER (LOGINID)
+GO
+
+CREATE INDEX IX_USER_EMAIL
+    ON dbo.CMS_USER (EMAIL)
+GO
+
+CREATE INDEX IX_USER_CREATEDBY
+    ON dbo.CMS_USER (CREATEDBY)
+GO
+
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT FK_USER_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT CK_USER_PWD
+    CHECK (AUTHPROV <> 'LOCAL' OR PWDHASH IS NOT NULL)
+GO
+
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT CK_USER_ISACTIVE
+    CHECK (ISACTIVE IN (0, 1))
+GO
+
+CREATE TRIGGER dbo.TR_CMS_USER_EMAIL_UQ
+ON dbo.CMS_USER
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF EXISTS (
+        SELECT 1
+        FROM inserted
+        WHERE EMAIL IS NOT NULL
+        GROUP BY EMAIL
+        HAVING COUNT(*) > 1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM inserted i, dbo.CMS_USER t
+        WHERE i.EMAIL IS NOT NULL
+          AND t.EMAIL = i.EMAIL
+          AND t.USERID <> i.USERID
+    )
+    BEGIN
+        RAISERROR 20001 'Duplicate non-NULL EMAIL violates uniqueness on dbo.CMS_USER.'
+        ROLLBACK TRANSACTION
+        RETURN
+    END
+END
+GO
+
+CREATE TRIGGER dbo.TR_CMS_USER_UPD
+ON dbo.CMS_USER
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_USER
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_USER, inserted
+        WHERE dbo.CMS_USER.USERID = inserted.USERID
+    END
+END
+GO
+
+PRINT 'USER_SCHEMA created successfully.'
+GO
+
+/* ===== COMMON_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : COMMON_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Common Master / System Configuration
+   TABLES  : CMS_STATUS, CMS_AUTONOS, CMS_CUSTTYPE
+   ORDER   : Execute SECOND (after USER_SCHEMA.sql)
+   NOTES   :
+   - All tables use LOCK DATAROWS for row-level locking.
+   - AUTO_INCREMENT replaced with IDENTITY.
+   - ENGINE=InnoDB removed.
+   - ON UPDATE CURRENT_TIMESTAMP emulated via FOR UPDATE triggers.
+   - TINYINT(1) replaced with TINYINT.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- ============================================================
+-- DROP EXISTING OBJECTS (reverse FK order)
+-- ============================================================
+
+IF OBJECT_ID('dbo.CMS_AUTONOS') IS NOT NULL
+    DROP TABLE dbo.CMS_AUTONOS
+GO
+
+IF OBJECT_ID('dbo.CMS_CUSTTYPE') IS NOT NULL
+    DROP TABLE dbo.CMS_CUSTTYPE
+GO
+
+IF OBJECT_ID('dbo.CMS_STATUS') IS NOT NULL
+    DROP TABLE dbo.CMS_STATUS
+GO
+
+-- ============================================================
+-- CMS_STATUS
+-- Master status/state dictionary referenced across all modules.
+-- ============================================================
+CREATE TABLE dbo.CMS_STATUS (
+    STATUSID   INT          IDENTITY,
+    STATUSCODE VARCHAR(10)  NOT NULL,
+    STATUSNAME VARCHAR(50)  NOT NULL,
+    STATUSGRP  VARCHAR(30)  NOT NULL,
+    DESCR      VARCHAR(255) NULL,
+    ISACTIVE   TINYINT      DEFAULT 1 NOT NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (STATUSID),
+    CONSTRAINT CK_STATUS_ISACTIVE CHECK (ISACTIVE IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+-- Unique constraint on (STATUSCODE, STATUSGRP)
+CREATE UNIQUE INDEX UQ_STATUS_CODE_GRP
+    ON dbo.CMS_STATUS (STATUSCODE, STATUSGRP)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_STATUS_UPD
+ON dbo.CMS_STATUS
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_STATUS
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_STATUS, inserted
+        WHERE dbo.CMS_STATUS.STATUSID = inserted.STATUSID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_AUTONOS
+-- Sequential auto-number generator for booking numbers,
+-- slot numbers, etc. Locked with HOLDLOCK UPDLOCK in CMSGENAUTO.
+-- ============================================================
+CREATE TABLE dbo.CMS_AUTONOS (
+    AUTONOID    INT          IDENTITY,
+    TBLNAME     VARCHAR(50)  NOT NULL,
+    DATAITEM    VARCHAR(30)  NOT NULL,
+    ITEMLEN     INT          NOT NULL,
+    FLDTYPE     VARCHAR(10)  DEFAULT 'CHAR' NOT NULL,
+    PREFIXCHAR  VARCHAR(5)   NOT NULL,
+    STARTNO     BIGINT       DEFAULT 1 NOT NULL,
+    STARTDATE   DATETIME     NULL,
+    LASTNO      BIGINT       DEFAULT 0 NOT NULL,
+    LASTGENDATE DATETIME     NULL,
+    STATUSID    INT          DEFAULT 10 NOT NULL,
+    CREATEDBY   INT          NULL,
+    CREATEDAT   DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT   DATETIME     NULL,
+    PRIMARY KEY (AUTONOID),
+    CONSTRAINT CK_AN_STARTDATE CHECK (STARTDATE IS NULL OR (DATEPART(HOUR, STARTDATE) = 0 AND DATEPART(MINUTE, STARTDATE) = 0 AND DATEPART(SECOND, STARTDATE) = 0 AND DATEPART(MILLISECOND, STARTDATE) = 0)),
+    CONSTRAINT CK_AN_LASTGENDT CHECK (LASTGENDATE IS NULL OR (DATEPART(HOUR, LASTGENDATE) = 0 AND DATEPART(MINUTE, LASTGENDATE) = 0 AND DATEPART(SECOND, LASTGENDATE) = 0 AND DATEPART(MILLISECOND, LASTGENDATE) = 0))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_AUTONOS
+    ON dbo.CMS_AUTONOS (TBLNAME, DATAITEM)
+GO
+
+CREATE INDEX IX_AUTONOS_STATUSID
+    ON dbo.CMS_AUTONOS (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_AUTONOS
+    ADD CONSTRAINT FK_AUTONOS_STATUSID
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_AUTONOS
+    ADD CONSTRAINT FK_AUTONOS_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_AUTONOS_UPD
+ON dbo.CMS_AUTONOS
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_AUTONOS
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_AUTONOS, inserted
+        WHERE dbo.CMS_AUTONOS.AUTONOID = inserted.AUTONOID
+    END
+END
+GO
+
+-- Source CMS_CUSTTYPE table is declared in CUSTOMER_SCHEMA.sql in MySQL.
+-- Keep its Sybase definition in this common file to satisfy customer & price FKs.
+CREATE TABLE dbo.CMS_CUSTTYPE (
+    CTYPEID   INT          IDENTITY,
+    CTYPECODE VARCHAR(20)  NOT NULL,
+    CTYPENAME VARCHAR(80)  NOT NULL,
+    DESCR     VARCHAR(255) NULL,
+    ISACTIVE  TINYINT      DEFAULT 1 NOT NULL,
+    CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT DATETIME     NULL,
+    PRIMARY KEY (CTYPEID),
+    CONSTRAINT CK_CUSTTYPE_ISACTIVE CHECK (ISACTIVE IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_CUSTTYPE_CODE ON dbo.CMS_CUSTTYPE (CTYPECODE)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CUSTTYPE_UPD
+ON dbo.CMS_CUSTTYPE
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_CUSTTYPE
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_CUSTTYPE, inserted
+        WHERE dbo.CMS_CUSTTYPE.CTYPEID = inserted.CTYPEID
+    END
+END
+GO
+
+PRINT 'COMMON_SCHEMA created successfully.'
+GO
+
+/* ===== CENTER_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : CENTER_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : ISRO Center / Campus Registry
+   TABLES  : CMS_CENTER
+   ORDER   : Execute THIRD (after COMMON_SCHEMA.sql and USER_SCHEMA.sql)
+   NOTES   :
+   - Simple lookup table for ISRO center locations.
+   - UNIQUE index on CENTERCODE enforces one code per campus.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_CENTER') IS NOT NULL
+    DROP TABLE dbo.CMS_CENTER
+GO
+
+CREATE TABLE dbo.CMS_CENTER (
+    CENTERID   INT          IDENTITY,
+    CENTERCODE VARCHAR(20)  NOT NULL,
+    CENTERNAME VARCHAR(120) NOT NULL,
+    LOCATION   VARCHAR(150) NULL,
+    STATUSID   INT          DEFAULT 10 NOT NULL,
+    CREATEDBY  INT          NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (CENTERID)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_CENTER_CODE
+    ON dbo.CMS_CENTER (CENTERCODE)
+GO
+
+CREATE INDEX IX_CENTER_STATUSID
+    ON dbo.CMS_CENTER (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_CENTER
+    ADD CONSTRAINT FK_CENT_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_CENTER
+    ADD CONSTRAINT FK_CENTER_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CENTER_UPD
+ON dbo.CMS_CENTER
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_CENTER
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_CENTER, inserted
+        WHERE dbo.CMS_CENTER.CENTERID = inserted.CENTERID
+    END
+END
+GO
+
+PRINT 'CENTER_SCHEMA created successfully.'
+GO
+
+/* ===== CANTEEN_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : CANTEEN_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Canteen Facility Registry
+   TABLES  : CMS_CANTEEN
+   ORDER   : Execute FOURTH (after CENTER_SCHEMA.sql)
+   NOTES   :
+   - Composite unique index on (CENTERID, CANTEENCODE)
+     prevents duplicate canteen codes within the same campus.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_CANTEEN') IS NOT NULL
+    DROP TABLE dbo.CMS_CANTEEN
+GO
+
+CREATE TABLE dbo.CMS_CANTEEN (
+    CANTEENID   INT          IDENTITY,
+    CENTERID    INT          NOT NULL,
+    CANTEENCODE VARCHAR(20)  NOT NULL,
+    CANTEENNAME VARCHAR(120) NOT NULL,
+    LOCATION    VARCHAR(150) NULL,
+    CREATEDBY   INT          NOT NULL,
+    STATUSID    INT          DEFAULT 10 NOT NULL,
+    CREATEDAT   DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT   DATETIME     NULL,
+    PRIMARY KEY (CANTEENID)
+)
+LOCK DATAROWS
+GO
+
+-- Composite unique: same canteen code can exist in different centers
+CREATE UNIQUE INDEX UQ_CENTER_CANTEEN
+    ON dbo.CMS_CANTEEN (CENTERID, CANTEENCODE)
+GO
+
+CREATE INDEX IX_CANT_STATUS
+    ON dbo.CMS_CANTEEN (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEEN
+    ADD CONSTRAINT FK_CAN_CENTER
+    FOREIGN KEY (CENTERID) REFERENCES dbo.CMS_CENTER(CENTERID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEEN
+    ADD CONSTRAINT FK_CANT_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEEN
+    ADD CONSTRAINT FK_CANT_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CANTEEN_UPD
+ON dbo.CMS_CANTEEN
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_CANTEEN
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_CANTEEN, inserted
+        WHERE dbo.CMS_CANTEEN.CANTEENID = inserted.CANTEENID
+    END
+END
+GO
+
+PRINT 'CANTEEN_SCHEMA created successfully.'
+GO
+
+/* ===== ROLE_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : ROLE_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : RBAC Role Catalog
+   TABLES  : CMS_ROLE
+   ORDER   : Execute FIFTH (after CANTEEN_SCHEMA.sql,
+             before CANTEENROLE_SCHEMA.sql)
+   NOTES   : ISACTIVE TINYINT(1) -> ISACTIVE TINYINT (Sybase).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Remove testing-only objects absent from the MySQL schema.
+IF OBJECT_ID('dbo.CMS_ROLESCREEN') IS NOT NULL DROP TABLE dbo.CMS_ROLESCREEN
+GO
+IF OBJECT_ID('dbo.CMS_SCREEN') IS NOT NULL DROP TABLE dbo.CMS_SCREEN
+GO
+
+IF OBJECT_ID('dbo.CMS_ROLE') IS NOT NULL
+    DROP TABLE dbo.CMS_ROLE
+GO
+
+-- ============================================================
+-- CMS_ROLE
+-- RBAC role definitions: ADMIN, CANTEEN_MGR, CASHIER, etc.
+-- ============================================================
+CREATE TABLE dbo.CMS_ROLE (
+    ROLEID    INT          IDENTITY,
+    ROLECODE  VARCHAR(50)  NOT NULL,
+    ROLENAME  VARCHAR(100) NOT NULL,
+    DESCR     VARCHAR(255) NULL,
+    ISACTIVE  TINYINT      DEFAULT 1 NOT NULL,
+    CREATEDBY INT          NULL,
+    CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT DATETIME     NULL,
+    PRIMARY KEY (ROLEID),
+    CONSTRAINT CK_ROLE_ISACTIVE CHECK (ISACTIVE IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_ROLE_CODE
+    ON dbo.CMS_ROLE (ROLECODE)
+GO
+
+ALTER TABLE dbo.CMS_ROLE
+    ADD CONSTRAINT FK_ROLE_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_ROLE_UPD
+ON dbo.CMS_ROLE
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_ROLE
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_ROLE, inserted
+        WHERE dbo.CMS_ROLE.ROLEID = inserted.ROLEID
+    END
+END
+GO
+
+PRINT 'ROLE_SCHEMA created successfully.'
+GO
+
+/* ===== CANTEENROLE_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : CANTEENROLE_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Canteen Staff Role Assignments
+   TABLES  : CMS_CANTEENROLE
+   ORDER   : Execute SIXTH (after ROLE_SCHEMA.sql)
+   NOTES   :
+   - Scoped assignment: a user (staff) is granted a role
+     within a specific canteen (e.g. cashier at Canteen 3).
+   - ISACTIVE TINYINT(1) -> TINYINT, ISDEFAULT similarly.
+   - Composite unique on (USERID, ROLEID, CANTEENID).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_CANTEENROLE') IS NOT NULL
+    DROP TABLE dbo.CMS_CANTEENROLE
+GO
+
+CREATE TABLE dbo.CMS_CANTEENROLE (
+    CANTEENROLEID INT      IDENTITY,
+    USERID        INT      NOT NULL,
+    ROLEID        INT      NOT NULL,
+    CANTEENID     INT      NOT NULL,
+    ISDEFAULT     TINYINT  DEFAULT 0 NOT NULL,
+    VALIDFROM     DATETIME NULL,
+    VALIDUNTIL    DATETIME NULL,
+    ISACTIVE      TINYINT  DEFAULT 1 NOT NULL,
+    ASSIGNEDBY    INT      NULL,
+    ASSIGNEDAT    DATETIME DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT     DATETIME NULL,
+    PRIMARY KEY (CANTEENROLEID),
+    CONSTRAINT CK_CANTEENROLE_FLAGS CHECK (ISDEFAULT IN (0, 1) AND ISACTIVE IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+-- Composite unique: one role assignment per user-role-canteen trio
+CREATE UNIQUE INDEX UQ_USRCANROLE
+    ON dbo.CMS_CANTEENROLE (USERID, ROLEID, CANTEENID)
+GO
+
+CREATE INDEX IX_UCR_ROLEID
+    ON dbo.CMS_CANTEENROLE (ROLEID)
+GO
+
+CREATE INDEX IX_UCR_CANTEENID
+    ON dbo.CMS_CANTEENROLE (CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEENROLE
+    ADD CONSTRAINT FK_UCR_USER
+    FOREIGN KEY (USERID) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEENROLE
+    ADD CONSTRAINT FK_UCR_ROLE
+    FOREIGN KEY (ROLEID) REFERENCES dbo.CMS_ROLE(ROLEID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEENROLE
+    ADD CONSTRAINT FK_UCR_CANTEEN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_CANTEENROLE
+    ADD CONSTRAINT FK_UCR_BY
+    FOREIGN KEY (ASSIGNEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CANROLE_UPD
+ON dbo.CMS_CANTEENROLE
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_CANTEENROLE
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_CANTEENROLE, inserted
+        WHERE dbo.CMS_CANTEENROLE.CANTEENROLEID = inserted.CANTEENROLEID
+    END
+END
+GO
+
+PRINT 'CANTEENROLE_SCHEMA created successfully.'
+GO
+
+/* ===== USERROLE_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : USERROLE_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Consumer (Customer) Role Assignments
+   TABLES  : CMS_USERROLE
+   ORDER   : Execute SEVENTH (after ROLE_SCHEMA.sql & USER_SCHEMA.sql)
+   NOTES   :
+   - Grants canteen-agnostic roles to consumers (customers),
+     e.g. PREBOOKER, KIOSK_USER, WALLET_USER.
+   - Distinct from CMS_CANTEENROLE (staff-scoped).
+   - Composite unique on (USERID, ROLEID).
+   - Restored from CONSUMERROLE_SCHEMA.sql (replacing corrupted
+     TMS_TSSTOMER draft).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_USERROLE') IS NOT NULL
+    DROP TABLE dbo.CMS_USERROLE
+GO
+
+CREATE TABLE dbo.CMS_USERROLE (
+    USERROLEID INT      IDENTITY,
+    USERID     INT      NOT NULL,
+    ROLEID     INT      NOT NULL,
+    ASSIGNEDBY INT      NULL,
+    ASSIGNEDAT DATETIME DEFAULT GETDATE() NOT NULL,
+    VALIDFROM  DATETIME NULL,
+    VALIDUNTIL DATETIME NULL,
+    ISACTIVE   TINYINT  DEFAULT 1 NOT NULL,
+    PRIMARY KEY (USERROLEID),
+    CONSTRAINT CK_USERROLE_ISACTIVE CHECK (ISACTIVE IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_USERROLE
+    ON dbo.CMS_USERROLE (USERID, ROLEID)
+GO
+
+CREATE INDEX IX_UR_ROLEID
+    ON dbo.CMS_USERROLE (ROLEID)
+GO
+
+ALTER TABLE dbo.CMS_USERROLE
+    ADD CONSTRAINT FK_UR_USER
+    FOREIGN KEY (USERID) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_USERROLE
+    ADD CONSTRAINT FK_UR_ROLE
+    FOREIGN KEY (ROLEID) REFERENCES dbo.CMS_ROLE(ROLEID)
+GO
+
+ALTER TABLE dbo.CMS_USERROLE
+    ADD CONSTRAINT FK_UR_BY
+    FOREIGN KEY (ASSIGNEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+PRINT 'USERROLE_SCHEMA created successfully.'
+GO
+
+/* ===== CUSTOMER_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : CUSTOMER_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Customer Registry
+   TABLES  : CMS_CUSTOMER (CMS_CUSTTYPE lives in COMMON_SCHEMA.sql)
+   ORDER   : Execute EIGHTH (after COMMON_SCHEMA.sql & USER_SCHEMA.sql)
+   NOTES   :
+   - USERID is NULLable (visitors have no CMS_USER login); uniqueness
+     of non-NULL USERID enforced via index + trigger (MySQL parity).
+   ============================================================ */
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_CUSTOMER') IS NOT NULL DROP TABLE dbo.CMS_CUSTOMER
+GO
+
+CREATE TABLE dbo.CMS_CUSTOMER (
+    CUSTOMERID INT          IDENTITY,
+    USERID     INT          NULL,
+    CTYPEID    INT          NOT NULL,
+    DISPNAME   VARCHAR(120) NOT NULL,
+    STATUSID   INT          DEFAULT 10 NOT NULL,
+    VALIDFROM  DATETIME     NULL,
+    VALIDUNTIL DATETIME     NULL,
+    CREATEDBY  INT          NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (CUSTOMERID)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_CUSTOMER_USERID ON dbo.CMS_CUSTOMER (USERID)
+GO
+
+CREATE INDEX IX_CUST_CTYPEID ON dbo.CMS_CUSTOMER (CTYPEID)
+GO
+
+CREATE INDEX IX_CUST_STATUSID ON dbo.CMS_CUSTOMER (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_CUSTOMER ADD CONSTRAINT FK_CUSTOMER_USERID
+    FOREIGN KEY (USERID) REFERENCES dbo.CMS_USER(USERID)
+GO
+ALTER TABLE dbo.CMS_CUSTOMER ADD CONSTRAINT FK_CUSTOMER_CTYPEID
+    FOREIGN KEY (CTYPEID) REFERENCES dbo.CMS_CUSTTYPE(CTYPEID)
+GO
+ALTER TABLE dbo.CMS_CUSTOMER ADD CONSTRAINT FK_CUSTOMER_STATUSID
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+ALTER TABLE dbo.CMS_CUSTOMER ADD CONSTRAINT FK_CUSTOMER_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CUST_USERID_UQ
+ON dbo.CMS_CUSTOMER
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF EXISTS (
+        SELECT 1
+        FROM inserted
+        WHERE USERID IS NOT NULL
+        GROUP BY USERID
+        HAVING COUNT(*) > 1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM inserted i, dbo.CMS_CUSTOMER t
+        WHERE i.USERID IS NOT NULL
+          AND t.USERID = i.USERID
+          AND t.CUSTOMERID <> i.CUSTOMERID
+    )
+    BEGIN
+        RAISERROR 20001 'Duplicate non-NULL USERID violates uniqueness on dbo.CMS_CUSTOMER.'
+        ROLLBACK TRANSACTION
+        RETURN
+    END
+END
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CUSTOMER_UPD
+ON dbo.CMS_CUSTOMER
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_CUSTOMER
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_CUSTOMER, inserted
+        WHERE dbo.CMS_CUSTOMER.CUSTOMERID = inserted.CUSTOMERID
+    END
+END
+GO
+
+PRINT 'CUSTOMER_SCHEMA created successfully.'
+GO
+
+/* ===== ACCESSKEY_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : ACCESSKEY_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Access Keys (RFID / QR Badge Tokens)
+   TABLES  : CMS_ACCKEY
+   ORDER   : Execute NINTH (after CUSTOMER_SCHEMA.sql)
+   NOTES   :
+   - CHECK CONSTRAINT on KEYTYPE uses Sybase T-SQL syntax.
+   - UNIQUE index on KEYVALUE enforces one token per card.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_ACCKEY') IS NOT NULL
+    DROP TABLE dbo.CMS_ACCKEY
+GO
+
+CREATE TABLE dbo.CMS_ACCKEY (
+    ACCKEYID   INT          IDENTITY,
+    CUSTOMERID INT          NOT NULL,
+    KEYTYPE    VARCHAR(30)  NOT NULL,
+    KEYVALUE   VARCHAR(255) NOT NULL,
+    EXPIRESAT  DATETIME     NULL,
+    STATUSID   INT          DEFAULT 10 NOT NULL,
+    CREATEDBY  INT          NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    LASTUSEDAT DATETIME     NULL,
+    PRIMARY KEY (ACCKEYID),
+    CONSTRAINT CK_ACCKEY_KEYTYPE CHECK (KEYTYPE IN ('QR','RFID','EMPCARD','VISPASS','TEMPTOKEN'))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_ACCKEY_KEYVALUE
+    ON dbo.CMS_ACCKEY (KEYVALUE)
+GO
+
+CREATE INDEX IX_AK_CUSTOMERID
+    ON dbo.CMS_ACCKEY (CUSTOMERID)
+GO
+
+CREATE INDEX IX_AK_STATUSID
+    ON dbo.CMS_ACCKEY (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_ACCKEY
+    ADD CONSTRAINT FK_AK_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+ALTER TABLE dbo.CMS_ACCKEY
+    ADD CONSTRAINT FK_AK_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_ACCKEY
+    ADD CONSTRAINT FK_AK_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_ACCKEY_UPD
+ON dbo.CMS_ACCKEY
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_ACCKEY
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_ACCKEY, inserted
+        WHERE dbo.CMS_ACCKEY.ACCKEYID = inserted.ACCKEYID
+    END
+END
+GO
+
+PRINT 'ACCESSKEY_SCHEMA created successfully.'
+GO
+
+/* ===== EMPLOYEES_VISITOR_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : EMPLOYEES_VISITOR_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Customer Sub-Type Profile Tables
+   TABLES  : CMS_PERMEMP, CMS_CONTEMP, CMS_OCEEMP, CMS_VISITOR
+   ORDER   : Execute TENTH (after CUSTOMER_SCHEMA.sql and CANTEEN_SCHEMA.sql)
+   NOTES   :
+   - CMS_PERMEMP: permanent ISRO employees. EMPCODE maps to
+     cowaa.COMMON_MIS_LOGIN_TB.USER_ID via CMS_SYNC_COWAA_USERS.
+   - CMS_CONTEMP: contractors. CONTSTART/CONTEND: DATETIME
+     normalised to midnight via CHECK constraints.
+   - CMS_OCEEMP: OCE (other-centre) employees visiting another
+     ISRO centre's canteen. Composite unique on (EMPCODE, CENTERNAME).
+   - CMS_VISITOR: external visitors (VISDATE DATETIME at midnight).
+   - ON UPDATE CURRENT_TIMESTAMP emulated via FOR UPDATE triggers.
+   - ISRO STATUSID not added to profile tables (status is
+     tracked on CMS_CUSTOMER, not the sub-type record).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in reverse dependency order
+IF OBJECT_ID('dbo.CMS_VISITOR') IS NOT NULL
+    DROP TABLE dbo.CMS_VISITOR
+GO
+
+IF OBJECT_ID('dbo.CMS_OCEEMP') IS NOT NULL
+    DROP TABLE dbo.CMS_OCEEMP
+GO
+
+IF OBJECT_ID('dbo.CMS_CONTEMP') IS NOT NULL
+    DROP TABLE dbo.CMS_CONTEMP
+GO
+
+IF OBJECT_ID('dbo.CMS_PERMEMP') IS NOT NULL
+    DROP TABLE dbo.CMS_PERMEMP
+GO
+
+-- ============================================================
+-- CMS_PERMEMP
+-- Permanent ISRO employee profile.
+-- Populated / synced by CMS_SYNC_COWAA_USERS procedure.
+-- ============================================================
+CREATE TABLE dbo.CMS_PERMEMP (
+    PERMEMPID  INT          IDENTITY,
+    CUSTOMERID INT          NOT NULL,
+    EMPCODE    VARCHAR(50)  NOT NULL,
+    DEPT       VARCHAR(100) NOT NULL,
+    DESIG      VARCHAR(100) NOT NULL,
+    EMPLEVEL   INT          DEFAULT 13 NOT NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (PERMEMPID)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_PERMEMP_CUSTID
+    ON dbo.CMS_PERMEMP (CUSTOMERID)
+GO
+
+CREATE UNIQUE INDEX UQ_PERMEMP_EMPCODE
+    ON dbo.CMS_PERMEMP (EMPCODE)
+GO
+
+ALTER TABLE dbo.CMS_PERMEMP
+    ADD CONSTRAINT FK_PE_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_PERMEMP_UPD
+ON dbo.CMS_PERMEMP
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_PERMEMP
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_PERMEMP, inserted
+        WHERE dbo.CMS_PERMEMP.PERMEMPID = inserted.PERMEMPID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_CONTEMP
+-- Contractor employee profile. Has a contract validity window.
+-- ============================================================
+CREATE TABLE dbo.CMS_CONTEMP (
+    CONTEMPID        INT          IDENTITY,
+    CUSTOMERID       INT          NOT NULL,
+    CONTCODE         VARCHAR(50)  NOT NULL,
+    VENDORNAME       VARCHAR(150) NOT NULL,
+    DEFAULTCANTEENID INT          NULL,
+    CONTSTART        DATETIME     NOT NULL,
+    CONTEND          DATETIME     NOT NULL,
+    CREATEDAT        DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT        DATETIME     NULL,
+    PRIMARY KEY (CONTEMPID),
+    CONSTRAINT CK_CONT_DATES CHECK (CONTEND >= CONTSTART),
+    CONSTRAINT CK_CE_CONTSTART CHECK (DATEPART(HOUR, CONTSTART) = 0 AND DATEPART(MINUTE, CONTSTART) = 0 AND DATEPART(SECOND, CONTSTART) = 0 AND DATEPART(MILLISECOND, CONTSTART) = 0),
+    CONSTRAINT CK_CE_CONTEND CHECK (DATEPART(HOUR, CONTEND) = 0 AND DATEPART(MINUTE, CONTEND) = 0 AND DATEPART(SECOND, CONTEND) = 0 AND DATEPART(MILLISECOND, CONTEND) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_CONTEMP_CUSTID
+    ON dbo.CMS_CONTEMP (CUSTOMERID)
+GO
+
+CREATE UNIQUE INDEX UQ_CONTEMP_CONTCODE
+    ON dbo.CMS_CONTEMP (CONTCODE)
+GO
+
+CREATE INDEX IX_CE_CANTEEN
+    ON dbo.CMS_CONTEMP (DEFAULTCANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_CONTEMP
+    ADD CONSTRAINT FK_CE_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+ALTER TABLE dbo.CMS_CONTEMP
+    ADD CONSTRAINT FK_CE_CANTEEN
+    FOREIGN KEY (DEFAULTCANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_CONTEMP_UPD
+ON dbo.CMS_CONTEMP
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_CONTEMP
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_CONTEMP, inserted
+        WHERE dbo.CMS_CONTEMP.CONTEMPID = inserted.CONTEMPID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_OCEEMP
+-- OCE (other-centre) employee visiting a different ISRO canteen.
+-- Composite unique on (EMPCODE, CENTERNAME).
+-- ============================================================
+CREATE TABLE dbo.CMS_OCEEMP (
+    OCEEMPID   INT          IDENTITY,
+    CUSTOMERID INT          NOT NULL,
+    EMPCODE    VARCHAR(50)  NOT NULL,
+    CENTERNAME VARCHAR(120) NOT NULL,
+    DEPT       VARCHAR(100) NULL,
+    DESIG      VARCHAR(100) NULL,
+    VALIDFROM  DATETIME     NULL,
+    VALIDUNTIL DATETIME     NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (OCEEMPID)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_OCEEMP_CUSTID
+    ON dbo.CMS_OCEEMP (CUSTOMERID)
+GO
+
+CREATE UNIQUE INDEX UQ_OCE_CODE_CENTRE
+    ON dbo.CMS_OCEEMP (EMPCODE, CENTERNAME)
+GO
+
+ALTER TABLE dbo.CMS_OCEEMP
+    ADD CONSTRAINT FK_OCE_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_OCEEMP_UPD
+ON dbo.CMS_OCEEMP
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_OCEEMP
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_OCEEMP, inserted
+        WHERE dbo.CMS_OCEEMP.OCEEMPID = inserted.OCEEMPID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_VISITOR
+-- External visitor profile. One record per visit.
+-- ============================================================
+CREATE TABLE dbo.CMS_VISITOR (
+    VISITORID  INT          IDENTITY,
+    CUSTOMERID INT          NOT NULL,
+    VISNAME    VARCHAR(120) NOT NULL,
+    MOBILENO   VARCHAR(20)  NULL,
+    VISORG     VARCHAR(150) NULL,
+    VISPURPOSE VARCHAR(255) NULL,
+    VISDATE    DATETIME     NOT NULL,
+    VALIDUNTIL DATETIME     NOT NULL,
+    CREATEDBY  INT          NOT NULL,
+    STATUSID   INT          DEFAULT 10 NOT NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (VISITORID),
+    CONSTRAINT CK_VIS_VISDATE CHECK (DATEPART(HOUR, VISDATE) = 0 AND DATEPART(MINUTE, VISDATE) = 0 AND DATEPART(SECOND, VISDATE) = 0 AND DATEPART(MILLISECOND, VISDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_VISITOR_CUSTID
+    ON dbo.CMS_VISITOR (CUSTOMERID)
+GO
+
+CREATE INDEX IX_VIS_MOBILE
+    ON dbo.CMS_VISITOR (MOBILENO)
+GO
+
+CREATE INDEX IX_VIS_STATUSID
+    ON dbo.CMS_VISITOR (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_VISITOR
+    ADD CONSTRAINT FK_VIS_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+ALTER TABLE dbo.CMS_VISITOR
+    ADD CONSTRAINT FK_VIS_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_VISITOR
+    ADD CONSTRAINT FK_VIS_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_VISITOR_UPD
+ON dbo.CMS_VISITOR
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_VISITOR
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_VISITOR, inserted
+        WHERE dbo.CMS_VISITOR.VISITORID = inserted.VISITORID
+    END
+END
+GO
+
+PRINT 'EMPLOYEES_VISITOR_SCHEMA created successfully.'
+GO
+
+/* ===== HOLIDAY_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : HOLIDAY_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Canteen Holiday Calendar
+   TABLES  : CMS_HOLIDAY
+   ORDER   : Execute ELEVENTH (after COMMON_SCHEMA.sql and USER_SCHEMA.sql)
+   NOTES   :
+   - HOLIDAYDATE: DATETIME normalised to midnight (00:00:00.000) via
+     CK_HOL_DATE. Unique index enforces one entry per calendar date.
+   - ISRECURRING TINYINT(1) -> TINYINT.
+   - HOLIDAYTYPE defaults to 'NATIONAL' (no enum CHECK in MySQL).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_HOLIDAY') IS NOT NULL
+    DROP TABLE dbo.CMS_HOLIDAY
+GO
+
+CREATE TABLE dbo.CMS_HOLIDAY (
+    HOLIDAYID   INT          IDENTITY,
+    HOLIDAYDATE DATETIME     NOT NULL,
+    HOLIDAYNAME VARCHAR(100) NOT NULL,
+    HOLIDAYTYPE VARCHAR(20)  DEFAULT 'NATIONAL' NOT NULL,
+    ISRECURRING TINYINT      DEFAULT 0 NOT NULL,
+    STATUSID    INT          DEFAULT 10 NOT NULL,
+    CREATEDBY   INT          NOT NULL,
+    CREATEDAT   DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT   DATETIME     NULL,
+    PRIMARY KEY (HOLIDAYID),
+    CONSTRAINT CK_HOL_RECURRING CHECK (ISRECURRING IN (0, 1)),
+    CONSTRAINT CK_HOL_DATE CHECK (DATEPART(HOUR, HOLIDAYDATE) = 0 AND DATEPART(MINUTE, HOLIDAYDATE) = 0 AND DATEPART(SECOND, HOLIDAYDATE) = 0 AND DATEPART(MILLISECOND, HOLIDAYDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+-- One holiday entry per date
+CREATE UNIQUE INDEX UQ_HOLIDAYDATE
+    ON dbo.CMS_HOLIDAY (HOLIDAYDATE)
+GO
+
+CREATE INDEX IX_HOL_STATUSID
+    ON dbo.CMS_HOLIDAY (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_HOLIDAY
+    ADD CONSTRAINT FK_HOL_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_HOLIDAY
+    ADD CONSTRAINT FK_HOL_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_HOLIDAY_UPD
+ON dbo.CMS_HOLIDAY
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_HOLIDAY
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_HOLIDAY, inserted
+        WHERE dbo.CMS_HOLIDAY.HOLIDAYID = inserted.HOLIDAYID
+    END
+END
+GO
+
+PRINT 'HOLIDAY_SCHEMA created successfully.'
+GO
+
+/* ===== KIOSK_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : KIOSK_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Kiosk & Terminal Device Management
+   TABLES  : CMS_KIOSK
+   ORDER   : Execute TWELFTH (after CANTEEN_SCHEMA.sql)
+   NOTES   :
+   - KIOSKTYPE kept as VARCHAR(30) + CHECK constraint matching MySQL.
+   - KEY IX_... (non-unique index) replaced with CREATE INDEX.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_KIOSK') IS NOT NULL
+    DROP TABLE dbo.CMS_KIOSK
+GO
+
+CREATE TABLE dbo.CMS_KIOSK (
+    KIOSKID         INT          IDENTITY,
+    DEVICECODE      VARCHAR(30)  NOT NULL,
+    DEVICENAME      VARCHAR(100) NOT NULL,
+    IPADDRESS       VARCHAR(45)  NOT NULL,
+    MACADDRESS      VARCHAR(17)  NULL,
+    CANTEENID       INT          NOT NULL,
+    KIOSKTYPE       VARCHAR(30)  DEFAULT 'EMP_SELF_SERVICE' NOT NULL,
+    STATUSID        INT          DEFAULT 10 NOT NULL,
+    LASTHEARTBEATAT DATETIME     NULL,
+    LASTSEENIP      VARCHAR(45)  NULL,
+    CREATEDBY       INT          NULL,
+    CREATEDAT       DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDBY       INT          NULL,
+    UPDATEDAT       DATETIME     NULL,
+    PRIMARY KEY (KIOSKID),
+    CONSTRAINT CK_KD_KIOSKTYPE CHECK (KIOSKTYPE IN ('STAFF_COUNTER', 'EMP_SELF_SERVICE'))
+)
+LOCK DATAROWS
+GO
+
+-- Unique indexes replacing UNIQUE KEY declarations
+CREATE UNIQUE INDEX UQ_KD_DEVICECODE
+    ON dbo.CMS_KIOSK (DEVICECODE)
+GO
+
+CREATE UNIQUE INDEX UQ_KD_IPADDRESS
+    ON dbo.CMS_KIOSK (IPADDRESS)
+GO
+
+-- Non-unique indexes replacing MySQL KEY declarations
+CREATE INDEX IX_KD_CANTEEN_TYPE
+    ON dbo.CMS_KIOSK (CANTEENID, KIOSKTYPE)
+GO
+
+CREATE INDEX IX_KD_STATUSID
+    ON dbo.CMS_KIOSK (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_KIOSK
+    ADD CONSTRAINT FK_KD_CANTEEN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_KIOSK
+    ADD CONSTRAINT FK_KD_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_KIOSK
+    ADD CONSTRAINT FK_KD_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_KIOSK
+    ADD CONSTRAINT FK_KD_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_KIOSK_UPD
+ON dbo.CMS_KIOSK
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_KIOSK
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_KIOSK, inserted
+        WHERE dbo.CMS_KIOSK.KIOSKID = inserted.KIOSKID
+    END
+END
+GO
+
+PRINT 'KIOSK_SCHEMA created successfully.'
+GO
+
+/* ===== SERVICE_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : SERVICE_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Service Catalog (Breakfast / Lunch / Dinner)
+   TABLES  : CMS_SERVICE, CMS_SERVHIST
+   ORDER   : Execute THIRTEENTH (after COMMON_SCHEMA.sql and USER_SCHEMA.sql)
+   NOTES   :
+   - TIME type supported in ASE 15.7+. If ODBC driver issues
+     arise, replace with VARCHAR(8) 'HH:MM:SS'.
+   - CHECK constraint on DEFEND > DEFSTART preserved.
+   - CMS_SERVHIST keeps IDENTITY PK (MySQL AUTO_INCREMENT parity);
+     never attach INSERT triggers on CMS_SERVICE that touch audit
+     tables, so @@IDENTITY remains safe after parent INSERT.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in reverse dependency order
+IF OBJECT_ID('dbo.CMS_SERVHIST') IS NOT NULL
+    DROP TABLE dbo.CMS_SERVHIST
+GO
+
+IF OBJECT_ID('dbo.CMS_SERVICE') IS NOT NULL
+    DROP TABLE dbo.CMS_SERVICE
+GO
+
+-- ============================================================
+-- CMS_SERVICE
+-- Global service catalog: Breakfast, Lunch, Dinner, etc.
+-- Canteen scoping is done at CMS_DAYSLOT level.
+-- ============================================================
+CREATE TABLE dbo.CMS_SERVICE (
+    SERVICEID INT          IDENTITY,
+    SERVCODE  VARCHAR(20)  NOT NULL,
+    SERVNAME  VARCHAR(100) NOT NULL,
+    DEFSTART  TIME         NOT NULL,
+    DEFEND    TIME         NOT NULL,
+    STATUSID  INT          DEFAULT 10 NOT NULL,
+    CREATEDBY INT          NOT NULL,
+    CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT DATETIME     NULL,
+    PRIMARY KEY (SERVICEID),
+    CONSTRAINT CK_SERV_TIME CHECK (DEFEND > DEFSTART)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_SERV_CODE
+    ON dbo.CMS_SERVICE (SERVCODE)
+GO
+
+CREATE INDEX IX_SERV_STATUSID
+    ON dbo.CMS_SERVICE (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_SERVICE
+    ADD CONSTRAINT FK_SERV_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_SERVICE
+    ADD CONSTRAINT FK_SERV_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_SERVICE_UPD
+ON dbo.CMS_SERVICE
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_SERVICE
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_SERVICE, inserted
+        WHERE dbo.CMS_SERVICE.SERVICEID = inserted.SERVICEID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_SERVHIST
+-- Audit trail for service changes (IDENTITY PK preserved for SPs).
+-- ============================================================
+CREATE TABLE dbo.CMS_SERVHIST (
+    SERVHISTID INT          IDENTITY,
+    SERVICEID  INT          NOT NULL,
+    SERVCODE   VARCHAR(20)  NOT NULL,
+    SERVNAME   VARCHAR(100) NOT NULL,
+    DEFSTART   TIME         NOT NULL,
+    DEFEND     TIME         NOT NULL,
+    VALIDFROM  DATETIME     NULL,
+    VALIDUNTIL DATETIME     NULL,
+    STATUSID   INT          NOT NULL,
+    CHANGEDBY  INT          NOT NULL,
+    CHANGEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    CHGREASON  VARCHAR(255) NULL,
+    PRIMARY KEY (SERVHISTID)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_SH_SERVICEID
+    ON dbo.CMS_SERVHIST (SERVICEID)
+GO
+
+CREATE INDEX IX_SH_STATUSID
+    ON dbo.CMS_SERVHIST (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_SERVHIST
+    ADD CONSTRAINT FK_SH_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_SERVHIST
+    ADD CONSTRAINT FK_SH_BY
+    FOREIGN KEY (CHANGEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_SERVHIST
+    ADD CONSTRAINT FK_SH_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+PRINT 'SERVICE_SCHEMA created successfully.'
+GO
+
+/* ===== MENUITEM_PRICE_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : MENUITEM_PRICE_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Menu Item Catalog & Pricing (Type-2 SCD)
+   TABLES  : CMS_MENUITEM, CMS_MENUHIST, CMS_ITEMPRICE,
+             CMS_ITMPRICDT
+   ORDER   : Execute FOURTEENTH (after SERVICE_SCHEMA.sql and
+             COMMON_SCHEMA.sql, before MENUTEMPLATE_SCHEMA.sql)
+   NOTES   :
+   - ISSPECIAL / ISOFFSER: TINYINT(1) -> TINYINT.
+   - CHECK constraints CK_MI_SPECIAL & CK_MENUHIST_FLAGS include
+     both ISSPECIAL and ISOFFSER IN (0, 1).
+   - Non-unique INDEX IX_MI_SERVICEID -> CREATE INDEX.
+   - CMS_MENUHIST keeps IDENTITY PK (MySQL AUTO_INCREMENT parity);
+     never attach INSERT triggers on CMS_MENUITEM that insert into
+     CMS_MENUHIST, so parent @@IDENTITY remains safe.
+   - CMS_ITEMPRICE.EFFFROM: DATETIME normalised to midnight via
+     CK_IP_EFFFROM (unique index UQ_ITEMPRICE covers (MENUITEMID, EFFFROM)).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in strict reverse FK dependency order
+IF OBJECT_ID('dbo.CMS_ITMPRICDT') IS NOT NULL
+    DROP TABLE dbo.CMS_ITMPRICDT
+GO
+
+IF OBJECT_ID('dbo.CMS_ITEMPRICE') IS NOT NULL
+    DROP TABLE dbo.CMS_ITEMPRICE
+GO
+
+IF OBJECT_ID('dbo.CMS_MENUHIST') IS NOT NULL
+    DROP TABLE dbo.CMS_MENUHIST
+GO
+
+IF OBJECT_ID('dbo.CMS_MENUITEM') IS NOT NULL
+    DROP TABLE dbo.CMS_MENUITEM
+GO
+
+-- ============================================================
+-- CMS_MENUITEM
+-- Shared food item catalog. Prices are NOT stored here;
+-- they live in CMS_ITEMPRICE / CMS_ITMPRICDT (Type-2 SCD).
+-- ============================================================
+CREATE TABLE dbo.CMS_MENUITEM (
+    MENUITEMID INT          IDENTITY,
+    SERVICEID  INT          NULL,
+    MENUCODE   VARCHAR(20)  NOT NULL,
+    SHORTNAME  VARCHAR(30)  NOT NULL,
+    ITEMNAME   VARCHAR(100) NOT NULL,
+    DESCR      VARCHAR(255) NULL,
+    ISSPECIAL  TINYINT      DEFAULT 0 NOT NULL,
+    ISOFFSER   TINYINT      DEFAULT 0 NOT NULL,
+    STATUSID   INT          DEFAULT 10 NOT NULL,
+    CREATEDBY  INT          NOT NULL,
+    CREATEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME     NULL,
+    PRIMARY KEY (MENUITEMID),
+    CONSTRAINT CK_MI_SPECIAL CHECK (ISSPECIAL IN (0, 1) AND ISOFFSER IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_MENUCODE
+    ON dbo.CMS_MENUITEM (MENUCODE)
+GO
+
+-- Non-unique indexes for service-category and status filtering
+CREATE INDEX IX_MI_SERVICEID
+    ON dbo.CMS_MENUITEM (SERVICEID)
+GO
+
+CREATE INDEX IX_MI_STATUSID
+    ON dbo.CMS_MENUITEM (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_MENUITEM
+    ADD CONSTRAINT FK_MI_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_MENUITEM
+    ADD CONSTRAINT FK_MI_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_MENUITEM
+    ADD CONSTRAINT FK_MI_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_MENUITEM_UPD
+ON dbo.CMS_MENUITEM
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_MENUITEM
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_MENUITEM, inserted
+        WHERE dbo.CMS_MENUITEM.MENUITEMID = inserted.MENUITEMID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_MENUHIST
+-- Immutable audit trail for menu item changes (IDENTITY PK preserved).
+-- ============================================================
+CREATE TABLE dbo.CMS_MENUHIST (
+    MENUHISTID INT          IDENTITY,
+    MENUITEMID INT          NOT NULL,
+    SERVICEID  INT          NULL,
+    MENUCODE   VARCHAR(20)  NOT NULL,
+    SHORTNAME  VARCHAR(30)  NOT NULL,
+    ITEMNAME   VARCHAR(100) NOT NULL,
+    DESCR      VARCHAR(255) NULL,
+    ISSPECIAL  TINYINT      NOT NULL,
+    ISOFFSER   TINYINT      DEFAULT 0 NOT NULL,
+    STATUSID   INT          NOT NULL,
+    CHANGEDBY  INT          NOT NULL,
+    CHANGEDAT  DATETIME     DEFAULT GETDATE() NOT NULL,
+    CHGREASON  VARCHAR(255) NULL,
+    PRIMARY KEY (MENUHISTID),
+    CONSTRAINT CK_MENUHIST_FLAGS CHECK (ISSPECIAL IN (0, 1) AND ISOFFSER IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_MH_MENUITEMID
+    ON dbo.CMS_MENUHIST (MENUITEMID)
+GO
+
+CREATE INDEX IX_MH_SERVICEID
+    ON dbo.CMS_MENUHIST (SERVICEID)
+GO
+
+CREATE INDEX IX_MH_STATUSID
+    ON dbo.CMS_MENUHIST (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_MENUHIST
+    ADD CONSTRAINT FK_MH_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_MENUHIST
+    ADD CONSTRAINT FK_MH_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_MENUHIST
+    ADD CONSTRAINT FK_MH_BY
+    FOREIGN KEY (CHANGEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_MENUHIST
+    ADD CONSTRAINT FK_MH_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+-- ============================================================
+-- CMS_ITEMPRICE (Header)
+-- One row per item per effective-from date (Type-2 SCD).
+-- UQ_ITEMPRICE covers (MENUITEMID, EFFFROM) for partition scans.
+-- ============================================================
+CREATE TABLE dbo.CMS_ITEMPRICE (
+    ITEMPRICEID INT      IDENTITY,
+    MENUITEMID  INT      NOT NULL,
+    EFFFROM     DATETIME NOT NULL,
+    STATUSID    INT      DEFAULT 10 NOT NULL,
+    CREATEDBY   INT      NOT NULL,
+    CREATEDAT   DATETIME DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT   DATETIME NULL,
+    PRIMARY KEY (ITEMPRICEID),
+    CONSTRAINT CK_IP_EFFFROM CHECK (DATEPART(HOUR, EFFFROM) = 0 AND DATEPART(MINUTE, EFFFROM) = 0 AND DATEPART(SECOND, EFFFROM) = 0 AND DATEPART(MILLISECOND, EFFFROM) = 0)
+)
+LOCK DATAROWS
+GO
+
+-- Unique: one price band start per item per date
+CREATE UNIQUE INDEX UQ_ITEMPRICE
+    ON dbo.CMS_ITEMPRICE (MENUITEMID, EFFFROM)
+GO
+
+CREATE INDEX IX_IP_STATUSID
+    ON dbo.CMS_ITEMPRICE (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_ITEMPRICE
+    ADD CONSTRAINT FK_IP_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_ITEMPRICE
+    ADD CONSTRAINT FK_IP_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_ITEMPRICE
+    ADD CONSTRAINT FK_IP_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_ITMPRICE_UPD
+ON dbo.CMS_ITEMPRICE
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_ITEMPRICE
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_ITEMPRICE, inserted
+        WHERE dbo.CMS_ITEMPRICE.ITEMPRICEID = inserted.ITEMPRICEID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_ITMPRICDT (Detail)
+-- Per customer-type price row for each price band header.
+-- e.g. ITEMPRICEID=5 -> PRM=25.00, CNT=30.00, VIS=35.00
+-- ============================================================
+CREATE TABLE dbo.CMS_ITMPRICDT (
+    ITMPRICDTID INT           IDENTITY,
+    ITEMPRICEID INT           NOT NULL,
+    CTYPEID     INT           NOT NULL,
+    PRICE       DECIMAL(10,2) NOT NULL,
+    PRIMARY KEY (ITMPRICDTID),
+    CONSTRAINT CK_IPDT_PRICE CHECK (PRICE >= 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_IPDT
+    ON dbo.CMS_ITMPRICDT (ITEMPRICEID, CTYPEID)
+GO
+
+CREATE INDEX IX_IPDT_CTYPEID
+    ON dbo.CMS_ITMPRICDT (CTYPEID)
+GO
+
+ALTER TABLE dbo.CMS_ITMPRICDT
+    ADD CONSTRAINT FK_IPDT_HDR
+    FOREIGN KEY (ITEMPRICEID) REFERENCES dbo.CMS_ITEMPRICE(ITEMPRICEID)
+GO
+
+ALTER TABLE dbo.CMS_ITMPRICDT
+    ADD CONSTRAINT FK_IPDT_CTYPE
+    FOREIGN KEY (CTYPEID) REFERENCES dbo.CMS_CUSTTYPE(CTYPEID)
+GO
+
+PRINT 'MENUITEM_PRICE_SCHEMA created successfully.'
+GO
+
+/* ===== MENUTEMPLATE_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : MENUTEMPLATE_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Weekly Rotational Menu Templates
+   TABLES  : CMS_MENUTPL, CMS_MENUTPLDT
+   ORDER   : Execute FIFTEENTH (after MENUITEM_PRICE_SCHEMA.sql and
+             CANTEEN_SCHEMA.sql)
+   NOTES   :
+   - Templates allow canteen managers to define a named
+     weekly meal plan and materialise it into CMS_DAYMENU
+     rows via CMSGENWEEKLYMENU_BATCH.
+   - WEEKDAY: 1=Mon..7=Sun (matching DATEPART(weekday) adjusted
+     per @@DATEFIRST=1). NULL = ad-hoc / festival-day template.
+   - CRITICAL: MySQL WEEKDAY() vs Sybase DATEPART(weekday,...):
+     See migration plan Â§4.8. All WEEKDAY comparisons in SPs
+     must use: DATEPART(weekday, date) - 1 when @@DATEFIRST=2
+     (Monday start). Confirm @@DATEFIRST at SP execution time.
+   - ISSPECIAL / ISPREBOOK / ISKIOSK: TINYINT(1) -> TINYINT.
+   - CHECK constraints on WEEKDAY, MAXQTY, DEFAVAILQTY, and channels.
+   - DEFAVAILQTY NULL means unlimited daily capacity (MySQL parity).
+   - Composite unique on (CANTEENID, SERVICEID, TPLNAME).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in reverse dependency order
+IF OBJECT_ID('dbo.CMS_MENUTPLDT') IS NOT NULL
+    DROP TABLE dbo.CMS_MENUTPLDT
+GO
+
+IF OBJECT_ID('dbo.CMS_MENUTPL') IS NOT NULL
+    DROP TABLE dbo.CMS_MENUTPL
+GO
+
+-- ============================================================
+-- CMS_MENUTPL (Template Header)
+-- Named template scoped to a canteen + service combination.
+-- ============================================================
+CREATE TABLE dbo.CMS_MENUTPL (
+    MENUTPLID INT          IDENTITY,
+    CANTEENID INT          NOT NULL,
+    SERVICEID INT          NOT NULL,
+    TPLNAME   VARCHAR(80)  NOT NULL,
+    WEEKDAY   TINYINT      NULL,
+    STATUSID  INT          DEFAULT 10 NOT NULL,
+    CREATEDBY INT          NOT NULL,
+    CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT DATETIME     NULL,
+    PRIMARY KEY (MENUTPLID),
+    CONSTRAINT CK_MTPL_WEEKDAY CHECK (WEEKDAY IS NULL OR (WEEKDAY >= 1 AND WEEKDAY <= 7))
+)
+LOCK DATAROWS
+GO
+
+-- Composite unique: one template name per canteen-service pair
+CREATE UNIQUE INDEX UQ_MENUTPL
+    ON dbo.CMS_MENUTPL (CANTEENID, SERVICEID, TPLNAME)
+GO
+
+CREATE INDEX IX_MTPL_SERVICEID
+    ON dbo.CMS_MENUTPL (SERVICEID)
+GO
+
+CREATE INDEX IX_MTPL_STATUSID
+    ON dbo.CMS_MENUTPL (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_MENUTPL
+    ADD CONSTRAINT FK_MTPL_CAN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_MENUTPL
+    ADD CONSTRAINT FK_MTPL_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_MENUTPL
+    ADD CONSTRAINT FK_MTPL_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_MENUTPL
+    ADD CONSTRAINT FK_MTPL_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_MENUTPL_UPD
+ON dbo.CMS_MENUTPL
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_MENUTPL
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_MENUTPL, inserted
+        WHERE dbo.CMS_MENUTPL.MENUTPLID = inserted.MENUTPLID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_MENUTPLDT (Template Line Items)
+-- Each row is one food item in the template, with its
+-- prebook / kiosk flags and default available quantity.
+-- ============================================================
+CREATE TABLE dbo.CMS_MENUTPLDT (
+    MENUTPLDTID INT     IDENTITY,
+    MENUTPLID   INT     NOT NULL,
+    MENUITEMID  INT     NOT NULL,
+    ISSPECIAL   TINYINT DEFAULT 0 NOT NULL,
+    ISPREBOOK   TINYINT DEFAULT 1 NOT NULL,
+    ISKIOSK     TINYINT DEFAULT 1 NOT NULL,
+    MAXQTY      INT     DEFAULT 1 NOT NULL,
+    DEFAVAILQTY INT     NULL,
+    PRIMARY KEY (MENUTPLDTID),
+    CONSTRAINT CK_MTPLDT_QTY CHECK (MAXQTY >= 1 AND (DEFAVAILQTY IS NULL OR DEFAVAILQTY >= 0)),
+    CONSTRAINT CK_MTPLDT_CHANNELS CHECK (ISSPECIAL IN (0, 1) AND ISPREBOOK IN (0, 1) AND ISKIOSK IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+-- Composite unique: one item entry per template
+CREATE UNIQUE INDEX UQ_MTPLDT
+    ON dbo.CMS_MENUTPLDT (MENUTPLID, MENUITEMID)
+GO
+
+CREATE INDEX IX_MTPLDT_ITEMID
+    ON dbo.CMS_MENUTPLDT (MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_MENUTPLDT
+    ADD CONSTRAINT FK_MTPLDT_TPL
+    FOREIGN KEY (MENUTPLID) REFERENCES dbo.CMS_MENUTPL(MENUTPLID)
+GO
+
+ALTER TABLE dbo.CMS_MENUTPLDT
+    ADD CONSTRAINT FK_MTPLDT_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+PRINT 'MENUTEMPLATE_SCHEMA created successfully.'
+GO
+
+/* ===== DAYSLOT_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : DAYSLOT_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Day Slot (Dated meal service instances)
+   TABLES  : CMS_DAYSLOT, CMS_SLOTHIST
+   ORDER   : Execute SIXTEENTH (after SERVICE_SCHEMA.sql,
+             CANTEEN_SCHEMA.sql, USER_SCHEMA.sql, COMMON_SCHEMA.sql)
+   NOTES   :
+   - SERVICEDATE: DATETIME normalised to midnight via CHECK constraint
+     (CK_DS_SERVDATE / CK_SLH_SERVDATE) for ODBC compatibility.
+   - TIME type: supported in ASE 15.7+.
+   - Composite unique on (CANTEENID, SERVICEID, SERVICEDATE)
+     prevents duplicate slots for the same service-date-canteen.
+   - CMS_SLOTHIST preserves IDENTITY PK (MySQL AUTO_INCREMENT parity);
+     never attach INSERT triggers on CMS_DAYSLOT that write to audit tables.
+   - APPRSTATUSID: draft=20, pending=21, approved=22,
+     rejected=23 â€” all reference CMS_STATUS(STATUSID).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in reverse dependency order
+IF OBJECT_ID('dbo.CMS_SLOTHIST') IS NOT NULL
+    DROP TABLE dbo.CMS_SLOTHIST
+GO
+
+IF OBJECT_ID('dbo.CMS_DAYSLOT') IS NOT NULL
+    DROP TABLE dbo.CMS_DAYSLOT
+GO
+
+-- ============================================================
+-- CMS_DAYSLOT
+-- Each row is one dated operational meal slot for a canteen.
+-- e.g. Canteen-3 Lunch on 2026-09-26.
+-- ============================================================
+CREATE TABLE dbo.CMS_DAYSLOT (
+    DAYSLOTID       INT          IDENTITY,
+    SLOTNO          VARCHAR(30)  NOT NULL,
+    SERVICEID       INT          NOT NULL,
+    SERVICEDATE     DATETIME     NOT NULL,
+    CANTEENID       INT          NOT NULL,
+    STARTTIME       TIME         NOT NULL,
+    ENDTIME         TIME         NOT NULL,
+    STATUSID        INT          DEFAULT 10 NOT NULL,
+    APPRSTATUSID    INT          DEFAULT 20 NOT NULL,
+    MENUSUBMITTEDBY INT          NULL,
+    MENUSUBMITTEDAT DATETIME     NULL,
+    MENUAPPROVEDBY  INT          NULL,
+    MENUAPPROVEDAT  DATETIME     NULL,
+    MENUREMARKS     VARCHAR(255) NULL,
+    CREATEDBY       INT          NOT NULL,
+    CREATEDAT       DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT       DATETIME     NULL,
+    PRIMARY KEY (DAYSLOTID),
+    CONSTRAINT CK_DS_TIME CHECK (ENDTIME > STARTTIME),
+    CONSTRAINT CK_DS_SERVDATE CHECK (DATEPART(HOUR, SERVICEDATE) = 0 AND DATEPART(MINUTE, SERVICEDATE) = 0 AND DATEPART(SECOND, SERVICEDATE) = 0 AND DATEPART(MILLISECOND, SERVICEDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_SLOTNO
+    ON dbo.CMS_DAYSLOT (SLOTNO)
+GO
+
+-- One slot per canteen-service-date combination
+CREATE UNIQUE INDEX UQ_DAYSLOT
+    ON dbo.CMS_DAYSLOT (CANTEENID, SERVICEID, SERVICEDATE)
+GO
+
+CREATE INDEX IX_DS_SERVICEID
+    ON dbo.CMS_DAYSLOT (SERVICEID)
+GO
+
+CREATE INDEX IX_DS_STATUSID
+    ON dbo.CMS_DAYSLOT (STATUSID)
+GO
+
+CREATE INDEX IX_DS_APPRSTATUSID
+    ON dbo.CMS_DAYSLOT (APPRSTATUSID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_CAN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_BY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_MSBY
+    FOREIGN KEY (MENUSUBMITTEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_MABY
+    FOREIGN KEY (MENUAPPROVEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_DAYSLOT
+    ADD CONSTRAINT FK_DS_APPRSTATUS
+    FOREIGN KEY (APPRSTATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_DAYSLOT_UPD
+ON dbo.CMS_DAYSLOT
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_DAYSLOT
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_DAYSLOT, inserted
+        WHERE dbo.CMS_DAYSLOT.DAYSLOTID = inserted.DAYSLOTID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_SLOTHIST
+-- Immutable audit trail of all dayslot changes (IDENTITY PK preserved).
+-- ============================================================
+CREATE TABLE dbo.CMS_SLOTHIST (
+    SLOTHISTID      INT          IDENTITY,
+    DAYSLOTID       INT          NOT NULL,
+    SLOTNO          VARCHAR(30)  NOT NULL,
+    SERVICEID       INT          NOT NULL,
+    CANTEENID       INT          NOT NULL,
+    SERVICEDATE     DATETIME     NOT NULL,
+    STARTTIME       TIME         NOT NULL,
+    ENDTIME         TIME         NOT NULL,
+    STATUSID        INT          NOT NULL,
+    APPRSTATUSID    INT          NOT NULL,
+    MENUSUBMITTEDBY INT          NULL,
+    MENUSUBMITTEDAT DATETIME     NULL,
+    MENUAPPROVEDBY  INT          NULL,
+    MENUAPPROVEDAT  DATETIME     NULL,
+    MENUREMARKS     VARCHAR(255) NULL,
+    CHANGEDBY       INT          NOT NULL,
+    CHANGEDAT       DATETIME     DEFAULT GETDATE() NOT NULL,
+    CHGREASON       VARCHAR(255) NULL,
+    PRIMARY KEY (SLOTHISTID),
+    CONSTRAINT CK_SLH_SERVDATE CHECK (DATEPART(HOUR, SERVICEDATE) = 0 AND DATEPART(MINUTE, SERVICEDATE) = 0 AND DATEPART(SECOND, SERVICEDATE) = 0 AND DATEPART(MILLISECOND, SERVICEDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_SLH_DAYSLOTID
+    ON dbo.CMS_SLOTHIST (DAYSLOTID)
+GO
+
+CREATE INDEX IX_SLH_SERVICEID
+    ON dbo.CMS_SLOTHIST (SERVICEID)
+GO
+
+CREATE INDEX IX_SLH_CANTEENID
+    ON dbo.CMS_SLOTHIST (CANTEENID)
+GO
+
+CREATE INDEX IX_SLH_STATUSID
+    ON dbo.CMS_SLOTHIST (STATUSID)
+GO
+
+CREATE INDEX IX_SLH_APPRSTAT
+    ON dbo.CMS_SLOTHIST (APPRSTATUSID)
+GO
+
+ALTER TABLE dbo.CMS_SLOTHIST
+    ADD CONSTRAINT FK_SLH_SLOT
+    FOREIGN KEY (DAYSLOTID) REFERENCES dbo.CMS_DAYSLOT(DAYSLOTID)
+GO
+
+ALTER TABLE dbo.CMS_SLOTHIST
+    ADD CONSTRAINT FK_SLH_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_SLOTHIST
+    ADD CONSTRAINT FK_SLH_CAN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_SLOTHIST
+    ADD CONSTRAINT FK_SLH_BY
+    FOREIGN KEY (CHANGEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_SLOTHIST
+    ADD CONSTRAINT FK_SLH_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_SLOTHIST
+    ADD CONSTRAINT FK_SLH_APPRSTATUS
+    FOREIGN KEY (APPRSTATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+PRINT 'DAYSLOT_SCHEMA created successfully.'
+GO
+
+/* ===== DAYMENU_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : DAYMENU_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Day Menu (Published menu items per day-slot)
+   TABLES  : CMS_DAYMENU, CMS_DMENUHIST
+   ORDER   : Execute SEVENTEENTH (after DAYSLOT_SCHEMA.sql and
+             MENUITEM_PRICE_SCHEMA.sql)
+   NOTES   :
+   - DMENUNO is auto-generated via CMSGENAUTO (Prefix: DMN).
+   - ISBASE/ISSPECIAL/ISPREBOOK/ISKIOSK: TINYINT(1) -> TINYINT.
+   - Composite unique on (DAYSLOTID, MENUITEMID).
+   - CMS_DMENUHIST keeps IDENTITY PK (MySQL AUTO_INCREMENT parity).
+   - BOOKUNTIL / CANCELUNTIL: CHECK CANCELUNTIL <= BOOKUNTIL
+     preserved (Sybase supports table-level multi-col CHECK).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in reverse dependency order
+IF OBJECT_ID('dbo.CMS_DMENUHIST') IS NOT NULL
+    DROP TABLE dbo.CMS_DMENUHIST
+GO
+
+IF OBJECT_ID('dbo.CMS_DAYMENU') IS NOT NULL
+    DROP TABLE dbo.CMS_DAYMENU
+GO
+
+-- ============================================================
+-- CMS_DAYMENU
+-- Each row is one food item offered on one specific day-slot.
+-- This is what customers pre-book and kiosks serve against.
+-- ============================================================
+CREATE TABLE dbo.CMS_DAYMENU (
+    DAYMENUID   INT           IDENTITY,
+    DMENUNO     VARCHAR(20)   NOT NULL,
+    DAYSLOTID   INT           NOT NULL,
+    MENUITEMID  INT           NOT NULL,
+    ISBASE      TINYINT       DEFAULT 1 NOT NULL,
+    ISSPECIAL   TINYINT       DEFAULT 0 NOT NULL,
+    ISPREBOOK   TINYINT       DEFAULT 1 NOT NULL,
+    ISKIOSK     TINYINT       DEFAULT 1 NOT NULL,
+    BOOKUNTIL   DATETIME      NOT NULL,
+    CANCELUNTIL DATETIME      NOT NULL,
+    AVAILQTY    INT           NULL,
+    MAXQTY      INT           DEFAULT 1 NOT NULL,
+    STATUSID    INT           DEFAULT 10 NOT NULL,
+    CREATEDAT   DATETIME      DEFAULT GETDATE() NOT NULL,
+    CREATEDBY   INT           NOT NULL,
+    UPDATEDAT   DATETIME      NULL,
+    PRIMARY KEY (DAYMENUID),
+    CONSTRAINT CK_DM_QTY      CHECK (MAXQTY >= 1 AND (AVAILQTY IS NULL OR AVAILQTY >= 0)),
+    CONSTRAINT CK_DM_CHANNELS CHECK (ISBASE IN (0, 1) AND ISPREBOOK IN (0, 1) AND ISKIOSK IN (0, 1) AND ISSPECIAL IN (0, 1)),
+    CONSTRAINT CK_DM_TIMES    CHECK (CANCELUNTIL <= BOOKUNTIL)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_DMENUNO
+    ON dbo.CMS_DAYMENU (DMENUNO)
+GO
+
+-- One item per slot (prevents duplicate food entries on same day-slot)
+CREATE UNIQUE INDEX UQ_DAYMENU
+    ON dbo.CMS_DAYMENU (DAYSLOTID, MENUITEMID)
+GO
+
+CREATE INDEX IX_DM_MENUITEMID
+    ON dbo.CMS_DAYMENU (MENUITEMID)
+GO
+
+CREATE INDEX IX_DM_STATUSID
+    ON dbo.CMS_DAYMENU (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_DAYMENU
+    ADD CONSTRAINT FK_DM_SLOT
+    FOREIGN KEY (DAYSLOTID) REFERENCES dbo.CMS_DAYSLOT(DAYSLOTID)
+GO
+
+ALTER TABLE dbo.CMS_DAYMENU
+    ADD CONSTRAINT FK_DM_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_DAYMENU
+    ADD CONSTRAINT FK_DM_ADD
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_DAYMENU
+    ADD CONSTRAINT FK_DM_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_DAYMENU_UPD
+ON dbo.CMS_DAYMENU
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_DAYMENU
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_DAYMENU, inserted
+        WHERE dbo.CMS_DAYMENU.DAYMENUID = inserted.DAYMENUID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_DMENUHIST
+-- Immutable audit trail for day-menu changes (IDENTITY PK preserved).
+-- No FK on DAYMENUID (parent may be deleted; history preserved).
+-- ============================================================
+CREATE TABLE dbo.CMS_DMENUHIST (
+    DMENUHISTID INT      IDENTITY,
+    DAYMENUID   INT      NOT NULL,
+    DMENUNO     VARCHAR(20)  NOT NULL,
+    DAYSLOTID   INT      NOT NULL,
+    MENUITEMID  INT      NOT NULL,
+    ISSPECIAL   TINYINT  NOT NULL,
+    ISPREBOOK   TINYINT  NOT NULL,
+    ISKIOSK     TINYINT  NOT NULL,
+    ISBASE      TINYINT  NOT NULL,
+    BOOKUNTIL   DATETIME NOT NULL,
+    CANCELUNTIL DATETIME NOT NULL,
+    AVAILQTY    INT      NULL,
+    MAXQTY      INT      NOT NULL,
+    STATUSID    INT      NOT NULL,
+    CHANGEDBY   INT      NOT NULL,
+    CHANGEDAT   DATETIME DEFAULT GETDATE() NOT NULL,
+    CHGREASON   VARCHAR(255) NULL,
+    PRIMARY KEY (DMENUHISTID),
+    CONSTRAINT CK_DMH_CHANNELS CHECK (ISBASE IN (0, 1) AND ISPREBOOK IN (0, 1) AND ISKIOSK IN (0, 1) AND ISSPECIAL IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_DMH_DAYSLOTID
+    ON dbo.CMS_DMENUHIST (DAYSLOTID)
+GO
+
+CREATE INDEX IX_DMH_MENUITEMID
+    ON dbo.CMS_DMENUHIST (MENUITEMID)
+GO
+
+CREATE INDEX IX_DMH_STATUSID
+    ON dbo.CMS_DMENUHIST (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_DMENUHIST
+    ADD CONSTRAINT FK_DMH_SLOT
+    FOREIGN KEY (DAYSLOTID) REFERENCES dbo.CMS_DAYSLOT(DAYSLOTID)
+GO
+
+ALTER TABLE dbo.CMS_DMENUHIST
+    ADD CONSTRAINT FK_DMH_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_DMENUHIST
+    ADD CONSTRAINT FK_DMH_BY
+    FOREIGN KEY (CHANGEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_DMENUHIST
+    ADD CONSTRAINT FK_DMH_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+PRINT 'DAYMENU_SCHEMA created successfully.'
+GO
+
+/* ===== BOOKING_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : BOOKING_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Booking & Serving
+   TABLES  : CMS_BOOKTYPE, CMS_BOOKCTR, CMS_BOOKING,
+             CMS_BOOKITEM, CMS_PBACTIVE, CMS_BOOKHIST,
+             CMS_BOOKITMHST
+   ORDER   : Execute EIGHTEENTH (after DAYMENU_SCHEMA.sql
+             and KIOSK_SCHEMA.sql)
+   NOTES   :
+   - CMS_BOOKING and CMS_BOOKITEM MUST use LOCK DATAROWS â€”
+     peak-hour concurrent kiosk/prebooking writes make
+     LOCK ALLPAGES catastrophic (deadlock storm at lunch rush).
+   - CMS_PBACTIVE: natural composite PK (CUSTOMERID, SERVICEID,
+     SERVICEDATE) acts as the hardware-level duplicate booking
+     guard. HOLDLOCK UPDLOCK is used in CMSADDBOOK.
+   - CMS_BOOKHIST / CMS_BOOKITMHST preserve IDENTITY PKs
+     (SPs call @@IDENTITY after INSERT INTO CMS_BOOKHIST to link
+     CMS_BOOKITMHST; do NOT attach INSERT triggers on CMS_BOOKING
+     that insert into IDENTITY audit tables).
+   - SERVICEDATE: DATETIME normalised to midnight via CHECK constraints.
+   - MySQL KEY (non-unique index) -> CREATE INDEX.
+   - STATUSID codes: 30=Created, 32=Served, 33=Cancelled, 34=NoShow.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in strict reverse FK dependency order
+IF OBJECT_ID('dbo.CMS_BOOKITMHST') IS NOT NULL
+    DROP TABLE dbo.CMS_BOOKITMHST
+GO
+
+IF OBJECT_ID('dbo.CMS_BOOKHIST') IS NOT NULL
+    DROP TABLE dbo.CMS_BOOKHIST
+GO
+
+IF OBJECT_ID('dbo.CMS_PBACTIVE') IS NOT NULL
+    DROP TABLE dbo.CMS_PBACTIVE
+GO
+
+IF OBJECT_ID('dbo.CMS_BOOKITEM') IS NOT NULL
+    DROP TABLE dbo.CMS_BOOKITEM
+GO
+
+IF OBJECT_ID('dbo.CMS_BOOKING') IS NOT NULL
+    DROP TABLE dbo.CMS_BOOKING
+GO
+
+IF OBJECT_ID('dbo.CMS_BOOKCTR') IS NOT NULL
+    DROP TABLE dbo.CMS_BOOKCTR
+GO
+
+IF OBJECT_ID('dbo.CMS_BOOKTYPE') IS NOT NULL
+    DROP TABLE dbo.CMS_BOOKTYPE
+GO
+
+-- ============================================================
+-- CMS_BOOKTYPE
+-- Booking type master: PB (Pre-Book), KS (Kiosk Walk-In).
+-- ============================================================
+CREATE TABLE dbo.CMS_BOOKTYPE (
+    BOOKTYPEID   INT         IDENTITY,
+    BOOKTYPECODE VARCHAR(10) NOT NULL,
+    BOOKTYPENAME VARCHAR(50) NOT NULL,
+    STATUSID     INT         DEFAULT 10 NOT NULL,
+    CREATEDBY    INT         NULL,
+    CREATEDAT    DATETIME    DEFAULT GETDATE() NOT NULL,
+    UPDATEDBY    INT         NULL,
+    UPDATEDAT    DATETIME    NULL,
+    PRIMARY KEY (BOOKTYPEID)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_BOOKTYPECODE
+    ON dbo.CMS_BOOKTYPE (BOOKTYPECODE)
+GO
+
+CREATE INDEX IX_BT_STATUSID
+    ON dbo.CMS_BOOKTYPE (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKTYPE
+    ADD CONSTRAINT FK_BT_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKTYPE
+    ADD CONSTRAINT FK_BT_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKTYPE
+    ADD CONSTRAINT FK_BT_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_BOOKTYPE_UPD
+ON dbo.CMS_BOOKTYPE
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_BOOKTYPE
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_BOOKTYPE, inserted
+        WHERE dbo.CMS_BOOKTYPE.BOOKTYPEID = inserted.BOOKTYPEID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_BOOKCTR
+-- Lifetime booking-number counter scoped per booking type +
+-- service. Natural composite PK, no IDENTITY needed.
+-- ============================================================
+CREATE TABLE dbo.CMS_BOOKCTR (
+    BOOKTYPEID INT      NOT NULL,
+    SERVICEID  INT      NOT NULL,
+    LASTNO     BIGINT   DEFAULT 0 NOT NULL,
+    UPDATEDAT  DATETIME NULL,
+    PRIMARY KEY (BOOKTYPEID, SERVICEID)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_BC_SERVICEID
+    ON dbo.CMS_BOOKCTR (SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKCTR
+    ADD CONSTRAINT FK_BC_BOOKTYPE
+    FOREIGN KEY (BOOKTYPEID) REFERENCES dbo.CMS_BOOKTYPE(BOOKTYPEID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKCTR
+    ADD CONSTRAINT FK_BC_SERVICE
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_BOOKCTR_UPD
+ON dbo.CMS_BOOKCTR
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_BOOKCTR
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_BOOKCTR, inserted
+        WHERE dbo.CMS_BOOKCTR.BOOKTYPEID = inserted.BOOKTYPEID
+          AND dbo.CMS_BOOKCTR.SERVICEID = inserted.SERVICEID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_BOOKING
+-- Core booking header. High-frequency concurrent writes.
+-- LOCK DATAROWS is MANDATORY.
+-- ============================================================
+CREATE TABLE dbo.CMS_BOOKING (
+    BOOKID      INT           IDENTITY,
+    BOOKNO      VARCHAR(35)   NOT NULL,
+    BOOKTYPEID  INT           NOT NULL,
+    CUSTOMERID  INT           NOT NULL,
+    SERVICEID   INT           NOT NULL,
+    SERVICEDATE DATETIME      NOT NULL,
+    STATUSID    INT           DEFAULT 30 NOT NULL,
+    BOOKSEQNO   BIGINT        NOT NULL,
+    TOTALITEMS  INT           DEFAULT 0 NOT NULL,
+    TOTALQTY    INT           DEFAULT 0 NOT NULL,
+    TOTALAMOUNT DECIMAL(12,2) DEFAULT 0.00 NOT NULL,
+    BOOKEDBY    INT           NOT NULL,
+    BOOKEDAT    DATETIME      DEFAULT GETDATE() NOT NULL,
+    CANCELLEDBY INT           NULL,
+    CANCELLEDAT DATETIME      NULL,
+    SERVEDBY    INT           NULL,
+    SERVEDAT    DATETIME      NULL,
+    NOSHOWAT    DATETIME      NULL,
+    KIOSKID     INT           NULL,
+    REMARKS     VARCHAR(255)  NULL,
+    CREATEDBY   INT           NOT NULL,
+    CREATEDAT   DATETIME      DEFAULT GETDATE() NOT NULL,
+    UPDATEDBY   INT           NULL,
+    UPDATEDAT   DATETIME      NULL,
+    PRIMARY KEY (BOOKID),
+    CONSTRAINT CK_BK_TOTALS CHECK (TOTALITEMS >= 0 AND TOTALQTY >= 0 AND TOTALAMOUNT >= 0),
+    CONSTRAINT CK_BK_SERVDATE CHECK (DATEPART(HOUR, SERVICEDATE) = 0 AND DATEPART(MINUTE, SERVICEDATE) = 0 AND DATEPART(SECOND, SERVICEDATE) = 0 AND DATEPART(MILLISECOND, SERVICEDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_BOOKNO
+    ON dbo.CMS_BOOKING (BOOKNO)
+GO
+
+-- High-value query indexes: customer history and daily report
+CREATE INDEX IX_BK_CUST_SVC_DATE
+    ON dbo.CMS_BOOKING (CUSTOMERID, SERVICEID, SERVICEDATE)
+GO
+
+CREATE INDEX IX_BK_SVC_DATE_STATUS
+    ON dbo.CMS_BOOKING (SERVICEID, SERVICEDATE, STATUSID)
+GO
+
+CREATE INDEX IX_BK_BOOKTYPEID
+    ON dbo.CMS_BOOKING (BOOKTYPEID)
+GO
+
+CREATE INDEX IX_BK_STATUSID
+    ON dbo.CMS_BOOKING (STATUSID)
+GO
+
+CREATE INDEX IX_BK_KIOSKID
+    ON dbo.CMS_BOOKING (KIOSKID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_BOOKTYPE
+    FOREIGN KEY (BOOKTYPEID) REFERENCES dbo.CMS_BOOKTYPE(BOOKTYPEID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_BOOKEDBY
+    FOREIGN KEY (BOOKEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_CANCELLEDBY
+    FOREIGN KEY (CANCELLEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_SERVEDBY
+    FOREIGN KEY (SERVEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_KIOSK
+    FOREIGN KEY (KIOSKID) REFERENCES dbo.CMS_KIOSK(KIOSKID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKING
+    ADD CONSTRAINT FK_BK_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_BOOKING_UPD
+ON dbo.CMS_BOOKING
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_BOOKING
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_BOOKING, inserted
+        WHERE dbo.CMS_BOOKING.BOOKID = inserted.BOOKID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_BOOKITEM
+-- Booking line items. Joined against #TMP_ITEMS in CMSADDBOOK.
+-- LOCK DATAROWS mandatory â€” concurrent insert via cursor.
+-- ============================================================
+CREATE TABLE dbo.CMS_BOOKITEM (
+    BOOKITEMID BIGINT        IDENTITY,
+    BOOKID     INT           NOT NULL,
+    DAYMENUID  INT           NOT NULL,
+    MENUITEMID INT           NOT NULL,
+    QTY        INT           NOT NULL,
+    RATE       DECIMAL(10,2) NOT NULL,
+    AMOUNT     DECIMAL(12,2) NOT NULL,
+    REMARKS    VARCHAR(255)  NULL,
+    CREATEDAT  DATETIME      DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT  DATETIME      NULL,
+    STATUSID   INT           DEFAULT 30 NOT NULL,
+    PRIMARY KEY (BOOKITEMID),
+    CONSTRAINT CK_BI_QTY         CHECK (QTY >= 1),
+    CONSTRAINT CK_BI_RATE        CHECK (RATE >= 0),
+    CONSTRAINT CK_BI_AMOUNT      CHECK (AMOUNT >= 0),
+    CONSTRAINT CK_BI_AMOUNT_CALC CHECK (AMOUNT = QTY * RATE)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_BOOKITEM
+    ON dbo.CMS_BOOKITEM (BOOKID, DAYMENUID)
+GO
+
+CREATE INDEX IX_BI_DAYMENU
+    ON dbo.CMS_BOOKITEM (DAYMENUID)
+GO
+
+CREATE INDEX IX_BI_MENUITEMID
+    ON dbo.CMS_BOOKITEM (MENUITEMID)
+GO
+
+CREATE INDEX IX_BI_STATUSID
+    ON dbo.CMS_BOOKITEM (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITEM
+    ADD CONSTRAINT FK_BI_BOOK
+    FOREIGN KEY (BOOKID) REFERENCES dbo.CMS_BOOKING(BOOKID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITEM
+    ADD CONSTRAINT FK_BI_DAYMENU
+    FOREIGN KEY (DAYMENUID) REFERENCES dbo.CMS_DAYMENU(DAYMENUID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITEM
+    ADD CONSTRAINT FK_BI_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITEM
+    ADD CONSTRAINT FK_BI_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_BOOKITEM_UPD
+ON dbo.CMS_BOOKITEM
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_BOOKITEM
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_BOOKITEM, inserted
+        WHERE dbo.CMS_BOOKITEM.BOOKITEMID = inserted.BOOKITEMID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_PBACTIVE
+-- Active pre-booking slot guard table.
+-- Natural composite PK (CUSTOMERID, SERVICEID, SERVICEDATE)
+-- acts as the hardware-level uniqueness constraint that
+-- CMSADDBOOK checks with HOLDLOCK UPDLOCK to prevent
+-- race-condition double bookings.
+-- ============================================================
+CREATE TABLE dbo.CMS_PBACTIVE (
+    CUSTOMERID  INT      NOT NULL,
+    SERVICEID   INT      NOT NULL,
+    SERVICEDATE DATETIME NOT NULL,
+    BOOKID      INT      NOT NULL,
+    CREATEDAT   DATETIME DEFAULT GETDATE() NOT NULL,
+    PRIMARY KEY (CUSTOMERID, SERVICEID, SERVICEDATE),
+    CONSTRAINT CK_PBA_SERVDATE CHECK (DATEPART(HOUR, SERVICEDATE) = 0 AND DATEPART(MINUTE, SERVICEDATE) = 0 AND DATEPART(SECOND, SERVICEDATE) = 0 AND DATEPART(MILLISECOND, SERVICEDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_PBA_BOOKID
+    ON dbo.CMS_PBACTIVE (BOOKID)
+GO
+
+CREATE INDEX IX_PBA_SERVICEID
+    ON dbo.CMS_PBACTIVE (SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_PBACTIVE
+    ADD CONSTRAINT FK_PBA_CUST
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+ALTER TABLE dbo.CMS_PBACTIVE
+    ADD CONSTRAINT FK_PBA_SERV
+    FOREIGN KEY (SERVICEID) REFERENCES dbo.CMS_SERVICE(SERVICEID)
+GO
+
+ALTER TABLE dbo.CMS_PBACTIVE
+    ADD CONSTRAINT FK_PBA_BOOK
+    FOREIGN KEY (BOOKID) REFERENCES dbo.CMS_BOOKING(BOOKID)
+GO
+
+-- ============================================================
+-- CMS_BOOKHIST
+-- Booking header audit trail (IDENTITY PK preserved for @@IDENTITY).
+-- ============================================================
+CREATE TABLE dbo.CMS_BOOKHIST (
+    BOOKHISTID  BIGINT        IDENTITY,
+    BOOKID      INT           NOT NULL,
+    BOOKNO      VARCHAR(35)   NOT NULL,
+    BOOKTYPEID  INT           NOT NULL,
+    CUSTOMERID  INT           NOT NULL,
+    SERVICEID   INT           NOT NULL,
+    SERVICEDATE DATETIME      NOT NULL,
+    STATUSID    INT           NOT NULL,
+    BOOKSEQNO   BIGINT        NOT NULL,
+    TOTALITEMS  INT           NOT NULL,
+    TOTALQTY    INT           NOT NULL,
+    TOTALAMOUNT DECIMAL(12,2) NOT NULL,
+    BOOKEDBY    INT           NOT NULL,
+    BOOKEDAT    DATETIME      NOT NULL,
+    CANCELLEDBY INT           NULL,
+    CANCELLEDAT DATETIME      NULL,
+    SERVEDBY    INT           NULL,
+    SERVEDAT    DATETIME      NULL,
+    NOSHOWAT    DATETIME      NULL,
+    KIOSKID     INT           NULL,
+    REMARKS     VARCHAR(255)  NULL,
+    CREATEDBY   INT           NOT NULL,
+    CREATEDAT   DATETIME      NOT NULL,
+    UPDATEDBY   INT           NULL,
+    UPDATEDAT   DATETIME      NULL,
+    CHANGEDBY   INT           NOT NULL,
+    CHGREASON   VARCHAR(255)  NULL,
+    CHANGEDAT   DATETIME      DEFAULT GETDATE() NOT NULL,
+    PRIMARY KEY (BOOKHISTID),
+    CONSTRAINT CK_BH_SERVDATE CHECK (DATEPART(HOUR, SERVICEDATE) = 0 AND DATEPART(MINUTE, SERVICEDATE) = 0 AND DATEPART(SECOND, SERVICEDATE) = 0 AND DATEPART(MILLISECOND, SERVICEDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_BH_BOOK
+    ON dbo.CMS_BOOKHIST (BOOKID)
+GO
+
+CREATE INDEX IX_BH_KIOSKID
+    ON dbo.CMS_BOOKHIST (KIOSKID)
+GO
+
+CREATE INDEX IX_BH_STATUSID
+    ON dbo.CMS_BOOKHIST (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKHIST
+    ADD CONSTRAINT FK_BH_BOOK
+    FOREIGN KEY (BOOKID) REFERENCES dbo.CMS_BOOKING(BOOKID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKHIST
+    ADD CONSTRAINT FK_BH_BY
+    FOREIGN KEY (CHANGEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKHIST
+    ADD CONSTRAINT FK_BH_KIOSK
+    FOREIGN KEY (KIOSKID) REFERENCES dbo.CMS_KIOSK(KIOSKID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKHIST
+    ADD CONSTRAINT FK_BH_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+-- ============================================================
+-- CMS_BOOKITMHST
+-- Booking item audit trail (child of CMS_BOOKHIST).
+-- IDENTITY PK preserved (MySQL AUTO_INCREMENT parity).
+-- ============================================================
+CREATE TABLE dbo.CMS_BOOKITMHST (
+    BOOKITMHSTID BIGINT        IDENTITY,
+    BOOKHISTID   BIGINT        NOT NULL,
+    BOOKITEMID   BIGINT        NOT NULL,
+    DAYMENUID    INT           NOT NULL,
+    MENUITEMID   INT           NOT NULL,
+    QTY          INT           NOT NULL,
+    RATE         DECIMAL(10,2) NOT NULL,
+    AMOUNT       DECIMAL(12,2) NOT NULL,
+    REMARKS      VARCHAR(255)  NULL,
+    CHANGEDAT    DATETIME      DEFAULT GETDATE() NOT NULL,
+    STATUSID     INT           DEFAULT 30 NOT NULL,
+    PRIMARY KEY (BOOKITMHSTID)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_BIH_HIST
+    ON dbo.CMS_BOOKITMHST (BOOKHISTID)
+GO
+
+CREATE INDEX IX_BIH_MENUITEMID
+    ON dbo.CMS_BOOKITMHST (MENUITEMID)
+GO
+
+CREATE INDEX IX_BIH_DAYMENUID
+    ON dbo.CMS_BOOKITMHST (DAYMENUID)
+GO
+
+CREATE INDEX IX_BIH_STATUSID
+    ON dbo.CMS_BOOKITMHST (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITMHST
+    ADD CONSTRAINT FK_BIH_HIST
+    FOREIGN KEY (BOOKHISTID) REFERENCES dbo.CMS_BOOKHIST(BOOKHISTID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITMHST
+    ADD CONSTRAINT FK_BIH_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITMHST
+    ADD CONSTRAINT FK_BIH_DAYMENU
+    FOREIGN KEY (DAYMENUID) REFERENCES dbo.CMS_DAYMENU(DAYMENUID)
+GO
+
+ALTER TABLE dbo.CMS_BOOKITMHST
+    ADD CONSTRAINT FK_BIH_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+PRINT 'BOOKING_SCHEMA created successfully.'
+GO
+
+/* ===== WALLET_SCHEMA.sql ===== */
+/* ============================================================
+   FILE    : WALLET_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Customer Digital Wallet, Ledger & Withdrawals
+   TABLES  : CMS_WALLET, CMS_WALLETTRAN, CMS_WALLETWD
+   ORDER   : Execute NINETEENTH (after BOOKING_SCHEMA.sql)
+   NOTES   :
+   - CMS_WALLETTRAN.REFNO & CMS_WALLETWD.REFNO are nullable and
+     uniqueness of non-NULL REFNO is enforced via non-unique index
+     + trigger so multiple NULL rows are permitted (MySQL parity).
+   - FOR UPDATE trigger updates CMS_WALLET.UPDATEDAT automatically.
+   ============================================================ */
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_WALLETTRAN') IS NOT NULL DROP TABLE dbo.CMS_WALLETTRAN
+GO
+IF OBJECT_ID('dbo.CMS_WALLETWD') IS NOT NULL DROP TABLE dbo.CMS_WALLETWD
+GO
+IF OBJECT_ID('dbo.CMS_WALLET') IS NOT NULL DROP TABLE dbo.CMS_WALLET
+GO
+
+CREATE TABLE dbo.CMS_WALLET (
+    WALLETID    INT           IDENTITY,
+    CUSTOMERID  INT           NOT NULL,
+    BALANCE     DECIMAL(12,2) DEFAULT 0.00 NOT NULL,
+    RESERVEDAMT DECIMAL(12,2) DEFAULT 0.00 NOT NULL,
+    STATUSID    INT           DEFAULT 10 NOT NULL,
+    CREATEDAT   DATETIME      DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT   DATETIME      NULL,
+    PRIMARY KEY (WALLETID),
+    CONSTRAINT CK_WAL_BALANCE  CHECK (BALANCE >= 0.00),
+    CONSTRAINT CK_WAL_RESERVED CHECK (RESERVEDAMT >= 0.00),
+    CONSTRAINT CK_WAL_RES_BAL  CHECK (RESERVEDAMT <= BALANCE)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_WALLET_CUSTOMER ON dbo.CMS_WALLET (CUSTOMERID)
+GO
+CREATE INDEX IX_WAL_STATUSID ON dbo.CMS_WALLET (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_WALLET ADD CONSTRAINT FK_WALLET_CUSTOMERID FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+ALTER TABLE dbo.CMS_WALLET ADD CONSTRAINT FK_WALLET_STATUSID FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_WALLET_UPD
+ON dbo.CMS_WALLET
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_WALLET
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_WALLET, inserted
+        WHERE dbo.CMS_WALLET.WALLETID = inserted.WALLETID
+    END
+END
+GO
+
+CREATE TABLE dbo.CMS_WALLETTRAN (
+    WALLETTRANID  BIGINT        IDENTITY,
+    WALLETID      INT           NOT NULL,
+    BOOKID        INT           NULL,
+    CANTEENID     INT           NULL,
+    TRANSTYPE     VARCHAR(20)   NOT NULL,
+    SOURCECODE    VARCHAR(30)   NOT NULL,
+    AMOUNT        DECIMAL(12,2) NOT NULL,
+    BALBEFORE     DECIMAL(12,2) NOT NULL,
+    BALAFTER      DECIMAL(12,2) NOT NULL,
+    PAYMENTMETHOD VARCHAR(20)   NULL,
+    REFNO         VARCHAR(80)   NULL,
+    STATUSID      INT           DEFAULT 40 NOT NULL,
+    CREATEDBY     INT           NOT NULL,
+    CREATEDAT     DATETIME      DEFAULT GETDATE() NOT NULL,
+    REMARKS       VARCHAR(500)  NULL,
+    PRIMARY KEY (WALLETTRANID),
+    CONSTRAINT CK_WT_AMOUNT    CHECK (AMOUNT > 0.00),
+    CONSTRAINT CK_WT_BALBEFORE CHECK (BALBEFORE >= 0.00),
+    CONSTRAINT CK_WT_BALAFTER  CHECK (BALAFTER >= 0.00)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_WT_REFNO ON dbo.CMS_WALLETTRAN (REFNO)
+GO
+CREATE INDEX IX_WT_WALLET ON dbo.CMS_WALLETTRAN (WALLETID, CREATEDAT)
+GO
+CREATE INDEX IX_WT_BOOKID ON dbo.CMS_WALLETTRAN (BOOKID)
+GO
+CREATE INDEX IX_WT_CANTEEN ON dbo.CMS_WALLETTRAN (CANTEENID)
+GO
+CREATE INDEX IX_WT_CREATEDBY ON dbo.CMS_WALLETTRAN (CREATEDBY)
+GO
+CREATE INDEX IX_WT_STATUSID ON dbo.CMS_WALLETTRAN (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_WALLETTRAN ADD CONSTRAINT FK_WALLETTRAN_WALLETID FOREIGN KEY (WALLETID) REFERENCES dbo.CMS_WALLET(WALLETID)
+GO
+ALTER TABLE dbo.CMS_WALLETTRAN ADD CONSTRAINT FK_WALLETTRAN_BOOKID FOREIGN KEY (BOOKID) REFERENCES dbo.CMS_BOOKING(BOOKID)
+GO
+ALTER TABLE dbo.CMS_WALLETTRAN ADD CONSTRAINT FK_WALLETTRAN_CANTEENID FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+ALTER TABLE dbo.CMS_WALLETTRAN ADD CONSTRAINT FK_WALLETTRAN_CREATEDBY FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+ALTER TABLE dbo.CMS_WALLETTRAN ADD CONSTRAINT FK_WALLETTRAN_STATUSID FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_WT_REFNO_UQ
+ON dbo.CMS_WALLETTRAN
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF EXISTS (
+        SELECT 1
+        FROM inserted
+        WHERE REFNO IS NOT NULL
+        GROUP BY REFNO
+        HAVING COUNT(*) > 1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM inserted i, dbo.CMS_WALLETTRAN t
+        WHERE i.REFNO IS NOT NULL
+          AND t.REFNO = i.REFNO
+          AND t.WALLETTRANID <> i.WALLETTRANID
+    )
+    BEGIN
+        RAISERROR 20001 'Duplicate non-NULL REFNO violates uniqueness on dbo.CMS_WALLETTRAN.'
+        ROLLBACK TRANSACTION
+        RETURN
+    END
+END
+GO
+
+CREATE TABLE dbo.CMS_WALLETWD (
+    WALLETWDID    INT           IDENTITY,
+    WALLETID      INT           NOT NULL,
+    AMOUNT        DECIMAL(12,2) NOT NULL,
+    STATUSID      INT           DEFAULT 40 NOT NULL,
+    REQUESTEDBY   INT           NOT NULL,
+    REQUESTEDAT   DATETIME      DEFAULT GETDATE() NOT NULL,
+    PROCESSEDBY   INT           NULL,
+    PROCESSEDAT   DATETIME      NULL,
+    PAYMENTMETHOD VARCHAR(20)   NULL,
+    REFNO         VARCHAR(80)   NULL,
+    REMARKS       VARCHAR(500)  NULL,
+    PRIMARY KEY (WALLETWDID),
+    CONSTRAINT CK_WD_AMOUNT CHECK (AMOUNT > 0.00)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_WD_REFNO ON dbo.CMS_WALLETWD (REFNO)
+GO
+CREATE INDEX IX_WD_WALLET ON dbo.CMS_WALLETWD (WALLETID, STATUSID)
+GO
+CREATE INDEX IX_WD_STATUSID ON dbo.CMS_WALLETWD (STATUSID)
+GO
+CREATE INDEX IX_WD_REQUESTEDAT ON dbo.CMS_WALLETWD (REQUESTEDAT)
+GO
+CREATE INDEX IX_WD_REQUESTEDBY ON dbo.CMS_WALLETWD (REQUESTEDBY)
+GO
+CREATE INDEX IX_WD_PROCESSEDBY ON dbo.CMS_WALLETWD (PROCESSEDBY)
+GO
+
+ALTER TABLE dbo.CMS_WALLETWD ADD CONSTRAINT FK_WALLETWD_WALLETID FOREIGN KEY (WALLETID) REFERENCES dbo.CMS_WALLET(WALLETID)
+GO
+ALTER TABLE dbo.CMS_WALLETWD ADD CONSTRAINT FK_WALLETWD_REQUESTEDBY FOREIGN KEY (REQUESTEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+ALTER TABLE dbo.CMS_WALLETWD ADD CONSTRAINT FK_WALLETWD_PROCESSEDBY FOREIGN KEY (PROCESSEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+ALTER TABLE dbo.CMS_WALLETWD ADD CONSTRAINT FK_WALLETWD_STATUSID FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_WD_REFNO_UQ
+ON dbo.CMS_WALLETWD
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF EXISTS (
+        SELECT 1
+        FROM inserted
+        WHERE REFNO IS NOT NULL
+        GROUP BY REFNO
+        HAVING COUNT(*) > 1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM inserted i, dbo.CMS_WALLETWD t
+        WHERE i.REFNO IS NOT NULL
+          AND t.REFNO = i.REFNO
+          AND t.WALLETWDID <> i.WALLETWDID
+    )
+    BEGIN
+        RAISERROR 20001 'Duplicate non-NULL REFNO violates uniqueness on dbo.CMS_WALLETWD.'
+        ROLLBACK TRANSACTION
+        RETURN
+    END
+END
+GO
+
+PRINT 'WALLET_SCHEMA created successfully.'
+GO
+
+/* ===== OFFICIAL_REQUEST.sql ===== */
+/* ============================================================
+   FILE    : OFFICIAL_REQUEST.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : Official Catering Workflow
+   TABLES  : CMS_LVLMAP, CMS_OFFSERV, CMS_OFFCOMBO,
+             CMS_OFFCOMBDT, CMS_OFFBOOKCTR,
+             CMS_OFFBOOK, CMS_OFFAPPR, CMS_OFFPREP
+   ORDER   : Execute TWENTIETH (after MENUITEM_PRICE_SCHEMA.sql,
+             CANTEEN_SCHEMA.sql, and CUSTOMER_SCHEMA.sql)
+   NOTES   :
+   - MySQL ON DELETE CASCADE on CMS_OFFCOMBO, CMS_OFFCOMBDT, and
+     CMS_OFFAPPR omitted: CMSOFFDELETECOMBO explicitly deletes child
+     CMS_OFFCOMBDT before CMS_OFFCOMBO; CMS_OFFSERV and CMS_OFFBOOK
+     are never deleted by SPs.
+   - CMS_OFFBOOKCTR / CMS_OFFPREP: natural composite PKs with
+     BOOKDATE / PREPDATE DATETIME normalised to midnight via CHECK.
+   - CMS_OFFAPPR preserves IDENTITY PK (MySQL AUTO_INCREMENT parity);
+     parent CMS_OFFBOOK INSERT must read @@IDENTITY before auditing.
+   - TINYINT(1) -> TINYINT for ISACTIVE.
+   - ON UPDATE CURRENT_TIMESTAMP emulated via FOR UPDATE triggers.
+   - UNIQUE KEY inside CREATE TABLE -> separate CREATE UNIQUE INDEX.
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+-- Drop in strict reverse FK dependency order
+IF OBJECT_ID('dbo.CMS_OFFAPPR') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFAPPR
+GO
+
+IF OBJECT_ID('dbo.CMS_OFFPREP') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFPREP
+GO
+
+IF OBJECT_ID('dbo.CMS_OFFBOOK') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFBOOK
+GO
+
+IF OBJECT_ID('dbo.CMS_OFFBOOKCTR') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFBOOKCTR
+GO
+
+IF OBJECT_ID('dbo.CMS_OFFCOMBDT') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFCOMBDT
+GO
+
+IF OBJECT_ID('dbo.CMS_OFFCOMBO') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFCOMBO
+GO
+
+IF OBJECT_ID('dbo.CMS_OFFSERV') IS NOT NULL
+    DROP TABLE dbo.CMS_OFFSERV
+GO
+
+IF OBJECT_ID('dbo.CMS_LVLMAP') IS NOT NULL
+    DROP TABLE dbo.CMS_LVLMAP
+GO
+
+-- ============================================================
+-- CMS_LVLMAP
+-- Maps employee grade/level to an approval tier (L1 or L2).
+-- Used by CMSOFFCREATEBOOKING to auto-select approver.
+-- ============================================================
+CREATE TABLE dbo.CMS_LVLMAP (
+    LVLMAPID  INT         IDENTITY,
+    EMPLEVEL  INT         NOT NULL,
+    APPRLVL   VARCHAR(10) NOT NULL,
+    ISACTIVE  TINYINT     DEFAULT 1 NOT NULL,
+    CREATEDBY INT         NULL,
+    CREATEDAT DATETIME    DEFAULT GETDATE() NOT NULL,
+    UPDATEDBY INT         NULL,
+    UPDATEDAT DATETIME    NULL,
+    PRIMARY KEY (LVLMAPID),
+    CONSTRAINT CK_LM_APPRLVL       CHECK (APPRLVL IN ('L1', 'L2')),
+    CONSTRAINT CK_LVLMAP_ISACTIVE  CHECK (ISACTIVE IN (0, 1))
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_LVLMAP_EMPLEVEL
+    ON dbo.CMS_LVLMAP (EMPLEVEL)
+GO
+
+ALTER TABLE dbo.CMS_LVLMAP
+    ADD CONSTRAINT FK_LM_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_LVLMAP
+    ADD CONSTRAINT FK_LM_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_LVLMAP_UPD
+ON dbo.CMS_LVLMAP
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_LVLMAP
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_LVLMAP, inserted
+        WHERE dbo.CMS_LVLMAP.LVLMAPID = inserted.LVLMAPID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_OFFSERV
+-- Official catering service master, scoped to a canteen.
+-- e.g. "Board Meeting Catering", "Workshop Lunch".
+-- ============================================================
+CREATE TABLE dbo.CMS_OFFSERV (
+    OFFSERVID    INT          IDENTITY,
+    CANTEENID    INT          NOT NULL,
+    SERVNAME     VARCHAR(100) NOT NULL,
+    DESCR        VARCHAR(500) NULL,
+    CUTOFFHOURS  INT          DEFAULT 24 NOT NULL,
+    REQAPPRLVL   VARCHAR(10)  DEFAULT 'L1' NOT NULL,
+    STATUSID     INT          DEFAULT 10 NOT NULL,
+    CREATEDBY    INT          NOT NULL,
+    CREATEDAT    DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDBY    INT          NULL,
+    UPDATEDAT    DATETIME     NULL,
+    PRIMARY KEY (OFFSERVID),
+    CONSTRAINT CK_OS_REQAPPRLVL CHECK (REQAPPRLVL IN ('L1', 'L2'))
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_OS_CANTEENID
+    ON dbo.CMS_OFFSERV (CANTEENID)
+GO
+
+CREATE INDEX IX_OS_STATUSID
+    ON dbo.CMS_OFFSERV (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_OFFSERV
+    ADD CONSTRAINT FK_OS_CANTEEN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_OFFSERV
+    ADD CONSTRAINT FK_OS_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_OFFSERV
+    ADD CONSTRAINT FK_OS_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFSERV
+    ADD CONSTRAINT FK_OS_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_OFFSERV_UPD
+ON dbo.CMS_OFFSERV
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_OFFSERV
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_OFFSERV, inserted
+        WHERE dbo.CMS_OFFSERV.OFFSERVID = inserted.OFFSERVID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_OFFCOMBO
+-- Predefined catering combo packages with pricing.
+-- NOTE: ON DELETE CASCADE omitted â€” CMS_OFFSERV is never deleted.
+-- ============================================================
+CREATE TABLE dbo.CMS_OFFCOMBO (
+    OFFCOMBOID     INT           IDENTITY,
+    OFFSERVID      INT           NOT NULL,
+    COMBONAME      VARCHAR(100)  NOT NULL,
+    DESCR          VARCHAR(255)  NULL,
+    GROSSPRICE     DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
+    HANDLINGCHARGE DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
+    COMBOPRICE     DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
+    STATUSID       INT           DEFAULT 10 NOT NULL,
+    CREATEDBY      INT           NOT NULL,
+    CREATEDAT      DATETIME      DEFAULT GETDATE() NOT NULL,
+    UPDATEDBY      INT           NULL,
+    UPDATEDAT      DATETIME      NULL,
+    PRIMARY KEY (OFFCOMBOID),
+    CONSTRAINT CK_OC_PRICE      CHECK (COMBOPRICE >= 0),
+    CONSTRAINT CK_OC_GROSS      CHECK (GROSSPRICE >= 0),
+    CONSTRAINT CK_OC_HANDLING   CHECK (HANDLINGCHARGE >= 0),
+    CONSTRAINT CK_OC_COMBOPRICE CHECK (COMBOPRICE = GROSSPRICE + HANDLINGCHARGE)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_OC_OFFSERVID
+    ON dbo.CMS_OFFCOMBO (OFFSERVID)
+GO
+
+CREATE INDEX IX_OC_STATUSID
+    ON dbo.CMS_OFFCOMBO (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_OFFCOMBO
+    ADD CONSTRAINT FK_OC_SERVICE
+    FOREIGN KEY (OFFSERVID) REFERENCES dbo.CMS_OFFSERV(OFFSERVID)
+GO
+
+ALTER TABLE dbo.CMS_OFFCOMBO
+    ADD CONSTRAINT FK_OC_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_OFFCOMBO
+    ADD CONSTRAINT FK_OC_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFCOMBO
+    ADD CONSTRAINT FK_OC_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_OFFCOMBO_UPD
+ON dbo.CMS_OFFCOMBO
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_OFFCOMBO
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_OFFCOMBO, inserted
+        WHERE dbo.CMS_OFFCOMBO.OFFCOMBOID = inserted.OFFCOMBOID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_OFFCOMBDT
+-- Line items (menu items) belonging to each combo.
+-- NOTE: Explicit SP delete in CMSOFFUPDATECOMBO & CMSOFFDELETECOMBO.
+-- ============================================================
+CREATE TABLE dbo.CMS_OFFCOMBDT (
+    OFFCOMBDTID INT IDENTITY,
+    OFFCOMBOID  INT NOT NULL,
+    MENUITEMID  INT NOT NULL,
+    QTY         INT DEFAULT 1 NOT NULL,
+    PRIMARY KEY (OFFCOMBDTID),
+    CONSTRAINT CK_OCI_QTY CHECK (QTY >= 1)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_COMBO_ITEM
+    ON dbo.CMS_OFFCOMBDT (OFFCOMBOID, MENUITEMID)
+GO
+
+CREATE INDEX IX_OCI_MENUITEMID
+    ON dbo.CMS_OFFCOMBDT (MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_OFFCOMBDT
+    ADD CONSTRAINT FK_OCI_COMBO
+    FOREIGN KEY (OFFCOMBOID) REFERENCES dbo.CMS_OFFCOMBO(OFFCOMBOID)
+GO
+
+ALTER TABLE dbo.CMS_OFFCOMBDT
+    ADD CONSTRAINT FK_OCI_ITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+-- ============================================================
+-- CMS_OFFBOOKCTR
+-- Sequential booking number counter per canteen per day.
+-- Natural composite PK (CANTEENID, BOOKDATE).
+-- BOOKDATE: DATETIME normalised to midnight via CK_OBC_BOOKDATE.
+-- ============================================================
+CREATE TABLE dbo.CMS_OFFBOOKCTR (
+    CANTEENID INT      NOT NULL,
+    BOOKDATE  DATETIME NOT NULL,
+    LASTNO    BIGINT   DEFAULT 0 NOT NULL,
+    UPDATEDAT DATETIME NULL,
+    PRIMARY KEY (CANTEENID, BOOKDATE),
+    CONSTRAINT CK_OBC_BOOKDATE CHECK (DATEPART(HOUR, BOOKDATE) = 0 AND DATEPART(MINUTE, BOOKDATE) = 0 AND DATEPART(SECOND, BOOKDATE) = 0 AND DATEPART(MILLISECOND, BOOKDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOKCTR
+    ADD CONSTRAINT FK_OBC_CANTEEN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_OFFBKCTR_UPD
+ON dbo.CMS_OFFBOOKCTR
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_OFFBOOKCTR
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_OFFBOOKCTR, inserted
+        WHERE dbo.CMS_OFFBOOKCTR.CANTEENID = inserted.CANTEENID
+          AND dbo.CMS_OFFBOOKCTR.BOOKDATE = inserted.BOOKDATE
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_OFFBOOK
+-- Official catering booking header.
+-- APPRLVL / APPROVERID auto-resolved by CMSOFFCREATEBOOKING.
+-- STATUSID: 35=Submitted, 36=PendingMgr, 37=Confirmed, 38=Rejected,
+--           61=Ready, 62=Dispatched, 63=Delivered.
+-- ============================================================
+CREATE TABLE dbo.CMS_OFFBOOK (
+    OFFBOOKID      INT           IDENTITY,
+    BOOKNO         VARCHAR(35)   NOT NULL,
+    CANTEENID      INT           NOT NULL,
+    OFFSERVID      INT           NOT NULL,
+    OFFCOMBOID     INT           NOT NULL,
+    CUSTOMERID     INT           NOT NULL,
+    BOOKEDBY       INT           NOT NULL,
+    PURPOSE        VARCHAR(255)  NOT NULL,
+    VENUE          VARCHAR(255)  NOT NULL,
+    EVENTDATETIME  DATETIME      NOT NULL,
+    QUANTITY       INT           NOT NULL,
+    NOOFPEOPLE     INT           NOT NULL,
+    UNITPRICE      DECIMAL(10,2) NOT NULL,
+    HANDLINGCHARGE DECIMAL(10,2) DEFAULT 0.00 NOT NULL,
+    TOTALAMOUNT    DECIMAL(12,2) NOT NULL,
+    APPRLVL        VARCHAR(10)   NOT NULL,
+    APPROVERID     INT           NOT NULL,
+    STATUSID       INT           DEFAULT 35 NOT NULL,
+    BOOKEDAT       DATETIME      DEFAULT GETDATE() NOT NULL,
+    CREATEDBY      INT           NULL,
+    UPDATEDBY      INT           NULL,
+    UPDATEDAT      DATETIME      NULL,
+    PRIMARY KEY (OFFBOOKID),
+    CONSTRAINT CK_OB_QTY    CHECK (QUANTITY >= 1),
+    CONSTRAINT CK_OB_PEOPLE CHECK (NOOFPEOPLE >= 1),
+    CONSTRAINT CK_OB_TOTAL  CHECK (TOTALAMOUNT >= 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_OFFBOOK_BOOKNO
+    ON dbo.CMS_OFFBOOK (BOOKNO)
+GO
+
+CREATE INDEX IX_OB_CANTEENID
+    ON dbo.CMS_OFFBOOK (CANTEENID)
+GO
+
+CREATE INDEX IX_OB_OFFSERVID
+    ON dbo.CMS_OFFBOOK (OFFSERVID)
+GO
+
+CREATE INDEX IX_OB_OFFCOMBOID
+    ON dbo.CMS_OFFBOOK (OFFCOMBOID)
+GO
+
+CREATE INDEX IX_OB_CUSTOMERID
+    ON dbo.CMS_OFFBOOK (CUSTOMERID)
+GO
+
+CREATE INDEX IX_OB_BOOKEDBY
+    ON dbo.CMS_OFFBOOK (BOOKEDBY)
+GO
+
+CREATE INDEX IX_OB_APPROVERID
+    ON dbo.CMS_OFFBOOK (APPROVERID)
+GO
+
+CREATE INDEX IX_OB_STATUSID
+    ON dbo.CMS_OFFBOOK (STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_CANTEEN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_SERVICE
+    FOREIGN KEY (OFFSERVID) REFERENCES dbo.CMS_OFFSERV(OFFSERVID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_COMBO
+    FOREIGN KEY (OFFCOMBOID) REFERENCES dbo.CMS_OFFCOMBO(OFFCOMBOID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_CUSTOMER
+    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_BOOKEDBY
+    FOREIGN KEY (BOOKEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_APPROVER
+    FOREIGN KEY (APPROVERID) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_STATUS
+    FOREIGN KEY (STATUSID) REFERENCES dbo.CMS_STATUS(STATUSID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFBOOK
+    ADD CONSTRAINT FK_OB_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+CREATE TRIGGER dbo.TR_CMS_OFFBOOK_UPD
+ON dbo.CMS_OFFBOOK
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_OFFBOOK
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_OFFBOOK, inserted
+        WHERE dbo.CMS_OFFBOOK.OFFBOOKID = inserted.OFFBOOKID
+    END
+END
+GO
+
+-- ============================================================
+-- CMS_OFFAPPR
+-- Approval action audit trail (each approve / reject / resubmit).
+-- IDENTITY PK preserved (MySQL AUTO_INCREMENT parity).
+-- ============================================================
+CREATE TABLE dbo.CMS_OFFAPPR (
+    OFFAPPRID  INT          IDENTITY,
+    OFFBOOKID  INT          NOT NULL,
+    ACTIONBY   INT          NOT NULL,
+    ACTIONROLE VARCHAR(30)  NOT NULL,
+    ACTIONCODE VARCHAR(20)  NOT NULL,
+    REJREASON  VARCHAR(500) NULL,
+    ACTIONAT   DATETIME     DEFAULT GETDATE() NOT NULL,
+    PRIMARY KEY (OFFAPPRID)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_OFFAPPR_BOOK
+    ON dbo.CMS_OFFAPPR (OFFBOOKID)
+GO
+
+CREATE INDEX IX_OA_ACTIONBY
+    ON dbo.CMS_OFFAPPR (ACTIONBY)
+GO
+
+ALTER TABLE dbo.CMS_OFFAPPR
+    ADD CONSTRAINT FK_OA_BOOK
+    FOREIGN KEY (OFFBOOKID) REFERENCES dbo.CMS_OFFBOOK(OFFBOOKID)
+GO
+
+ALTER TABLE dbo.CMS_OFFAPPR
+    ADD CONSTRAINT FK_OA_USER
+    FOREIGN KEY (ACTIONBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+-- Daily kitchen dish batch preparation status.
+CREATE TABLE dbo.CMS_OFFPREP (
+    CANTEENID  INT         NOT NULL,
+    PREPDATE   DATETIME    NOT NULL,
+    MENUITEMID INT         NOT NULL,
+    STATUS     VARCHAR(20) DEFAULT 'PENDING' NOT NULL,
+    UPDATEDBY  INT         NOT NULL,
+    UPDATEDAT  DATETIME    DEFAULT GETDATE() NOT NULL,
+    PRIMARY KEY (CANTEENID, PREPDATE, MENUITEMID),
+    CONSTRAINT CK_OP_PREPDATE CHECK (DATEPART(HOUR, PREPDATE) = 0 AND DATEPART(MINUTE, PREPDATE) = 0 AND DATEPART(SECOND, PREPDATE) = 0 AND DATEPART(MILLISECOND, PREPDATE) = 0)
+)
+LOCK DATAROWS
+GO
+
+CREATE INDEX IX_OP_MENUITEMID
+    ON dbo.CMS_OFFPREP (MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_OFFPREP
+    ADD CONSTRAINT FK_OFFPREP_CANTEEN
+    FOREIGN KEY (CANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
+GO
+
+ALTER TABLE dbo.CMS_OFFPREP
+    ADD CONSTRAINT FK_OFFPREP_MENUITEM
+    FOREIGN KEY (MENUITEMID) REFERENCES dbo.CMS_MENUITEM(MENUITEMID)
+GO
+
+ALTER TABLE dbo.CMS_OFFPREP
+    ADD CONSTRAINT FK_OFFPREP_UPDATEDBY
+    FOREIGN KEY (UPDATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_OFFPREP
+    ADD CONSTRAINT CK_OFFPREP_STATUS
+    CHECK (STATUS IN ('PENDING', 'COOKING', 'READY'))
+GO
+
+CREATE TRIGGER dbo.TR_CMS_OFFPREP_UPD
+ON dbo.CMS_OFFPREP
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_OFFPREP
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_OFFPREP, inserted
+        WHERE dbo.CMS_OFFPREP.CANTEENID = inserted.CANTEENID
+          AND dbo.CMS_OFFPREP.PREPDATE = inserted.PREPDATE
+          AND dbo.CMS_OFFPREP.MENUITEMID = inserted.MENUITEMID
+    END
+END
+GO
+
+PRINT 'OFFICIAL_REQUEST schema created successfully.'
+GO
+

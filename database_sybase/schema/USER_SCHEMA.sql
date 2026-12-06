@@ -1,0 +1,113 @@
+/* ============================================================
+   FILE    : USER_SCHEMA.sql
+   ENGINE  : SAP Sybase ASE 16.0 SP04+
+   MODULE  : User Identity
+   TABLES  : CMS_USER
+   ORDER   : Execute FIRST after 00_INIT_DATABASE.sql
+   NOTES   :
+   - LOGINID maps to cowaa.COMMON_MIS_LOGIN_TB.USER_ID (VARCHAR(7)
+     in COWAA, widened to VARCHAR(50) for LOCAL auth flexibility).
+   - ISACTIVE TINYINT(1) -> TINYINT (1=Active, 0=Inactive).
+   - AUTHPROV: 'COWAA' for enterprise users, 'LOCAL' for admin.
+   - EMAIL uniqueness enforced via non-unique index + trigger so
+     multiple NULL emails are permitted (MySQL parity).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.CMS_USER') IS NOT NULL
+    DROP TABLE dbo.CMS_USER
+GO
+
+CREATE TABLE dbo.CMS_USER (
+    USERID    INT          IDENTITY,
+    LOGINID   VARCHAR(50)  NOT NULL,
+    FULLNAME  VARCHAR(120) NOT NULL,
+    EMAIL     VARCHAR(120) NULL,
+    MOBILENO  VARCHAR(20)  NULL,
+    PWDHASH   VARCHAR(255) NULL,
+    AUTHPROV  VARCHAR(20)  DEFAULT 'LOCAL' NOT NULL,
+    AUTHID    VARCHAR(120) NULL,
+    ISACTIVE  TINYINT      DEFAULT 1 NOT NULL,
+    CREATEDBY INT          NULL,
+    CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
+    UPDATEDAT DATETIME     NULL,
+    PRIMARY KEY (USERID)
+)
+LOCK DATAROWS
+GO
+
+CREATE UNIQUE INDEX UQ_USER_LOGINID
+    ON dbo.CMS_USER (LOGINID)
+GO
+
+CREATE INDEX IX_USER_EMAIL
+    ON dbo.CMS_USER (EMAIL)
+GO
+
+CREATE INDEX IX_USER_CREATEDBY
+    ON dbo.CMS_USER (CREATEDBY)
+GO
+
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT FK_USER_CREATEDBY
+    FOREIGN KEY (CREATEDBY) REFERENCES dbo.CMS_USER(USERID)
+GO
+
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT CK_USER_PWD
+    CHECK (AUTHPROV <> 'LOCAL' OR PWDHASH IS NOT NULL)
+GO
+
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT CK_USER_ISACTIVE
+    CHECK (ISACTIVE IN (0, 1))
+GO
+
+CREATE TRIGGER dbo.TR_CMS_USER_EMAIL_UQ
+ON dbo.CMS_USER
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF EXISTS (
+        SELECT 1
+        FROM inserted
+        WHERE EMAIL IS NOT NULL
+        GROUP BY EMAIL
+        HAVING COUNT(*) > 1
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM inserted i, dbo.CMS_USER t
+        WHERE i.EMAIL IS NOT NULL
+          AND t.EMAIL = i.EMAIL
+          AND t.USERID <> i.USERID
+    )
+    BEGIN
+        RAISERROR 20001 'Duplicate non-NULL EMAIL violates uniqueness on dbo.CMS_USER.'
+        ROLLBACK TRANSACTION
+        RETURN
+    END
+END
+GO
+
+CREATE TRIGGER dbo.TR_CMS_USER_UPD
+ON dbo.CMS_USER
+FOR UPDATE
+AS
+BEGIN
+    IF @@ROWCOUNT = 0 RETURN
+    IF NOT UPDATE(UPDATEDAT)
+    BEGIN
+        UPDATE dbo.CMS_USER
+        SET UPDATEDAT = GETDATE()
+        FROM dbo.CMS_USER, inserted
+        WHERE dbo.CMS_USER.USERID = inserted.USERID
+    END
+END
+GO
+
+PRINT 'USER_SCHEMA created successfully.'
+GO

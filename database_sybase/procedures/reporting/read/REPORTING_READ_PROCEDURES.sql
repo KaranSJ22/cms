@@ -1,0 +1,626 @@
+/* ============================================================
+   REPORTING_READ_PROCEDURES.sql  —  Sybase ASE 16
+   Covers Serving Counter Lookups, Monthly Expenditures,
+   Booking History, Kitchen Summaries, and Payroll Recovery Reports
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+/* ============================================================
+   1. SERVING COUNTER LOOKUP
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSGETBOOKFORSERVING') IS NOT NULL DROP PROCEDURE dbo.CMSGETBOOKFORSERVING
+GO
+CREATE PROCEDURE dbo.CMSGETBOOKFORSERVING
+    @PLOGINID   VARCHAR(255) = NULL,
+    @PBOOKNO    VARCHAR(30)  = NULL,
+    @PCANTEENID INT          = NULL,
+    @PSERVICEID INT          = NULL
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    DECLARE @VBOOKID     INT
+    DECLARE @VCUSTOMERID INT
+
+    IF @PLOGINID IS NULL AND @PBOOKNO IS NULL
+    BEGIN
+        RAISERROR 20080 'Either Identifier/LOGINID or BOOKNO is required'
+        RETURN 1
+    END
+
+    IF @PBOOKNO IS NOT NULL
+    BEGIN
+        SELECT TOP 1 @VBOOKID = BOOKID
+        FROM   dbo.CMS_BOOKING
+        WHERE  BOOKNO = @PBOOKNO
+    END
+    ELSE
+    BEGIN
+        -- 1. Try resolving via CMS_ACCKEY (RFID / QR Card UID)
+        SELECT TOP 1 @VCUSTOMERID = AK.CUSTOMERID
+        FROM   dbo.CMS_ACCKEY AK
+        JOIN   dbo.CMS_STATUS STAK ON STAK.STATUSID = AK.STATUSID
+        WHERE  AK.KEYVALUE = LTRIM(RTRIM(@PLOGINID))
+          AND  STAK.STATUSCODE = 'ACT'
+          AND  (AK.EXPIRESAT IS NULL OR AK.EXPIRESAT > GETDATE())
+
+        -- 2. Fallback to CMS_USER.LOGINID
+        IF @VCUSTOMERID IS NULL
+        BEGIN
+            SELECT TOP 1 @VCUSTOMERID = C.CUSTOMERID
+            FROM   dbo.CMS_USER U
+            JOIN   dbo.CMS_CUSTOMER C ON C.USERID = U.USERID
+            WHERE  U.LOGINID = LTRIM(RTRIM(@PLOGINID))
+        END
+
+        -- 3. Fallback to direct numeric CUSTOMERID
+        IF @VCUSTOMERID IS NULL AND ISNUMERIC(@PLOGINID) = 1
+        BEGIN
+            SELECT TOP 1 @VCUSTOMERID = C.CUSTOMERID
+            FROM   dbo.CMS_CUSTOMER C
+            WHERE  C.CUSTOMERID = CONVERT(INT, @PLOGINID)
+        END
+
+        IF @VCUSTOMERID IS NOT NULL
+        BEGIN
+            -- Lookup today's booking for this customer (prioritizing CRT, with canteen/service scoping)
+            SELECT TOP 1 @VBOOKID = B.BOOKID
+            FROM   dbo.CMS_BOOKING B
+            JOIN   dbo.CMS_BOOKTYPE BT ON BT.BOOKTYPEID = B.BOOKTYPEID
+            JOIN   dbo.CMS_STATUS ST ON ST.STATUSID = B.STATUSID
+            LEFT JOIN dbo.CMS_BOOKITEM BI ON BI.BOOKID = B.BOOKID
+            LEFT JOIN dbo.CMS_DAYMENU DM ON DM.DAYMENUID = BI.DAYMENUID
+            LEFT JOIN dbo.CMS_DAYSLOT DS ON DS.DAYSLOTID = DM.DAYSLOTID
+            WHERE  B.CUSTOMERID = @VCUSTOMERID
+              AND  DATEDIFF(day, B.SERVICEDATE, GETDATE()) = 0
+              AND  ST.STATUSCODE IN ('CRT', 'SRV')
+              AND  (@PCANTEENID IS NULL OR DS.CANTEENID = @PCANTEENID)
+              AND  (@PSERVICEID IS NULL OR B.SERVICEID = @PSERVICEID)
+            ORDER BY (CASE WHEN ST.STATUSCODE = 'CRT' THEN 0 ELSE 1 END) ASC, B.BOOKID DESC
+        END
+    END
+
+    IF @VBOOKID IS NULL
+    BEGIN
+        RAISERROR 20081 'No active booking found'
+        RETURN 1
+    END
+
+    -- Single result set: booking header columns are repeated for each item.
+    SELECT
+        B.BOOKID,
+        B.BOOKNO,
+        BT.BOOKTYPECODE,
+        BT.BOOKTYPENAME,
+        B.CUSTOMERID,
+        CT.CTYPECODE,
+        C.DISPNAME    AS CUSTOMERNAME,
+        U.LOGINID,
+        B.SERVICEID,
+        S.SERVNAME,
+        B.SERVICEDATE,
+        B.STATUSID,
+        ST.STATUSCODE AS STATUSCODE,
+        B.TOTALITEMS,
+        B.TOTALQTY,
+        B.TOTALAMOUNT,
+        B.BOOKEDAT,
+        B.BOOKEDAT AS BOOKEDON,
+        B.SERVEDBY,
+        USRV.FULLNAME AS SERVEDBYNAME,
+        B.SERVEDAT,
+        B.SERVEDAT AS SERVEDON,
+        B.REMARKS,
+        BI.BOOKITEMID,
+        BI.DAYMENUID,
+        BI.MENUITEMID,
+        MI.MENUCODE,
+        MI.SHORTNAME,
+        MI.ITEMNAME,
+        BI.QTY,
+        BI.RATE,
+        BI.AMOUNT,
+        BI.STATUSID AS ITEMSTATUSID,
+        IST.STATUSCODE AS ITEMSTATUSCODE
+    FROM dbo.CMS_BOOKING  B
+    JOIN dbo.CMS_BOOKTYPE BT ON BT.BOOKTYPEID  = B.BOOKTYPEID
+    JOIN dbo.CMS_CUSTOMER C  ON C.CUSTOMERID   = B.CUSTOMERID
+    JOIN dbo.CMS_CUSTTYPE CT ON CT.CTYPEID     = C.CTYPEID
+    JOIN dbo.CMS_SERVICE  S  ON S.SERVICEID    = B.SERVICEID
+    JOIN dbo.CMS_STATUS   ST ON ST.STATUSID    = B.STATUSID
+    LEFT JOIN dbo.CMS_USER U ON U.USERID       = C.USERID
+    LEFT JOIN dbo.CMS_USER USRV ON USRV.USERID = B.SERVEDBY
+    LEFT JOIN dbo.CMS_BOOKITEM BI ON BI.BOOKID = B.BOOKID
+    LEFT JOIN dbo.CMS_MENUITEM MI ON MI.MENUITEMID = BI.MENUITEMID
+    LEFT JOIN dbo.CMS_STATUS IST ON IST.STATUSID = BI.STATUSID
+    WHERE B.BOOKID = @VBOOKID
+    ORDER BY BI.BOOKITEMID
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   2. MONTHLY EXPENDITURE
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSGETMONTHLYEXP') IS NOT NULL DROP PROCEDURE dbo.CMSGETMONTHLYEXP
+GO
+CREATE PROCEDURE dbo.CMSGETMONTHLYEXP
+    @PCUSTOMERID INT,
+    @PYEAR       INT,
+    @PMONTH      INT
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    IF @PCUSTOMERID IS NULL
+    BEGIN
+        RAISERROR 20082 'Customer ID is required'
+        RETURN 1
+    END
+    IF @PYEAR IS NULL OR @PMONTH IS NULL OR @PMONTH < 1 OR @PMONTH > 12
+    BEGIN
+        RAISERROR 20083 'Valid year and month (1-12) are required'
+        RETURN 1
+    END
+
+    SELECT
+        @PCUSTOMERID                                                             AS CUSTOMERID,
+        @PYEAR                                                                   AS EXPYEAR,
+        @PMONTH                                                                  AS EXPMONTH,
+        COALESCE(SUM(CASE WHEN ST.STATUSCODE IN ('SRV','NOS') THEN B.TOTALAMOUNT ELSE 0 END), 0) AS AMOUNTSPENT,
+        COALESCE(SUM(CASE WHEN ST.STATUSCODE = 'CRT'          THEN B.TOTALAMOUNT ELSE 0 END), 0) AS AMOUNTPENDING,
+        COALESCE(SUM(CASE WHEN ST.STATUSCODE IN ('SRV','NOS','CRT') THEN B.TOTALAMOUNT ELSE 0 END), 0) AS TOTALCOMMITTED,
+        COUNT(CASE WHEN ST.STATUSCODE IN ('SRV','NOS','CRT') THEN 1 END)              AS TOTALBOOKINGS
+    FROM dbo.CMS_BOOKING B
+    JOIN dbo.CMS_STATUS ST ON ST.STATUSID = B.STATUSID
+    WHERE B.CUSTOMERID        = @PCUSTOMERID
+      AND DATEPART(year, B.SERVICEDATE)  = @PYEAR
+      AND DATEPART(month, B.SERVICEDATE) = @PMONTH
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   3. BOOKING HISTORY
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSLISTBOOKHISTORY') IS NOT NULL DROP PROCEDURE dbo.CMSLISTBOOKHISTORY
+GO
+CREATE PROCEDURE dbo.CMSLISTBOOKHISTORY
+    @PCUSTOMERID INT,
+    @PSTARTDATE  DATETIME    = NULL,
+    @PENDDATE    DATETIME    = NULL,
+    @PSTATUSCODE VARCHAR(10) = NULL,
+    @PPAGE       INT         = 1,
+    @PPAGESIZE   INT         = 20
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    DECLARE @VOFFSET    INT
+    DECLARE @VTOTAL     INT
+    DECLARE @VSTATUSID  INT
+
+    IF @PCUSTOMERID IS NULL
+    BEGIN
+        RAISERROR 20084 'Customer ID is required'
+        RETURN 1
+    END
+
+    IF @PSTATUSCODE IS NOT NULL
+    BEGIN
+        SELECT @VSTATUSID = STATUSID FROM dbo.CMS_STATUS WHERE STATUSCODE = @PSTATUSCODE AND STATUSGRP = 'BOOKING'
+        IF @VSTATUSID IS NULL
+        BEGIN
+            RAISERROR 20085 'Invalid status code'
+            RETURN 1
+        END
+    END
+
+    -- Sanitise pagination inputs
+    IF @PPAGE IS NULL OR @PPAGE < 1
+        SELECT @PPAGE = 1
+    IF @PPAGESIZE IS NULL OR @PPAGESIZE < 1
+        SELECT @PPAGESIZE = 20
+    IF @PPAGESIZE > 100
+        SELECT @PPAGESIZE = 100
+
+    SELECT @VOFFSET = (@PPAGE - 1) * @PPAGESIZE
+
+    -- Count matching rows
+    SELECT @VTOTAL = COUNT(*)
+    FROM dbo.CMS_BOOKING B
+    WHERE B.CUSTOMERID = @PCUSTOMERID
+      AND (@PSTARTDATE IS NULL OR B.SERVICEDATE >= @PSTARTDATE)
+      AND (@PENDDATE   IS NULL OR B.SERVICEDATE <= @PENDDATE)
+      AND (@VSTATUSID  IS NULL OR B.STATUSID     = @VSTATUSID)
+
+    CREATE TABLE #PagedIds (
+        ROWNUM INT IDENTITY,
+        BOOKID INT
+    )
+
+    INSERT INTO #PagedIds (BOOKID)
+    SELECT B.BOOKID
+    FROM dbo.CMS_BOOKING B
+    WHERE B.CUSTOMERID = @PCUSTOMERID
+      AND (@PSTARTDATE IS NULL OR B.SERVICEDATE >= @PSTARTDATE)
+      AND (@PENDDATE   IS NULL OR B.SERVICEDATE <= @PENDDATE)
+      AND (@VSTATUSID  IS NULL OR B.STATUSID     = @VSTATUSID)
+    ORDER BY B.SERVICEDATE DESC, B.BOOKID DESC
+
+    SELECT
+        B.BOOKID,
+        B.BOOKNO,
+        BT.BOOKTYPECODE,
+        BK_CAN.CANTEENID,
+        BK_CAN.CANTEENNAME,
+        B.SERVICEID,
+        S.SERVNAME,
+        B.SERVICEDATE,
+        B.STATUSID,
+        ST.STATUSCODE AS STATUSCODE,
+        B.TOTALITEMS,
+        B.TOTALQTY,
+        B.TOTALAMOUNT,
+        B.BOOKEDAT,
+        B.BOOKEDAT AS BOOKEDON,
+        B.CANCELLEDAT,
+        B.CANCELLEDAT AS CANCELLEDON,
+        B.SERVEDAT,
+        B.SERVEDAT AS SERVEDON,
+        B.NOSHOWAT,
+        B.NOSHOWAT AS NOSHOWON,
+        @VTOTAL                                                     AS TOTALROWS,
+        @PPAGE                                                      AS CURRENTPAGE,
+        @PPAGESIZE                                                  AS PAGESIZE,
+        CONVERT(INT, CEILING(CONVERT(FLOAT, @VTOTAL) / @PPAGESIZE)) AS TOTALPAGES
+    FROM #PagedIds P
+    JOIN dbo.CMS_BOOKING  B  ON B.BOOKID      = P.BOOKID
+    JOIN dbo.CMS_BOOKTYPE BT ON BT.BOOKTYPEID = B.BOOKTYPEID
+    JOIN dbo.CMS_SERVICE  S  ON S.SERVICEID   = B.SERVICEID
+    JOIN dbo.CMS_STATUS   ST ON ST.STATUSID   = B.STATUSID
+    LEFT JOIN (
+        SELECT BI.BOOKID, DS.CANTEENID, C.CANTEENNAME
+        FROM dbo.CMS_BOOKITEM BI
+        JOIN dbo.CMS_DAYMENU DM ON DM.DAYMENUID = BI.DAYMENUID
+        JOIN dbo.CMS_DAYSLOT DS ON DS.DAYSLOTID = DM.DAYSLOTID
+        JOIN dbo.CMS_CANTEEN C  ON C.CANTEENID  = DS.CANTEENID
+        GROUP BY BI.BOOKID, DS.CANTEENID, C.CANTEENNAME
+    ) BK_CAN ON BK_CAN.BOOKID = B.BOOKID
+    WHERE P.ROWNUM > @VOFFSET AND P.ROWNUM <= (@VOFFSET + @PPAGESIZE)
+    ORDER BY P.ROWNUM ASC
+
+    DROP TABLE #PagedIds
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   4. KITCHEN PREPARATION SUMMARY
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSGETKITCHENSUMMARY') IS NOT NULL DROP PROCEDURE dbo.CMSGETKITCHENSUMMARY
+GO
+CREATE PROCEDURE dbo.CMSGETKITCHENSUMMARY
+    @PDAYSLOTID INT
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    -- Single result set: TOTALQTY is repeated for each customer-type breakdown row.
+    SELECT MI.MENUITEMID, MI.ITEMNAME, TOTALS.TOTALQTY,
+           CT.CTYPECODE, SUM(BI.QTY) AS CTYPEQTY
+    FROM dbo.CMS_BOOKITEM BI
+    JOIN dbo.CMS_DAYMENU DM ON DM.DAYMENUID = BI.DAYMENUID
+    JOIN dbo.CMS_BOOKING B ON B.BOOKID = BI.BOOKID
+    JOIN dbo.CMS_CUSTOMER C ON C.CUSTOMERID = B.CUSTOMERID
+    JOIN dbo.CMS_CUSTTYPE CT ON CT.CTYPEID = C.CTYPEID
+    JOIN dbo.CMS_STATUS B_ST ON B_ST.STATUSID = B.STATUSID
+    JOIN dbo.CMS_MENUITEM MI ON MI.MENUITEMID = BI.MENUITEMID
+    JOIN (
+        SELECT BI2.MENUITEMID, SUM(BI2.QTY) AS TOTALQTY
+        FROM dbo.CMS_BOOKITEM BI2
+        JOIN dbo.CMS_DAYMENU DM2 ON DM2.DAYMENUID = BI2.DAYMENUID
+        JOIN dbo.CMS_BOOKING B2 ON B2.BOOKID = BI2.BOOKID
+        JOIN dbo.CMS_STATUS ST2 ON ST2.STATUSID = B2.STATUSID
+        WHERE DM2.DAYSLOTID = @PDAYSLOTID
+          AND ST2.STATUSCODE IN ('CRT', 'SRV', 'NOS')
+        GROUP BY BI2.MENUITEMID
+    ) TOTALS ON TOTALS.MENUITEMID = MI.MENUITEMID
+    WHERE DM.DAYSLOTID = @PDAYSLOTID
+      AND B_ST.STATUSCODE IN ('CRT', 'SRV', 'NOS')
+    GROUP BY MI.MENUITEMID, MI.ITEMNAME, TOTALS.TOTALQTY, CT.CTYPECODE
+    ORDER BY MI.ITEMNAME, CT.CTYPECODE
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   5. MONTHLY PAYROLL RECOVERY REPORT
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSREPORTMONTHLYPAYROLL') IS NOT NULL DROP PROCEDURE dbo.CMSREPORTMONTHLYPAYROLL
+GO
+CREATE PROCEDURE dbo.CMSREPORTMONTHLYPAYROLL
+    @PSTARTDATE  DATETIME,
+    @PENDDATE    DATETIME,
+    @PCANTEENID  INT         = NULL,
+    @PCTYPECODE  VARCHAR(50) = NULL,
+    @PLOGINID    VARCHAR(50) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    SELECT 
+        c.CUSTOMERID,
+        u.USERID,
+        u.LOGINID,
+        u.FULLNAME,
+        ct.CTYPECODE,
+        CASE 
+            WHEN ct.CTYPECODE IN ('PRM', 'PERMEMP') THEN 'Permanent Employee'
+            WHEN ct.CTYPECODE IN ('OCE', 'OCEEMP') THEN 'Other Centre Employee'
+            ELSE ct.CTYPECODE
+        END AS CTYPENAME,
+        COALESCE(pe.EMPCODE, oe.EMPCODE, u.LOGINID) AS EMPCODE,
+        COALESCE(pe.DEPT, oe.DEPT, 'N/A') AS DEPT,
+        COALESCE(pe.DESIG, oe.DESIG, 'N/A') AS DESIG,
+        oe.CENTERNAME,
+        COUNT(DISTINCT b.SERVICEDATE) AS DAYS_BOOKED,
+        COUNT(DISTINCT b.BOOKID) AS TOTAL_BOOKINGS,
+        SUM(CASE WHEN b.STATUSID = 32 THEN 1 ELSE 0 END) AS SERVED_BOOKINGS,
+        SUM(CASE WHEN b.STATUSID = 34 THEN 1 ELSE 0 END) AS NOSHOW_BOOKINGS,
+        SUM(CASE WHEN b.STATUSID = 30 THEN 1 ELSE 0 END) AS CREATED_BOOKINGS,
+        COALESCE(SUM(b.TOTALAMOUNT), 0) AS TOTAL_AMOUNT,
+        CONVERT(VARCHAR(4000), '') AS CANTEENS_USED
+    INTO #MonthlyPayroll
+    FROM dbo.CMS_CUSTOMER c
+    INNER JOIN dbo.CMS_CUSTTYPE ct ON c.CTYPEID = ct.CTYPEID
+    INNER JOIN dbo.CMS_USER u ON c.USERID = u.USERID
+    LEFT JOIN dbo.CMS_PERMEMP pe ON c.CUSTOMERID = pe.CUSTOMERID
+    LEFT JOIN dbo.CMS_OCEEMP oe ON c.CUSTOMERID = oe.CUSTOMERID
+    INNER JOIN (
+        SELECT 
+            b_in.BOOKID,
+            b_in.CUSTOMERID,
+            b_in.SERVICEDATE,
+            b_in.STATUSID,
+            b_in.TOTALAMOUNT,
+            MIN(ds.CANTEENID) AS CANTEENID
+        FROM dbo.CMS_BOOKING b_in
+        INNER JOIN dbo.CMS_BOOKITEM bi ON b_in.BOOKID = bi.BOOKID
+        INNER JOIN dbo.CMS_DAYMENU dm ON bi.DAYMENUID = dm.DAYMENUID
+        INNER JOIN dbo.CMS_DAYSLOT ds ON dm.DAYSLOTID = ds.DAYSLOTID
+        WHERE b_in.STATUSID != 33
+          AND b_in.SERVICEDATE >= @PSTARTDATE
+          AND b_in.SERVICEDATE <= @PENDDATE
+          AND (@PCANTEENID IS NULL OR ds.CANTEENID = @PCANTEENID)
+        GROUP BY b_in.BOOKID, b_in.CUSTOMERID, b_in.SERVICEDATE, b_in.STATUSID, b_in.TOTALAMOUNT
+    ) b ON c.CUSTOMERID = b.CUSTOMERID
+    INNER JOIN dbo.CMS_CANTEEN can ON b.CANTEENID = can.CANTEENID
+    WHERE (
+            ((@PCTYPECODE IS NULL OR @PCTYPECODE = 'ALL') AND ct.CTYPECODE IN ('PRM', 'PERMEMP', 'OCE', 'OCEEMP'))
+            OR (@PCTYPECODE IN ('PRM', 'PERMEMP') AND ct.CTYPECODE IN ('PRM', 'PERMEMP'))
+            OR (@PCTYPECODE IN ('OCE', 'OCEEMP') AND ct.CTYPECODE IN ('OCE', 'OCEEMP'))
+            OR ct.CTYPECODE = @PCTYPECODE
+          )
+      AND (@PLOGINID IS NULL OR u.LOGINID LIKE '%' + LTRIM(RTRIM(@PLOGINID)) + '%')
+    GROUP BY 
+        c.CUSTOMERID, 
+        u.USERID, 
+        u.LOGINID, 
+        u.FULLNAME, 
+        ct.CTYPECODE, 
+        pe.EMPCODE, 
+        oe.EMPCODE, 
+        pe.DEPT, 
+        oe.DEPT, 
+        pe.DESIG, 
+        oe.DESIG, 
+        oe.CENTERNAME
+    DECLARE @VCUSTOMERID INT, @VCANTEENNAME VARCHAR(100), @VCANTEENS VARCHAR(4000)
+    DECLARE payroll_customer_cursor CURSOR FOR
+        SELECT CUSTOMERID FROM #MonthlyPayroll
+    DECLARE payroll_canteen_cursor CURSOR FOR
+        SELECT DISTINCT can.CANTEENNAME
+        FROM (
+            SELECT b_in.BOOKID, MIN(ds.CANTEENID) AS CANTEENID
+            FROM dbo.CMS_BOOKING b_in
+            JOIN dbo.CMS_BOOKITEM bi ON bi.BOOKID = b_in.BOOKID
+            JOIN dbo.CMS_DAYMENU dm ON dm.DAYMENUID = bi.DAYMENUID
+            JOIN dbo.CMS_DAYSLOT ds ON ds.DAYSLOTID = dm.DAYSLOTID
+            WHERE b_in.CUSTOMERID = @VCUSTOMERID
+              AND b_in.STATUSID != 33
+              AND b_in.SERVICEDATE >= @PSTARTDATE
+              AND b_in.SERVICEDATE <= @PENDDATE
+              AND (@PCANTEENID IS NULL OR ds.CANTEENID = @PCANTEENID)
+            GROUP BY b_in.BOOKID
+        ) b
+        JOIN dbo.CMS_CANTEEN can ON can.CANTEENID = b.CANTEENID
+        ORDER BY can.CANTEENNAME
+
+    OPEN payroll_customer_cursor
+    FETCH payroll_customer_cursor INTO @VCUSTOMERID
+    WHILE @@sqlstatus = 0
+    BEGIN
+        SELECT @VCANTEENS = ''
+        OPEN payroll_canteen_cursor
+        FETCH payroll_canteen_cursor INTO @VCANTEENNAME
+        WHILE @@sqlstatus = 0
+        BEGIN
+            IF @VCANTEENS = ''
+                SELECT @VCANTEENS = @VCANTEENNAME
+            ELSE
+                SELECT @VCANTEENS = @VCANTEENS + ', ' + @VCANTEENNAME
+            FETCH payroll_canteen_cursor INTO @VCANTEENNAME
+        END
+        CLOSE payroll_canteen_cursor
+
+        UPDATE #MonthlyPayroll
+        SET CANTEENS_USED = @VCANTEENS
+        WHERE CUSTOMERID = @VCUSTOMERID
+
+        FETCH payroll_customer_cursor INTO @VCUSTOMERID
+    END
+    CLOSE payroll_customer_cursor
+    DEALLOCATE CURSOR payroll_canteen_cursor
+    DEALLOCATE CURSOR payroll_customer_cursor
+
+    SELECT * FROM #MonthlyPayroll ORDER BY LOGINID ASC
+    DROP TABLE #MonthlyPayroll
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   6. EMPLOYEE PROFILE FOR SETTLEMENT
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSREPORTGETEMPLOYEEPROFILE') IS NOT NULL DROP PROCEDURE dbo.CMSREPORTGETEMPLOYEEPROFILE
+GO
+CREATE PROCEDURE dbo.CMSREPORTGETEMPLOYEEPROFILE
+    @PCUSTOMERID INT
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    SELECT TOP 1
+        c.CUSTOMERID,
+        u.USERID,
+        u.LOGINID,
+        u.FULLNAME,
+        ct.CTYPECODE,
+        COALESCE(pe.EMPCODE, oe.EMPCODE, u.LOGINID) AS EMPCODE,
+        COALESCE(pe.DEPT, oe.DEPT, 'N/A') AS DEPT,
+        COALESCE(pe.DESIG, oe.DESIG, 'N/A') AS DESIG,
+        oe.CENTERNAME
+    FROM dbo.CMS_CUSTOMER c
+    INNER JOIN dbo.CMS_CUSTTYPE ct ON c.CTYPEID = ct.CTYPEID
+    INNER JOIN dbo.CMS_USER u ON c.USERID = u.USERID
+    LEFT JOIN dbo.CMS_PERMEMP pe ON c.CUSTOMERID = pe.CUSTOMERID
+    LEFT JOIN dbo.CMS_OCEEMP oe ON c.CUSTOMERID = oe.CUSTOMERID
+    WHERE c.CUSTOMERID = @PCUSTOMERID
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   7. EMPLOYEE MONTHLY BOOKINGS
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSREPORTGETEMPLOYEEBOOKINGS') IS NOT NULL DROP PROCEDURE dbo.CMSREPORTGETEMPLOYEEBOOKINGS
+GO
+CREATE PROCEDURE dbo.CMSREPORTGETEMPLOYEEBOOKINGS
+    @PCUSTOMERID INT,
+    @PSTARTDATE  DATETIME,
+    @PENDDATE    DATETIME
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    SELECT 
+        b.BOOKID,
+        b.BOOKNO,
+        STUFF(STUFF(CONVERT(CHAR(8), b.SERVICEDATE, 112), 7, 0, '-'), 5, 0, '-') AS SERVICEDATE,
+        b.SERVICEID,
+        COALESCE(s.SERVNAME, 'Meal Service') AS SERVNAME,
+        b.STATUSID,
+        COALESCE(st.STATUSCODE, 'CRT') AS STATUSCODE,
+        COALESCE(st.STATUSNAME, 'Confirmed') AS STATUSNAME,
+        b.TOTALQTY,
+        b.TOTALAMOUNT,
+        b.BOOKEDAT,
+        b.BOOKEDAT AS BOOKEDON,
+        b.SERVEDAT,
+        b.SERVEDAT AS SERVEDON
+    FROM dbo.CMS_BOOKING b
+    LEFT JOIN dbo.CMS_SERVICE s ON b.SERVICEID = s.SERVICEID
+    LEFT JOIN dbo.CMS_STATUS st ON b.STATUSID = st.STATUSID
+    WHERE b.CUSTOMERID = @PCUSTOMERID
+      AND b.STATUSID != 33
+      AND b.SERVICEDATE >= @PSTARTDATE
+      AND b.SERVICEDATE <= @PENDDATE
+    ORDER BY b.SERVICEDATE DESC, b.BOOKID DESC
+
+    RETURN 0
+END
+GO
+
+
+/* ============================================================
+   8. BOOKING ITEMS WITH CANTEEN BREAKDOWN
+   ============================================================ */
+
+IF OBJECT_ID('dbo.CMSREPORTGETBOOKINGITEMS') IS NOT NULL DROP PROCEDURE dbo.CMSREPORTGETBOOKINGITEMS
+GO
+CREATE PROCEDURE dbo.CMSREPORTGETBOOKINGITEMS
+    @PBOOKIDS VARCHAR(8000)
+AS
+BEGIN
+    SET NOCOUNT ON
+
+    CREATE TABLE #TempBookIds (BOOKID INT)
+
+    DECLARE @CleanList VARCHAR(8000)
+    SELECT @CleanList = STR_REPLACE(STR_REPLACE(@PBOOKIDS, '[', NULL), ']', NULL)
+
+    DECLARE @Pos INT
+    DECLARE @Item VARCHAR(50)
+
+    WHILE CHARINDEX(',', @CleanList) > 0
+    BEGIN
+        SELECT @Pos = CHARINDEX(',', @CleanList)
+        SELECT @Item = LTRIM(RTRIM(SUBSTRING(@CleanList, 1, @Pos - 1)))
+        IF @Item <> '' AND ISNUMERIC(@Item) = 1
+        BEGIN
+            INSERT INTO #TempBookIds (BOOKID) VALUES (CONVERT(INT, @Item))
+        END
+        SELECT @CleanList = SUBSTRING(@CleanList, @Pos + 1, DATALENGTH(@CleanList))
+    END
+
+    IF LTRIM(RTRIM(@CleanList)) <> '' AND ISNUMERIC(@CleanList) = 1
+    BEGIN
+        INSERT INTO #TempBookIds (BOOKID) VALUES (CONVERT(INT, LTRIM(RTRIM(@CleanList))))
+    END
+
+    SELECT 
+        bi.BOOKID,
+        bi.BOOKITEMID,
+        COALESCE(mi.ITEMNAME, 'Dish Item') AS ITEMNAME,
+        mi.SHORTNAME,
+        mi.MENUCODE,
+        bi.QTY,
+        bi.RATE,
+        bi.AMOUNT,
+        can.CANTEENNAME,
+        can.CANTEENCODE
+    FROM #TempBookIds tb
+    JOIN dbo.CMS_BOOKITEM bi ON bi.BOOKID = tb.BOOKID
+    LEFT JOIN dbo.CMS_MENUITEM mi ON bi.MENUITEMID = mi.MENUITEMID
+    LEFT JOIN dbo.CMS_DAYMENU dm ON bi.DAYMENUID = dm.DAYMENUID
+    LEFT JOIN dbo.CMS_DAYSLOT ds ON dm.DAYSLOTID = ds.DAYSLOTID
+    LEFT JOIN dbo.CMS_CANTEEN can ON ds.CANTEENID = can.CANTEENID
+
+    DROP TABLE #TempBookIds
+
+    RETURN 0
+END
+GO
+

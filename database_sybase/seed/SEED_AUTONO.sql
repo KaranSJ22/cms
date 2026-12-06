@@ -1,0 +1,52 @@
+/* ============================================================
+   FILE    : SEED_AUTONO.sql
+   ENGINE  : SAP Sybase ASE 16
+   PURPOSE : Seeds auto-number sequences in dbo.CMS_AUTONOS.
+   NOTES   : Requires SEED_STATUS.sql (STATUSID = 10) first.
+             Idempotent (inserts only missing TBLNAME/DATAITEM pairs).
+   ============================================================ */
+
+USE CMS_DB
+GO
+
+IF OBJECT_ID('dbo.TMP_SEED_ONE_AUTONO') IS NOT NULL
+    DROP PROCEDURE dbo.TMP_SEED_ONE_AUTONO
+GO
+
+CREATE PROCEDURE dbo.TMP_SEED_ONE_AUTONO
+    @PTBLNAME    VARCHAR(50),
+    @PDATAITEM   VARCHAR(30),
+    @PITEMLEN    INT,
+    @PPREFIXCHAR VARCHAR(5)
+AS
+BEGIN
+    SET NOCOUNT ON
+    DECLARE @VTODAY DATETIME
+    SELECT @VTODAY = CONVERT(DATETIME, CONVERT(CHAR(8), GETDATE(), 112))
+
+    IF NOT EXISTS (
+        SELECT 1 FROM dbo.CMS_AUTONOS
+        WHERE TBLNAME = @PTBLNAME AND DATAITEM = @PDATAITEM
+    )
+    BEGIN
+        INSERT INTO dbo.CMS_AUTONOS (
+            TBLNAME, DATAITEM, ITEMLEN, PREFIXCHAR, LASTNO, LASTGENDATE, STATUSID
+        ) VALUES (
+            @PTBLNAME, @PDATAITEM, @PITEMLEN, @PPREFIXCHAR, 0, @VTODAY, 10
+        )
+    END
+END
+GO
+
+EXEC dbo.TMP_SEED_ONE_AUTONO 'CMS_DAYSLOT',    'SLOTNO',    15, 'SLT'
+EXEC dbo.TMP_SEED_ONE_AUTONO 'CMS_DAYMENU',    'DMENUNO',   15, 'DMN'
+EXEC dbo.TMP_SEED_ONE_AUTONO 'CMS_MENUITEM',   'MENUCODE',  15, 'ITM'
+EXEC dbo.TMP_SEED_ONE_AUTONO 'CMS_VISITOR',    'VISITORNO', 15, 'VIS'
+EXEC dbo.TMP_SEED_ONE_AUTONO 'CMS_WALLETTRAN', 'REFNO',     15, 'TXN'
+GO
+
+DROP PROCEDURE dbo.TMP_SEED_ONE_AUTONO
+GO
+
+PRINT 'SEED_AUTONO completed successfully.'
+GO
