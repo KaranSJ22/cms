@@ -24,10 +24,10 @@ COPY scripts/ ./scripts/
 COPY ecosystem.config.cjs ./
 COPY .env.example ./.env
 
-# 5. Create non-root system user and configure PM2 directories
+# 5. Create non-root system user and configure PM2 and log directories
 RUN groupadd -r cmsgroup && \
     useradd -r -g cmsgroup -m -d /home/cmsuser cmsuser && \
-    mkdir -p /home/cmsuser/.pm2 && \
+    mkdir -p /home/cmsuser/.pm2 /app/logs && \
     chown -R cmsuser:cmsgroup /home/cmsuser /app
 
 ENV PM2_HOME=/home/cmsuser/.pm2
