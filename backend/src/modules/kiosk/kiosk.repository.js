@@ -361,6 +361,7 @@ export const getBootstrapPackage = async (canteenId = 1, today = null) => {
     activeBookings: resultSets[5] || [],
     todayBookings: resultSets[6] || [],
     todayBookItems: resultSets[7] || [],
+    itemPrices: resultSets[8] || [],
   };
 };
 

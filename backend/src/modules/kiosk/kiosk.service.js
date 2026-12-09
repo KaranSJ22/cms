@@ -509,6 +509,7 @@ export const getBootstrapPackage = async (canteenId = 1, since = null) => {
     activeBookings: pkg.activeBookings,
     todayBookings: pkg.todayBookings,
     todayBookItems: pkg.todayBookItems,
+    itemPrices: pkg.itemPrices,
   };
 };
 

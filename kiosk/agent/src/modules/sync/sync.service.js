@@ -156,6 +156,7 @@ export const pullBootstrapPackage = async (force = false) => {
       wallets: data.wallets || [],
       daySlots: data.daySlots || [],
       menuItems: data.menuItems || [],
+      itemPrices: data.itemPrices || [],
       activeBookings: data.activeBookings || [],
       todayBookings: data.todayBookings || [],
       todayBookItems: data.todayBookItems || [],

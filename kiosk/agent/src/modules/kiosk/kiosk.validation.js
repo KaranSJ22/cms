@@ -16,5 +16,7 @@ export const nextDayMenuSchema = z.object({
   query: z.object({
     canteenId: z.coerce.number().optional(),
     serviceId: z.coerce.number().optional(),
+    ctypeCode: z.string().trim().min(1).max(20).optional(),
+    customerId: z.coerce.number().optional(),
   }),
 });

@@ -23,7 +23,9 @@ export const getNextDayServicesController = async (req, res, next) => {
 export const getNextDayMenuController = async (req, res, next) => {
   try {
     const serviceId = req.query.serviceId ? Number(req.query.serviceId) : null;
-    const result = KioskService.getNextDayMenu(serviceId);
+    const ctypeCode = req.query.ctypeCode ? String(req.query.ctypeCode).trim() : null;
+    const customerId = req.query.customerId ? Number(req.query.customerId) : null;
+    const result = KioskService.getNextDayMenu({ serviceId, ctypeCode, customerId });
     return sendSuccess(res, result, "Next day menu retrieved successfully");
   } catch (error) {
     next(error);

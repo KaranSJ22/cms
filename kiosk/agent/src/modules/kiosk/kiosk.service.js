@@ -219,16 +219,30 @@ export const getNextDayServices = () => {
 };
 
 /**
- * Returns tomorrow's menu grouped by service (cached in memory)
+ * Returns tomorrow's menu grouped by service (cached in memory per customer type)
  */
-export const getNextDayMenu = (serviceId = null) => {
+export const getNextDayMenu = (opts = null) => {
+  const {
+    serviceId = null,
+    ctypeCode = null,
+    customerId = null,
+  } = typeof opts === "object" && opts !== null ? opts : { serviceId: opts };
+
+  let resolvedCtype = ctypeCode ? String(ctypeCode).trim().toUpperCase() : null;
+  if (!resolvedCtype && customerId) {
+    const cust = KioskRepository.findCustomerByIdentifier(customerId);
+    if (cust?.ctype_code) {
+      resolvedCtype = String(cust.ctype_code).trim().toUpperCase();
+    }
+  }
+
   const tomorrow = getTomorrowIST();
-  const cacheKey = `${tomorrow}:${serviceId || "all"}`;
+  const cacheKey = `${tomorrow}:${serviceId || "all"}:${resolvedCtype || "DEFAULT"}`;
   if (menuCache.has(cacheKey)) {
     return menuCache.get(cacheKey);
   }
 
-  const items = KioskRepository.getNextDayMenuItems(tomorrow, serviceId);
+  const items = KioskRepository.getNextDayMenuItems(tomorrow, serviceId, resolvedCtype);
 
   const serviceMap = new Map();
   for (const item of items) {

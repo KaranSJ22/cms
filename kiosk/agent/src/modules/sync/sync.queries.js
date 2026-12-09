@@ -144,6 +144,19 @@ export const SYNC_QUERIES = {
       book_until = excluded.book_until
   `,
 
+  UPSERT_ITEM_PRICE: `
+    INSERT INTO cached_item_prices (day_menu_id, menu_item_id, ctype_code, price)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(day_menu_id, ctype_code) DO UPDATE SET
+      menu_item_id = excluded.menu_item_id,
+      price = excluded.price
+  `,
+
+  PRUNE_ORPHAN_ITEM_PRICES: `
+    DELETE FROM cached_item_prices
+    WHERE day_menu_id NOT IN (SELECT day_menu_id FROM cached_menu_items)
+  `,
+
   UPSERT_ACTIVE_PREBOOKING: `
     INSERT INTO cached_active_prebookings (customer_id, service_id, serv_date, book_id, token_no)
     VALUES (?, ?, ?, ?, ?)

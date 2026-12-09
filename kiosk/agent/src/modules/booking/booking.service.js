@@ -39,9 +39,10 @@ export const bookNextDay = async (data) => {
     );
   }
 
-  // 4. Resolve dishes and calculate total price
+  // 4. Resolve dishes and calculate total price (using customer's tier pricing)
   const formattedItems = [];
   let totalAmount = 0.0;
+  const menuDb = KioskRepository.getNextDayMenuItems(servDate, serviceId, customer.ctype_code);
 
   for (const rawItem of data.ITEMS || []) {
     const dayMenuId = Number(rawItem.dayMenuId || rawItem.DAYMENUID);
@@ -51,7 +52,6 @@ export const bookNextDay = async (data) => {
     if (qty < 1) continue;
 
     // Retrieve price from local cache
-    const menuDb = KioskRepository.getNextDayMenuItems(servDate, serviceId);
     const dish = menuDb.find((m) => m.day_menu_id === dayMenuId || m.menu_item_id === menuItemId);
 
     const rate = dish ? Number(dish.rate || 0) : 0.0;

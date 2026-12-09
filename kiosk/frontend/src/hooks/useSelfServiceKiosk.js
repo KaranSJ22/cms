@@ -189,7 +189,11 @@ export function useSelfServiceKiosk() {
     setSelectedService(service);
     setMenuLoading(true);
     try {
-      const res = await kioskApi.getNextDayMenu({ serviceId: service.serviceId });
+      const res = await kioskApi.getNextDayMenu({
+        serviceId: service.serviceId,
+        ctypeCode: employeeData?.customer?.customerTypeCode || undefined,
+        customerId: employeeData?.customer?.customerId || undefined,
+      });
       const payload = res.data?.DATA || res.data;
       const found = (payload.services || []).find((s) => s.serviceId === service.serviceId);
       setServiceMenu(found || { items: [] });

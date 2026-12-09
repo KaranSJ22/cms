@@ -51,6 +51,16 @@ CREATE TABLE IF NOT EXISTS cached_menu_items (
 );
 CREATE INDEX IF NOT EXISTS ix_menu_slot ON cached_menu_items(day_slot_id);
 
+-- 4b. Customer-Type Tier Pricing for Kiosk-Enabled Dishes
+CREATE TABLE IF NOT EXISTS cached_item_prices (
+    day_menu_id INTEGER NOT NULL,
+    menu_item_id INTEGER NOT NULL,
+    ctype_code TEXT NOT NULL COLLATE NOCASE,
+    price REAL NOT NULL DEFAULT 0.00,
+    PRIMARY KEY (day_menu_id, ctype_code)
+);
+CREATE INDEX IF NOT EXISTS ix_item_prices_ctype ON cached_item_prices(day_menu_id, ctype_code COLLATE NOCASE);
+
 -- 5. Active Pre-bookings (Prevents double-booking same slot offline)
 CREATE TABLE IF NOT EXISTS cached_active_prebookings (
     customer_id INTEGER NOT NULL,

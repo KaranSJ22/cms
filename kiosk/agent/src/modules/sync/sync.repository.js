@@ -168,6 +168,25 @@ const ingestMenuItems = (db, menuItems = []) => {
   }
 };
 
+const ingestItemPrices = (db, itemPrices = []) => {
+  if (itemPrices && itemPrices.length) {
+    const validMenuRows = db.prepare("SELECT day_menu_id FROM cached_menu_items").all();
+    const validMenuIds = new Set(validMenuRows.map((r) => r.day_menu_id));
+    const insertPrice = db.prepare(SYNC_QUERIES.UPSERT_ITEM_PRICE);
+
+    for (const p of itemPrices) {
+      const dayMenuId = Number(p.DAYMENUID || p.dayMenuId);
+      const menuItemId = Number(p.MENUITEMID || p.menuItemId);
+      const ctypeCode = String(p.CTYPECODE || p.ctypeCode || "").trim().toUpperCase();
+      if (!dayMenuId || !ctypeCode || !validMenuIds.has(dayMenuId)) continue;
+
+      insertPrice.run(dayMenuId, menuItemId, ctypeCode, Number(p.PRICE ?? p.price ?? 0));
+    }
+  }
+
+  db.prepare(SYNC_QUERIES.PRUNE_ORPHAN_ITEM_PRICES).run();
+};
+
 const ingestActivePrebookings = (db, activeBookings = []) => {
   const insertActive = db.prepare(SYNC_QUERIES.UPSERT_ACTIVE_PREBOOKING);
   for (const b of activeBookings) {
@@ -237,6 +256,7 @@ export const upsertDownlinkSnapshot = ({
   wallets = [],
   daySlots = [],
   menuItems = [],
+  itemPrices = [],
   activeBookings = [],
   todayBookings = [],
   todayBookItems = [],
@@ -247,6 +267,7 @@ export const upsertDownlinkSnapshot = ({
     ingestWallets(db, wallets);
     ingestDaySlots(db, daySlots, canteenId);
     ingestMenuItems(db, menuItems);
+    ingestItemPrices(db, itemPrices);
     ingestActivePrebookings(db, activeBookings);
     ingestTodayManifest(db, todayBookings, todayBookItems);
   });

@@ -56,10 +56,11 @@ export const getNextDaySlots = (servDate) => {
 /**
  * Gets tomorrow's dishes grouped by service for the terminal's configured canteen
  */
-export const getNextDayMenuItems = (servDate, serviceId = null) => {
+export const getNextDayMenuItems = (servDate, serviceId = null, ctypeCode = null) => {
   const db = getDb();
   let query = KIOSK_QUERIES.GET_NEXT_DAY_MENU_ITEMS;
-  const params = [servDate, Number(env.CANTEEN_ID || 1)];
+  const normalizedCtype = ctypeCode ? String(ctypeCode).trim().toUpperCase() : "";
+  const params = [normalizedCtype, servDate, Number(env.CANTEEN_ID || 1)];
 
   if (serviceId) {
     query += " AND cds.service_id = ?";

@@ -68,11 +68,17 @@ export const KIOSK_QUERIES = {
     ORDER BY cds.start_time ASC
   `,
 
-  // Base query for dishes for upcoming date & canteen
+  // Base query for dishes for upcoming date & canteen (resolving customer-type tier pricing)
   GET_NEXT_DAY_MENU_ITEMS: `
-    SELECT cmi.*, cds.service_id, cds.service_name, cds.start_time, cds.end_time
+    SELECT cmi.day_menu_id, cmi.day_slot_id, cmi.menu_item_id, cmi.item_name,
+           COALESCE(cip.price, cmi.rate) AS rate,
+           cmi.is_base, cmi.is_special, cmi.max_qty, cmi.book_until,
+           cds.service_id, cds.service_name, cds.start_time, cds.end_time
     FROM cached_menu_items cmi
     JOIN cached_day_slots cds ON cds.day_slot_id = cmi.day_slot_id
+    LEFT JOIN cached_item_prices cip
+      ON cip.day_menu_id = cmi.day_menu_id
+     AND cip.ctype_code = ?
     WHERE cds.serv_date = ? AND cds.canteen_id = ?
   `,
 
