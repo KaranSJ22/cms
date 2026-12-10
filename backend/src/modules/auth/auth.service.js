@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
 import { env } from "../../config/env.js";
-import { findLoginInfoByLoginId, findLoginInfoByRfid } from "./auth.repository.js";
+import { findLoginInfoByLoginId, findLoginInfoByRfid, updateUserDefaultCanteen } from "./auth.repository.js";
 import { decryptToken } from "../../utils/ssoCrypto.js";
 import { UnauthorizedError } from "../../common/errors/appError.js";
 
@@ -138,6 +138,22 @@ export const rfidLoginUser = async ({ rfidUid }) => {
 
   if (user.ISACTIVE !== undefined && Number(user.ISACTIVE) === 0) {
     throw new UnauthorizedError("User account is inactive");
+  }
+
+  return generateLoginResponse(user, CONSUMERROLES, CANTEENROLES);
+};
+
+export const changeUserDefaultCanteen = async (userId, loginId, canteenId) => {
+  await updateUserDefaultCanteen(userId, canteenId);
+
+  const {
+    USER: user,
+    CONSUMERROLES,
+    CANTEENROLES,
+  } = await findLoginInfoByLoginId(loginId);
+
+  if (!user) {
+    throw new UnauthorizedError("User not found");
   }
 
   return generateLoginResponse(user, CONSUMERROLES, CANTEENROLES);

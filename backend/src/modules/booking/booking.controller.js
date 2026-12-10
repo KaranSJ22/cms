@@ -170,3 +170,11 @@ export const getWeeklyPublishedMenuController = asyncHandler(async (req, res) =>
   return sendSuccess(res, result, "Weekly published menu retrieved successfully");
 });
 
+export const getBookingPrintReportController = asyncHandler(async (req, res) => {
+  const result = await bookingService.getBookingPrintReport(
+    req.validated.query,
+    req.user
+  );
+  return sendSuccess(res, result, "Booking print report generated successfully");
+});
+

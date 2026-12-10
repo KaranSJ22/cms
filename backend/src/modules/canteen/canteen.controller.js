@@ -34,6 +34,12 @@ export const deactivateCanteenController = asyncHandler(async (req, res) => {
   return sendSuccess(res, canteen, "Canteen facility deactivated successfully");
 });
 
+export const activateCanteenController = asyncHandler(async (req, res) => {
+  const canteenId = Number(req.params.id);
+  const canteen = await CanteenService.activateCanteen(canteenId);
+  return sendSuccess(res, canteen, "Canteen facility activated successfully");
+});
+
 export const listCentersController = asyncHandler(async (req, res) => {
   const centers = await CanteenService.listCenters();
   return sendSuccess(res, centers, "Campus centers retrieved successfully");

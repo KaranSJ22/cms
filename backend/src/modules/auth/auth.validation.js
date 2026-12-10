@@ -25,3 +25,9 @@ export const rfidLoginSchema = z.object({
     rfidUid: z.string().trim().min(1).max(100),
   }),
 });
+
+export const updateDefaultCanteenSchema = z.object({
+  body: z.object({
+    CANTEENID: z.coerce.number().int().positive("Valid Canteen ID is required"),
+  }),
+});

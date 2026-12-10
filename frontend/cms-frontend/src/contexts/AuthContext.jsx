@@ -147,6 +147,25 @@ export function AuthProvider({ children }) {
     return res.data.DATA
   }
 
+  /** Persist updated personal default canteen to DB + refresh session */
+  async function updateDefaultCanteen(canteenId) {
+    const res = await api.put('/auth/default-canteen', { CANTEENID: Number(canteenId) })
+    const data = res.data?.DATA
+    if (data) {
+      const { TOKEN, USER: userData, CUSTOMER: customerData } = data
+      setToken(TOKEN)
+      setUser(userData)
+      setCustomer(customerData ?? null)
+      localStorage.setItem(config.TOKEN_KEY, TOKEN)
+      localStorage.setItem(config.USER_KEY, JSON.stringify({ USER: userData, CUSTOMER: customerData }))
+      // Also update activeCanteenId if user doesn't have operational canteen-role pinning
+      if (!(userData?.CANTEENROLES?.length > 0)) {
+        setActiveCanteenId(Number(canteenId))
+      }
+    }
+    return data
+  }
+
   /** Clear session */
   function logout() {
     setUser(null)
@@ -169,6 +188,7 @@ export function AuthProvider({ children }) {
       activeCanteenId: activeCanteenId || activeCanteen?.CANTEENID || customer?.DEFAULTCANTEENID || user?.DEFAULTCANTEENID || null,
       activeCanteen,
       setActiveCanteenId,
+      updateDefaultCanteen,
       loading,
       error,
       setError,

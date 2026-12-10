@@ -165,7 +165,7 @@ export const managerActionSchema = z
 
 export const levelMappingSchema = z.object({
   body: z.object({
-    EMPLEVEL: z.coerce.number().int().positive("Valid employee level number required"),
+    EMPLEVEL: z.string().trim().min(1, "Valid employee level code required").max(4, "Employee level code cannot exceed 4 characters").transform((v) => v.toUpperCase()),
     APPRLVL: z.enum(["L1", "L2"], {
       errorMap: () => ({ message: "Classification must be L1 or L2" }),
     }),

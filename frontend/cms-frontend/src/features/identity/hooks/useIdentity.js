@@ -13,7 +13,7 @@ export function useIdentity() {
       return { success: true, data };
     } catch (err) {
       setLoading(false);
-      const errMsg = err.response?.data?.message || err.message || 'An error occurred';
+      const errMsg = err.response?.data?.MESSAGE || err.response?.data?.message || err.message || 'An error occurred';
       setError(errMsg);
       return { success: false, error: errMsg };
     }
@@ -34,7 +34,7 @@ export function useFetchData(fetchFn) {
       const result = await fetchFn();
       setData(result.data || result);
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Error fetching data');
+      setError(err.response?.data?.MESSAGE || err.response?.data?.message || err.message || 'Error fetching data');
     } finally {
       setLoading(false);
     }
@@ -47,7 +47,7 @@ export function useFetchData(fetchFn) {
         const result = await fetchFn();
         if (!ignore) setData(result.data || result);
       } catch (err) {
-        if (!ignore) setError(err.response?.data?.message || err.message || 'Error fetching data');
+        if (!ignore) setError(err.response?.data?.MESSAGE || err.response?.data?.message || err.message || 'Error fetching data');
       } finally {
         if (!ignore) setLoading(false);
       }

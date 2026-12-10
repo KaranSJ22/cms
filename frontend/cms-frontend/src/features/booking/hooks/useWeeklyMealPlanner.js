@@ -25,6 +25,7 @@ export function useWeeklyMealPlanner() {
 
   const [canteens, setCanteens] = useState([]);
   const [selectedCanteen, setSelectedCanteen] = useState('');
+  const [syncedPreferredId, setSyncedPreferredId] = useState(null);
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState(null);
   const [activeItemDescription, setActiveItemDescription] = useState(null);
@@ -101,9 +102,10 @@ export function useWeeklyMealPlanner() {
         ]);
         setCanteens(canteenData || []);
         if (canteenData && canteenData.length > 0) {
-          const preferredId = activeCanteenId || customer?.DEFAULTCANTEENID || user?.DEFAULTCANTEENID;
+          const preferredId = user?.DEFAULTCANTEENID || customer?.DEFAULTCANTEENID || activeCanteenId;
           const matched = preferredId ? canteenData.find((c) => c.CANTEENID === Number(preferredId)) : null;
           setSelectedCanteen((prev) => prev || (matched ? matched.CANTEENID : canteenData[0].CANTEENID));
+          if (preferredId) setSyncedPreferredId(Number(preferredId));
         }
         const activeSrvs = (serviceData || []).filter(
           (s) => s.STATUSCODE === 'ACT' || !s.STATUSCODE
@@ -119,20 +121,23 @@ export function useWeeklyMealPlanner() {
     loadInitialData();
   }, []);
 
-  // 1a. Ensure default canteen is selected reactively if not explicitly chosen by user
+  // 1a. Initialize or update selected canteen when user's saved default canteen changes,
+  //     without overwriting manual local selections for one-off cross-canteen bookings.
   useEffect(() => {
     if (canteens && canteens.length > 0) {
-      const preferredId = activeCanteenId || customer?.DEFAULTCANTEENID || user?.DEFAULTCANTEENID;
-      if (preferredId) {
+      const preferredId = user?.DEFAULTCANTEENID || customer?.DEFAULTCANTEENID || activeCanteenId;
+      if (preferredId && Number(preferredId) !== Number(syncedPreferredId)) {
         const matched = canteens.find((c) => c.CANTEENID === Number(preferredId));
-        if (matched && (!selectedCanteen || !canteens.some((c) => c.CANTEENID === Number(selectedCanteen)))) {
+        if (matched) {
           setSelectedCanteen(matched.CANTEENID);
+          setSyncedPreferredId(Number(preferredId));
         }
-      } else if (!selectedCanteen) {
-        setSelectedCanteen(canteens[0].CANTEENID);
+      } else if (!selectedCanteen || !canteens.some((c) => c.CANTEENID === Number(selectedCanteen))) {
+        const matched = preferredId ? canteens.find((c) => c.CANTEENID === Number(preferredId)) : null;
+        setSelectedCanteen(matched ? matched.CANTEENID : canteens[0].CANTEENID);
       }
     }
-  }, [activeCanteenId, customer?.DEFAULTCANTEENID, user?.DEFAULTCANTEENID, canteens, selectedCanteen]);
+  }, [activeCanteenId, customer?.DEFAULTCANTEENID, user?.DEFAULTCANTEENID, canteens, selectedCanteen, syncedPreferredId]);
 
   // 1b. Derive list of available services dynamically from services API and menuData
   const availableServices = useMemo(() => {

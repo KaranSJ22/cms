@@ -12,6 +12,7 @@ import {
 } from "./daymenu.repository.js";
 import { ROLES, canAccessCanteen } from "../../utils/roles.js";
 import { BadRequestError, ForbiddenError } from "../../common/errors/appError.js";
+import { getTodayIST, addDaysIST } from "../../utils/dateTime.js";
 
 // Canonical Status & Approval State IDs (matching CMS_STATUS)
 const STATUS_ACTIVE = 10;
@@ -108,14 +109,17 @@ export const bulkCreateDayMenu = async (payload, userOrId) => {
     throw new BadRequestError("At least one day must have menu items configured");
   }
 
-  // Ensure at least one day today or in the future has menu items configured
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const startDt = new Date(STARTDATE);
+  // Ensure at least one day today or in the future has menu items configured (in IST)
+  const todayStr = getTodayIST();
   const hasValidFutureItems = DAYS.some((d) => {
     if (!d.ITEMS || d.ITEMS.length === 0) return false;
-    const targetDate = new Date(startDt);
-    targetDate.setDate(targetDate.getDate() + Number(d.DAYINDEX || 0));
-    const targetDateStr = targetDate.toISOString().slice(0, 10);
+    const targetDateStr = addDaysIST
+      ? addDaysIST(STARTDATE, Number(d.DAYINDEX || 0))
+      : (() => {
+          const [y, m, day] = String(STARTDATE).split("-").map(Number);
+          const dt = new Date(Date.UTC(y, m - 1, day + Number(d.DAYINDEX || 0)));
+          return dt.toISOString().slice(0, 10);
+        })();
     return targetDateStr >= todayStr;
   });
 

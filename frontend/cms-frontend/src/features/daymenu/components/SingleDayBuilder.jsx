@@ -123,9 +123,9 @@ export default function SingleDayBuilder({
   const getItemsToSave = () => {
     if (!resolvedSlot) return [];
     
-    const slotDateStr = resolvedSlot.SERVDATE.substring(0, 10);
-    const startHour = resolvedSlot.STARTTIME ? resolvedSlot.STARTTIME.substring(0, 5) : "00:00";
-    const bookingDeadline = new Date(`${slotDateStr}T${startHour}:00`).toISOString();
+    const slotDateStr = (resolvedSlot.SERVDATE || resolvedSlot.SERVICEDATE || "").substring(0, 10);
+    const startHour = resolvedSlot.STARTTIME ? resolvedSlot.STARTTIME.substring(0, 5) : "08:00";
+    const bookingDeadline = `${slotDateStr} ${startHour}:00`;
 
     return Object.keys(selectionState)
       .filter(id => selectionState[id].selected)

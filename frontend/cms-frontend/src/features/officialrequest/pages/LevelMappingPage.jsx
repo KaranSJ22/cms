@@ -38,19 +38,20 @@ export default function LevelMappingPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!empLevel) return;
+    const cleanLevel = empLevel.trim().toUpperCase();
+    if (!cleanLevel) return;
 
     try {
       setSubmitting(true);
       setFeedback(null);
       await saveLevelMapping({
-        EMPLEVEL: Number(empLevel),
+        EMPLEVEL: cleanLevel,
         APPRLVL: apprLvl,
         ISACTIVE: 1,
       });
       setFeedback({
         type: "success",
-        message: `Level ${empLevel} successfully mapped to ${apprLvl}.`,
+        message: `Level ${cleanLevel} successfully mapped to ${apprLvl}.`,
       });
       setEmpLevel("");
       loadMappings();
@@ -58,6 +59,31 @@ export default function LevelMappingPage() {
       setFeedback({
         type: "error",
         message: err.response?.data?.MESSAGE || err.message || "Failed to save mapping",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSwitchTier = async (mapping) => {
+    const nextTier = mapping.APPRLVL === "L1" ? "L2" : "L1";
+    try {
+      setSubmitting(true);
+      setFeedback(null);
+      await saveLevelMapping({
+        EMPLEVEL: String(mapping.EMPLEVEL).trim().toUpperCase(),
+        APPRLVL: nextTier,
+        ISACTIVE: 1,
+      });
+      setFeedback({
+        type: "success",
+        message: `Moved level ${mapping.EMPLEVEL} from ${mapping.APPRLVL} to ${nextTier}.`,
+      });
+      await loadMappings();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: err.response?.data?.MESSAGE || err.message || "Failed to switch tier",
       });
     } finally {
       setSubmitting(false);
@@ -171,19 +197,19 @@ export default function LevelMappingPage() {
             <form onSubmit={handleSave} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold font-grotesk text-slate-700 mb-1">
-                  Employee LEVEL Value (Integer) *
+                  Employee LEVEL Code (Up to 4 chars) *
                 </label>
                 <input
-                  type="number"
-                  min="1"
-                  placeholder="e.g. 13, 14, 15"
+                  type="text"
+                  maxLength={4}
+                  placeholder="e.g. SC, SD, SB01"
                   value={empLevel}
-                  onChange={(e) => setEmpLevel(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-colors"
+                  onChange={(e) => setEmpLevel(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-md text-slate-900 font-mono uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-colors"
                   required
                 />
                 <span className="text-[11px] text-slate-500 mt-1 block">
-                  Matches the numerical LEVEL stored on permanent employee records.
+                  Matches the alphanumeric LEVEL code stored on permanent employee records.
                 </span>
               </div>
 
@@ -271,11 +297,10 @@ export default function LevelMappingPage() {
                         </td>
                         <td className="py-3 px-4 text-right">
                           <button
-                            onClick={() => {
-                              setEmpLevel(m.EMPLEVEL);
-                              setApprLvl(m.APPRLVL === "L1" ? "L2" : "L1");
-                            }}
-                            className="px-2.5 py-1 text-xs font-semibold font-grotesk bg-white hover:bg-slate-50 text-slate-700 rounded border border-slate-300 transition-colors shadow-2xs cursor-pointer"
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleSwitchTier(m)}
+                            className="px-2.5 py-1 text-xs font-semibold font-grotesk bg-white hover:bg-slate-50 text-slate-700 rounded border border-slate-300 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
                           >
                             Switch Tier
                           </button>

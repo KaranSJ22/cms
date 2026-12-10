@@ -1,4 +1,4 @@
-import { NotFoundError } from "../../common/errors/appError.js";
+import { BadRequestError, NotFoundError } from "../../common/errors/appError.js";
 import * as CanteenRepository from "./canteen.repository.js";
 
 export const getCanteens = async (filters = {}) => {
@@ -14,8 +14,21 @@ export const getCanteenById = async (canteenId) => {
 };
 
 export const createCanteen = async (canteenData, userId) => {
+  let effectiveCenterId = canteenData.CENTERID ? Number(canteenData.CENTERID) : null;
+  if (!effectiveCenterId) {
+    const centers = await CanteenRepository.listCenters();
+    const activeCenter =
+      centers.find((c) => Number(c.STATUSID) === 10 || c.STATUSCODE === "ACT") ||
+      centers[0];
+    if (!activeCenter) {
+      throw new BadRequestError("No active campus center configured in database");
+    }
+    effectiveCenterId = Number(activeCenter.CENTERID);
+  }
+
   const result = await CanteenRepository.createCanteen({
     ...canteenData,
+    CENTERID: effectiveCenterId,
     USERID: userId,
   });
   return await getCanteenById(result.CANTEENID);
@@ -31,6 +44,11 @@ export const updateCanteen = async (canteenId, updateData) => {
 
 export const deactivateCanteen = async (canteenId) => {
   await CanteenRepository.deactivateCanteen(canteenId);
+  return await getCanteenById(canteenId);
+};
+
+export const activateCanteen = async (canteenId) => {
+  await CanteenRepository.activateCanteen(canteenId);
   return await getCanteenById(canteenId);
 };
 

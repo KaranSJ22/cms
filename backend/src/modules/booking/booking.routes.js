@@ -21,6 +21,7 @@ import {
   resolveBookingController,
   createWeeklyBookingBatchController,
   getWeeklyPublishedMenuController,
+  getBookingPrintReportController,
 } from "./booking.controller.js";
 import {
   getActiveBookingSchema,
@@ -38,6 +39,7 @@ import {
   getKitchenPrepSchema,
   createWeeklyBookingBatchSchema,
   getWeeklyPublishedMenuSchema,
+  getBookingPrintReportSchema,
 } from "./booking.validation.js";
 
 const router = express.Router();
@@ -75,6 +77,14 @@ router.get(
   authorizeAnyCanteenRole("CNTMGR", "CNTSTF", "CNTAST"),
   validate(getKitchenPrepSchema),
   getKitchenPrepController
+);
+
+router.get(
+  "/print-report",
+  authenticate,
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
+  validate(getBookingPrintReportSchema),
+  getBookingPrintReportController
 );
 
 // Resolve booking for serving counter lookup

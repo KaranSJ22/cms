@@ -147,23 +147,23 @@ ON DUPLICATE KEY UPDATE USERID = VALUES(USERID), CTYPEID = VALUES(CTYPEID), DISP
 
 -- Permanent Employees (with Employee Levels for Official Request approval workflow)
 INSERT INTO CMS_PERMEMP (CUSTOMERID, EMPCODE, DEPT, DESIG, EMPLEVEL) VALUES 
-(1, 'P001', 'Propulsion', 'Engineer SE', 13),
-(2, 'P002', 'Propulsion', 'Engineer SD', 14),
-(3, 'P003', 'Avionics', 'Scientist SC', 15),
-(4, 'P004', 'Avionics', 'Technician B', 11),
-(5, 'P005', 'Admin', 'Admin Officer', 14),
-(6, 'P006', 'Accounts', 'Accounts Officer', 14),
-(7, 'P007', 'Directorate', 'Director', 18)
+(1, 'P001', 'Propulsion', 'Engineer SE', 'SE'),
+(2, 'P002', 'Propulsion', 'Engineer SD', 'SD'),
+(3, 'P003', 'Avionics', 'Scientist SC', 'SC'),
+(4, 'P004', 'Avionics', 'Technician B', 'SB01'),
+(5, 'P005', 'Admin', 'Admin Officer', 'SD'),
+(6, 'P006', 'Accounts', 'Accounts Officer', 'SD'),
+(7, 'P007', 'Directorate', 'Director', 'SG')
 ON DUPLICATE KEY UPDATE EMPCODE = VALUES(EMPCODE), DEPT = VALUES(DEPT), DESIG = VALUES(DESIG), EMPLEVEL = VALUES(EMPLEVEL);
 
--- Level Approver Tier Mapping (Levels 13, 14 -> L1; 15, 16, 17, 18 -> L2)
+-- Level Approver Tier Mapping (SB01, SC, SD -> L1; SE, SF, SG -> L2)
 INSERT INTO CMS_LVLMAP (EMPLEVEL, APPRLVL, ISACTIVE) VALUES 
-(13, 'L1', 1),
-(14, 'L1', 1),
-(15, 'L2', 1),
-(16, 'L2', 1),
-(17, 'L2', 1),
-(18, 'L2', 1)
+('SB01', 'L1', 1),
+('SC', 'L1', 1),
+('SD', 'L1', 1),
+('SE', 'L2', 1),
+('SF', 'L2', 1),
+('SG', 'L2', 1)
 ON DUPLICATE KEY UPDATE APPRLVL = VALUES(APPRLVL), ISACTIVE = VALUES(ISACTIVE);
 
 -- Contract Employees

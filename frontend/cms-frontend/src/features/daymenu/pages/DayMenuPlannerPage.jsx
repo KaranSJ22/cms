@@ -459,12 +459,14 @@ export default function DayMenuPlannerPage() {
       // Step 2: Save menu items
       const saveSuccess = await replaceMenuItems(slotId, itemsToSave);
       if (saveSuccess) {
-        // Only submit and approve if it's draft, rejected, or newly created
+        // Submit + approve for brand new/draft/rejected slots, or approve directly if pending ('PEN')
         if (isBrandNew || slotStatus === 'DRF' || slotStatus === 'REJ') {
           const submitSuccess = await submitMenu(slotId);
           if (submitSuccess) {
             await approveMenu(slotId, "Direct approval on save and publish");
           }
+        } else if (slotStatus === 'PEN') {
+          await approveMenu(slotId, "Approved and published by Manager");
         }
         await fetchDayMenuWorkspace(slotId);
         const updatedSlot = await getDaySlot(slotId);

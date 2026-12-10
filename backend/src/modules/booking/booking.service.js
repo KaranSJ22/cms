@@ -1,8 +1,8 @@
 import * as bookingRepository from "./booking.repository.js";
 import * as daymenuService from "../daymenu/daymenu.service.js";
 import { BadRequestError, NotFoundError, ForbiddenError } from "../../common/errors/appError.js";
-import { isPastCutoff, toMySQLDate } from "../../utils/dateTime.js";
-import { isSysAdmin, hasAnyCanteenRole, getUserCanteenIds } from "../../utils/roles.js";
+import { isPastCutoff, toMySQLDate, getTodayIST } from "../../utils/dateTime.js";
+import { isSysAdmin, hasAnyCanteenRole, getUserCanteenIds, canAccessCanteen } from "../../utils/roles.js";
 /**
  * Finds an active pre-booking (STATUSID = 30 'CRT') for a customer in a specific canteen + service + serving date.
  */
@@ -665,5 +665,59 @@ export const getWeeklyPublishedMenu = async ({ canteenId, startDate, endDate }, 
     daysMap,
     existingBookings,
     services,
+  };
+};
+
+export const getBookingPrintReport = async (query, user) => {
+  const canteenId = Number(query.canteenId);
+  if (!canAccessCanteen(user, canteenId, ["CNTMGR", "CNTAST", "CNTSTF"])) {
+    throw new ForbiddenError("You do not have access to print reports for this canteen.");
+  }
+
+  const today = getTodayIST();
+  const effectiveFrom = query.fromDate || query.date || today;
+  const effectiveTo = query.toDate || effectiveFrom;
+  if (effectiveTo < effectiveFrom) {
+    throw new BadRequestError("toDate cannot be earlier than fromDate.");
+  }
+
+  const statusCodes = query.statusCodes || "CRT";
+  const { meta, rows } = await bookingRepository.getBookingPrintReport({
+    canteenId,
+    serviceId: query.serviceId ? Number(query.serviceId) : null,
+    fromDate: effectiveFrom,
+    toDate: effectiveTo,
+    statusCodes,
+  });
+
+  if (!meta) {
+    throw new NotFoundError("Canteen facility not found");
+  }
+
+  return {
+    META: {
+      CANTEENID: meta.CANTEENID,
+      CANTEENNAME: meta.CANTEENNAME,
+      LOCATION: meta.LOCATION || meta.CANTEENNAME,
+      SERVICEID: meta.SERVICEID ? Number(meta.SERVICEID) : null,
+      SERVNAME: meta.SERVNAME || "All Services",
+      FROMDATE: effectiveFrom,
+      TODATE: effectiveTo,
+      STATUSCODES: statusCodes,
+      GENERATEDAT: new Date().toISOString(),
+      GENERATEDBY: user.FULLNAME || user.LOGINID || "System User",
+      TOTALBOOKINGS: Number(meta.TOTALBOOKINGS || 0),
+      TOTALQUANTITY: Number(meta.TOTALQUANTITY || 0),
+    },
+    ROWS: rows.map((r) => ({
+      BOOKID: r.BOOKID,
+      BOOKNO: r.BOOKNO,
+      STATUSCODE: r.STATUSCODE,
+      EMPLOYEECODE: r.EMPLOYEECODE || "-",
+      EMPLOYEENAME: r.EMPLOYEENAME,
+      BOOKINGDATE: typeof r.BOOKINGDATE === "string" ? r.BOOKINGDATE.slice(0, 10) : r.BOOKINGDATE,
+      ITEMNAME: r.ITEMNAME,
+      QUANTITY: Number(r.QUANTITY || 0),
+    })),
   };
 };

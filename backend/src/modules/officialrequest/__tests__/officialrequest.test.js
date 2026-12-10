@@ -88,7 +88,7 @@ describe("Official Request Module: Security & RBAC Guards", () => {
       .post("/api/official-requests/level-mappings")
       .set(permAuth)
       .send({
-        EMPLEVEL: 1,
+        EMPLEVEL: "SC",
         APPRLVL: "L1",
         ISACTIVE: 1,
       });
@@ -150,10 +150,10 @@ describe("Official Request Module: Complete End-to-End Lifecycle", () => {
     perm2UserId = p2Res[0]?.[0]?.USERID || 10;
 
     // Ensure level mappings exist for approvers via Stored Procedure
-    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", [1, "L1", 1, 1]);
-    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", [2, "L2", 1, 1]);
-    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", [13, "L1", 1, 1]);
-    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", [14, "L1", 1, 1]);
+    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", ["SC", "L1", 1, 1]);
+    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", ["SD", "L1", 1, 1]);
+    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", ["SE", "L2", 1, 1]);
+    await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", ["SG", "L2", 1, 1]);
 
     // Resolve active menu item using Stored Procedure
     const [itemRes] = await pool.query("CALL CMSOFFLISTMENUITEMS(?)", [1]);
@@ -172,7 +172,7 @@ describe("Official Request Module: Complete End-to-End Lifecycle", () => {
       .post("/api/official-requests/level-mappings")
       .set(adminAuth)
       .send({
-        EMPLEVEL: 1,
+        EMPLEVEL: "SB01",
         APPRLVL: "L1",
         ISACTIVE: 1,
       });
@@ -189,7 +189,7 @@ describe("Official Request Module: Complete End-to-End Lifecycle", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.SUCCESS).toBe(true);
-    expect(res.body.DATA.some((m) => m.EMPLEVEL === 1 && m.APPRLVL === "L1")).toBe(true);
+    expect(res.body.DATA.some((m) => String(m.EMPLEVEL) === "SB01" && m.APPRLVL === "L1")).toBe(true);
   });
 
   it("should retrieve eligible approvers excluding the requester", async () => {

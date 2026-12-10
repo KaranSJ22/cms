@@ -28,6 +28,11 @@ export const canteenService = {
     return response.data?.DATA || null;
   },
 
+  activateCanteen: async (canteenId) => {
+    const response = await api.patch(`/canteens/${canteenId}/activate`);
+    return response.data?.DATA || null;
+  },
+
   // Campus Centers
   getCenters: async () => {
     const response = await api.get('/canteens/centers');

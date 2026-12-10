@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getTodayIST } from "../../utils/dateTime.js";
 
 const dateTimeSchema = z
   .string()
@@ -115,13 +116,10 @@ export const bulkCreateDayMenuSchema = z.object({
     // 5 to 7 day configs (Monday to Sunday). Days with empty ITEMS or holidays are skipped.
     DAYS: z.array(bulkDaySchema).min(1).max(7),
   }).refine((data) => {
-    // Week end date (STARTDATE + 6 days) must be >= today
-    const start = new Date(data.STARTDATE);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 6);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return end >= today;
+    // Week end date (STARTDATE + 6 days) must be >= today in IST
+    const [y, m, day] = data.STARTDATE.split("-").map(Number);
+    const endStr = new Date(Date.UTC(y, m - 1, day + 6)).toISOString().slice(0, 10);
+    return endStr >= getTodayIST();
   }, {
     message: "Cannot configure a bulk menu for a week that has already passed",
     path: ["STARTDATE"],

@@ -359,3 +359,30 @@ export const validateAccessKey = async (rfidHash) => {
   );
   return results[0]?.[0] || null;
 };
+
+/**
+ * Fetches printable booking report summary + sorted item rows
+ */
+export const getBookingPrintReport = async ({
+  canteenId,
+  serviceId = null,
+  fromDate,
+  toDate,
+  statusCodes = "CRT",
+}) => {
+  const [results] = await pool.query(
+    "CALL CMSPRINTBOOKINGREPORT(?, ?, ?, ?, ?)",
+    [
+      Number(canteenId),
+      serviceId ? Number(serviceId) : null,
+      fromDate,
+      toDate,
+      statusCodes || "CRT",
+    ]
+  );
+
+  return {
+    meta: results[0]?.[0] || null,
+    rows: results[1] || [],
+  };
+};

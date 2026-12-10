@@ -42,6 +42,11 @@ export const deactivateCanteen = async (CANTEENID) => {
   return resultSets[0]?.[0] || null;
 };
 
+export const activateCanteen = async (CANTEENID) => {
+  const [resultSets] = await pool.query("CALL CMSACTCANTEEN(?)", [CANTEENID]);
+  return resultSets[0]?.[0] || null;
+};
+
 export const listCenters = async () => {
   const [resultSets] = await pool.query("CALL CMSLISTCENTER()");
   return resultSets[0] || [];

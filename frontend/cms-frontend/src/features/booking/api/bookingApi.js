@@ -117,3 +117,9 @@ export async function createWeeklyBookingBatch(body) {
   const res = await api.post('/bookings/weekly-batch', body)
   return res.data.DATA
 }
+
+/** GET /api/bookings/print-report (CNTMGR, CNTAST, CNTSTF) */
+export async function getBookingPrintReport(params = {}) {
+  const res = await api.get('/bookings/print-report', { params })
+  return res.data.DATA
+}

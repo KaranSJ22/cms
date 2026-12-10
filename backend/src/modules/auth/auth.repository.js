@@ -36,3 +36,11 @@ export const findLoginInfoByRfid = async (rfidUid) => {
 
   return findLoginInfoByLoginId(trimmed);
 };
+
+export const updateUserDefaultCanteen = async (userId, canteenId) => {
+  const [resultSets] = await pool.query(
+    "CALL CMSUPDUSERDEFAULTCANTEEN(?, ?)",
+    [userId, canteenId]
+  );
+  return resultSets[0]?.[0] || null;
+};

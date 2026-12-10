@@ -2,15 +2,47 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { usePermissions } from '../../hooks/usePermissions'
 import { ROLE_META } from '../../utils/constants'
+import api from '../../config/axios'
 import {
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
   XMarkIcon,
+  BuildingStorefrontIcon,
 } from '@heroicons/react/24/outline'
 
 export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen }) {
-  const { user, customer, logout } = useAuth()
+  const { user, customer, logout, updateDefaultCanteen } = useAuth()
   const perms = usePermissions()
+  const [canteens, setCanteens] = useState([])
+  const [savingDefaultCanteen, setSavingDefaultCanteen] = useState(false)
+
+  useEffect(() => {
+    let ignore = false
+    api.get('/canteens')
+      .then((res) => {
+        const list = (res.data?.DATA || []).filter(
+          (c) => Number(c.STATUSID) === 10 || c.STATUSCODE === 'ACT'
+        )
+        if (!ignore) setCanteens(list)
+      })
+      .catch(() => {})
+    return () => { ignore = true }
+  }, [])
+
+  const currentDefaultCanteenId = user?.DEFAULTCANTEENID || customer?.DEFAULTCANTEENID || ''
+
+  const handleDefaultCanteenChange = async (e) => {
+    const val = e.target.value
+    if (!val) return
+    setSavingDefaultCanteen(true)
+    try {
+      await updateDefaultCanteen(Number(val))
+    } catch (err) {
+      alert(err.response?.data?.MESSAGE || err.message || 'Failed to update default canteen')
+    } finally {
+      setSavingDefaultCanteen(false)
+    }
+  }
 
   // Real-time IST Clock
   const [timeStr, setTimeStr] = useState('')
@@ -113,6 +145,35 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
 
         {/* ── Right Status, User Profile & Actions ── */}
         <div className="flex items-center gap-3.5 flex-shrink-0">
+          {/* Configurable Personal Default Canteen Selector */}
+          {canteens.length > 0 && (
+            <div
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-slate-950/70 border border-slate-700/80 rounded"
+              title="Your personal default canteen for meal bookings"
+            >
+              <BuildingStorefrontIcon className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+              <span className="text-[0.62rem] text-slate-400 font-medium hidden xl:inline">Default:</span>
+              <select
+                aria-label="Default Canteen"
+                value={currentDefaultCanteenId}
+                onChange={handleDefaultCanteenChange}
+                disabled={savingDefaultCanteen}
+                className="bg-transparent text-[0.72rem] font-semibold text-white outline-none cursor-pointer disabled:opacity-50 max-w-[140px]"
+              >
+                {!currentDefaultCanteenId && (
+                  <option value="" className="bg-slate-900 text-slate-300">
+                    Set Default Canteen
+                  </option>
+                )}
+                {canteens.map((c) => (
+                  <option key={c.CANTEENID} value={c.CANTEENID} className="bg-slate-900 text-white">
+                    {c.CANTEENNAME}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Real-time Indian Standard Time (IST) Clock */}
           <div className="hidden sm:flex flex-col items-end px-3 py-1 bg-slate-950/60 border border-slate-800 rounded">
             <div className="flex items-center gap-1.5 leading-none">

@@ -93,14 +93,24 @@ export const createPermanentEmployeeSchema = z.object({
 });
 
 export const assignCanteenRoleSchema = z.object({
-  body: z.object({
-    USERID: z.coerce.number().int().positive("User ID must be a positive integer"),
-    ROLEID: z.coerce.number().int().positive("Role ID must be a positive integer"),
-    CANTEENID: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
-    ISDEFAULT: z.coerce.number().int().min(0).max(1).default(0),
-    VALIDFROM: z.string().nullable().optional(),
-    VALIDUNTIL: z.string().nullable().optional(),
-  }),
+  body: z
+    .object({
+      USERID: z.coerce.number().int().positive("User ID must be a positive integer"),
+      ROLEID: z.coerce.number().int().positive("Role ID must be a positive integer"),
+      CANTEENID: z.coerce.number().int().positive("Canteen ID must be a positive integer").optional(),
+      CANTEENIDS: z.array(z.coerce.number().int().positive()).min(1).optional(),
+      DEFAULTCANTEENID: z.coerce.number().int().positive().optional().nullable(),
+      ISDEFAULT: z.coerce.number().int().min(0).max(1).default(0),
+      VALIDFROM: z.string().nullable().optional(),
+      VALIDUNTIL: z.string().nullable().optional(),
+    })
+    .refine(
+      (data) => Boolean(data.CANTEENID) || (Array.isArray(data.CANTEENIDS) && data.CANTEENIDS.length > 0),
+      {
+        message: "At least one Canteen ID is required",
+        path: ["CANTEENIDS"],
+      }
+    ),
 });
 
 export const removeCanteenRoleSchema = z.object({
@@ -108,5 +118,12 @@ export const removeCanteenRoleSchema = z.object({
     USERID: z.coerce.number().int().positive("User ID must be a positive integer"),
     ROLEID: z.coerce.number().int().positive("Role ID must be a positive integer"),
     CANTEENID: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
+  }),
+});
+
+export const removeUserRoleSchema = z.object({
+  body: z.object({
+    USERID: z.coerce.number().int().positive("User ID must be a positive integer"),
+    ROLEID: z.coerce.number().int().positive("Role ID must be a positive integer"),
   }),
 });

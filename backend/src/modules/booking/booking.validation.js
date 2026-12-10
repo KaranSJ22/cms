@@ -190,3 +190,19 @@ export const createWeeklyBookingBatchSchema = z.object({
     PREMARKS: z.string().max(255).optional().nullable(),
   }),
 });
+
+export const getBookingPrintReportSchema = z.object({
+  query: z.object({
+    canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
+    serviceId: z.coerce.number().int().positive().optional(),
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid fromDate (YYYY-MM-DD)").optional(),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid toDate (YYYY-MM-DD)").optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date (YYYY-MM-DD)").optional(),
+    statusCodes: z
+      .string()
+      .trim()
+      .max(50)
+      .regex(/^(CRT|SRV|NOS)(,(CRT|SRV|NOS))*$/, "Invalid booking status filter")
+      .optional(),
+  }),
+});

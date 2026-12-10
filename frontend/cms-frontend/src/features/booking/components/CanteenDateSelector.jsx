@@ -1,17 +1,19 @@
 import { useState, useEffect } from "react";
 import { getActiveCanteens } from "../../dayslot/api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
+import { formatDateISO } from "../../../utils/date";
 
 export default function CanteenDateSelector({ onContextChange }) {
   const { customer, user, activeCanteenId } = useAuth();
   const [canteens, setCanteens] = useState([]);
   const [selectedCanteen, setSelectedCanteen] = useState("");
+  const [syncedPreferredId, setSyncedPreferredId] = useState(null);
   
-  // Default to tomorrow
+  // Default to tomorrow (local/IST calendar date, not UTC)
   const getTomorrowDate = () => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().split("T")[0];
+    return formatDateISO(d);
   };
   const [selectedDate, setSelectedDate] = useState(getTomorrowDate());
 
@@ -21,11 +23,14 @@ export default function CanteenDateSelector({ onContextChange }) {
         const canteenData = await getActiveCanteens();
         setCanteens(canteenData || []);
         
-        // Auto-select preferred canteen (active, default home canteen, or first available)
-        if (canteenData && canteenData.length > 0 && !selectedCanteen) {
-          const preferredId = activeCanteenId || customer?.DEFAULTCANTEENID || user?.DEFAULTCANTEENID;
+        // Auto-select preferred canteen (personal default canteen, active workspace, or first available)
+        const preferredId = user?.DEFAULTCANTEENID || customer?.DEFAULTCANTEENID || activeCanteenId;
+        if (canteenData && canteenData.length > 0) {
           const matched = preferredId ? canteenData.find((c) => c.CANTEENID === Number(preferredId)) : null;
-          setSelectedCanteen(matched ? matched.CANTEENID : canteenData[0].CANTEENID);
+          if (!selectedCanteen || (preferredId && Number(preferredId) !== Number(syncedPreferredId))) {
+            setSelectedCanteen(matched ? matched.CANTEENID : canteenData[0].CANTEENID);
+            if (preferredId) setSyncedPreferredId(Number(preferredId));
+          }
         }
       } catch (err) {
         console.error("Failed to load canteens", err);

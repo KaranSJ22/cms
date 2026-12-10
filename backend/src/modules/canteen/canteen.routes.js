@@ -15,6 +15,7 @@ import {
   createCanteenController,
   updateCanteenController,
   deactivateCanteenController,
+  activateCanteenController,
   listCentersController,
   createCenterController,
 } from "./canteen.controller.js";
@@ -53,6 +54,14 @@ router.put(
   authorizeSystemRoles("SYSADM"),
   validate(updateCanteenSchema),
   updateCanteenController
+);
+
+router.patch(
+  "/:id/activate",
+  authenticate,
+  authorizeSystemRoles("SYSADM"),
+  validate(canteenIdParamSchema),
+  activateCanteenController
 );
 
 router.delete(

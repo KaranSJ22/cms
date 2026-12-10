@@ -7,6 +7,7 @@ import {
   assignUserRoleSchema,
   assignCanteenRoleSchema,
   removeCanteenRoleSchema,
+  removeUserRoleSchema,
 } from "./identity.validation.js";
 
 import {
@@ -17,6 +18,8 @@ import {
   assignCanteenRoleController,
   removeCanteenRoleController,
   getCanteenRolesController,
+  removeUserRoleController,
+  getUserRolesSummaryController,
 } from "./identity.controller.js";
 
 const router = express.Router();
@@ -29,6 +32,21 @@ router.post(
   authorizeRoles("SYSADM"),
   validate(assignUserRoleSchema),
   assignUserRoleController
+);
+
+router.delete(
+  "/user-roles",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(removeUserRoleSchema),
+  removeUserRoleController
+);
+
+router.get(
+  "/users/:userId/roles",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  getUserRolesSummaryController
 );
 
 router.get("/roles", authenticate, authorizeRoles("SYSADM"), getRoles);

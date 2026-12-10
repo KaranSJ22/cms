@@ -18,6 +18,8 @@ import {
   assignCanteenRoleUsingProcedure,
   removeCanteenRoleUsingProcedure,
   getCanteenRolesByUserId,
+  removeUserRoleUsingProcedure,
+  getUserRolesSummary,
   findCustomerByIdentifier as findCustomerByIdentifierRepository,
 } from "./identity.repository.js";
 
@@ -194,15 +196,34 @@ export const assignCanteenRole = async (canteenRoleData, assignedByUserId) => {
     throw new BadRequestError("Cannot assign inactive role");
   }
 
-  await assignCanteenRoleUsingProcedure({
-    USERID: canteenRoleData.USERID,
-    ROLEID: canteenRoleData.ROLEID,
-    CANTEENID: canteenRoleData.CANTEENID,
-    ISDEFAULT: canteenRoleData.ISDEFAULT || 0,
-    VALIDFROM: canteenRoleData.VALIDFROM || null,
-    VALIDUNTIL: canteenRoleData.VALIDUNTIL || null,
-    ASSIGNEDBY: assignedByUserId,
-  });
+  const canteenIds = [
+    ...new Set(
+      (canteenRoleData.CANTEENIDS?.length
+        ? canteenRoleData.CANTEENIDS
+        : [canteenRoleData.CANTEENID]
+      ).map(Number)
+    ),
+  ];
+
+  const defaultCanteenId = canteenRoleData.DEFAULTCANTEENID
+    ? Number(canteenRoleData.DEFAULTCANTEENID)
+    : null;
+
+  for (const cid of canteenIds) {
+    await assignCanteenRoleUsingProcedure({
+      USERID: canteenRoleData.USERID,
+      ROLEID: canteenRoleData.ROLEID,
+      CANTEENID: cid,
+      ISDEFAULT: defaultCanteenId
+        ? cid === defaultCanteenId
+          ? 1
+          : 0
+        : canteenRoleData.ISDEFAULT || 0,
+      VALIDFROM: canteenRoleData.VALIDFROM || null,
+      VALIDUNTIL: canteenRoleData.VALIDUNTIL || null,
+      ASSIGNEDBY: assignedByUserId,
+    });
+  }
 
   return await getCanteenRolesByUserId(canteenRoleData.USERID);
 };
@@ -214,6 +235,19 @@ export const removeCanteenRole = async ({ USERID, ROLEID, CANTEENID }) => {
 
 export const fetchCanteenRoles = async (userId) => {
   return await getCanteenRolesByUserId(userId);
+};
+
+export const removeUserRole = async ({ USERID, ROLEID }) => {
+  await removeUserRoleUsingProcedure({ USERID, ROLEID });
+  return await getUserRolesSummary(USERID);
+};
+
+export const fetchUserRolesSummary = async (userId) => {
+  const user = await findUserById(userId);
+  if (!user) {
+    throw new NotFoundError("User not found");
+  }
+  return await getUserRolesSummary(userId);
 };
 
 /**

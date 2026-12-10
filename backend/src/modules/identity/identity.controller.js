@@ -12,6 +12,8 @@ import {
   assignCanteenRole,
   removeCanteenRole,
   fetchCanteenRoles,
+  removeUserRole,
+  fetchUserRolesSummary,
 } from "./identity.service.js";
 
 export const getUsers = asyncHandler(async (req, res) => {
@@ -78,4 +80,14 @@ export const removeCanteenRoleController = asyncHandler(async (req, res) => {
 export const getCanteenRolesController = asyncHandler(async (req, res) => {
   const data = await fetchCanteenRoles(req.params.userId || req.user.USERID);
   return sendSuccess(res, data, "Canteen roles fetched successfully");
+});
+
+export const removeUserRoleController = asyncHandler(async (req, res) => {
+  const data = await removeUserRole(req.validated.body);
+  return sendSuccess(res, data, "System role removed successfully", 200);
+});
+
+export const getUserRolesSummaryController = asyncHandler(async (req, res) => {
+  const data = await fetchUserRolesSummary(req.params.userId || req.user.USERID);
+  return sendSuccess(res, data, "User role assignments fetched successfully");
 });

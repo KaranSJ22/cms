@@ -129,6 +129,19 @@ export const getCanteenRolesByUserId = async (USERID) => {
   return resultSets[0] || [];
 };
 
+export const removeUserRoleUsingProcedure = async ({ USERID, ROLEID }) => {
+  await pool.query("CALL CMSREMOVEUSERROLE(?, ?)", [USERID, ROLEID]);
+  return true;
+};
+
+export const getUserRolesSummary = async (USERID) => {
+  const [resultSets] = await pool.query("CALL CMSLISTUSERROLES(?)", [Number(USERID)]);
+  return {
+    SYSTEMROLES: resultSets[0] || [],
+    CANTEENROLES: resultSets[1] || [],
+  };
+};
+
 export const findCustomerByUserId = async (USERID) => {
   const [resultSets] = await pool.execute("CALL CMSGETCUSTBYUSER(?)", [
     USERID,

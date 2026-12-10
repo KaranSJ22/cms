@@ -16,6 +16,14 @@ export const identityService = {
     const response = await api.post('/identity/user-roles', roleData);
     return response.data.DATA;
   },
+  removeUserRole: async (roleData) => {
+    const response = await api.delete('/identity/user-roles', { data: roleData });
+    return response.data.DATA;
+  },
+  getUserRolesSummary: async (userId) => {
+    const response = await api.get(`/identity/users/${userId}/roles`);
+    return response.data.DATA;
+  },
 
   // Canteen Role Governance (CNTMGR, CNTAST, CNTSTF)
   assignCanteenRole: async (canteenRoleData) => {

@@ -15,7 +15,7 @@ export const canteenIdParamSchema = z.object({
 
 export const createCanteenSchema = z.object({
   body: z.object({
-    CENTERID: z.coerce.number().int().positive("Center ID is required"),
+    CENTERID: z.coerce.number().int().positive("Center ID must be positive").optional().nullable(),
     CANTEENCODE: z.string().trim().min(2, "Canteen code is required").max(20),
     CANTEENNAME: z.string().trim().min(2, "Canteen name is required").max(120),
     LOCATION: z.string().trim().max(150).nullable().optional(),

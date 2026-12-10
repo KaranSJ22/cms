@@ -6,7 +6,8 @@ import { useAuth } from "../../../hooks/useAuth";
 import { formatINR } from "../../../utils/formatters";
 import { filterAccessibleCanteens } from "../../../utils/roles";
 import PageHeader from "../../../components/common/PageHeader";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, PrinterIcon } from "@heroicons/react/24/outline";
+import BookingPrintReportModal from "../components/BookingPrintReportModal";
 
 export default function BookingsMonitorPage() {
   const { user, activeCanteenId, setActiveCanteenId } = useAuth();
@@ -15,6 +16,7 @@ export default function BookingsMonitorPage() {
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showPrintModal, setShowPrintModal] = useState(false);
 
   const todayStr = useMemo(() => {
     const d = new Date();
@@ -215,14 +217,25 @@ export default function BookingsMonitorPage() {
         title="Bookings Monitor"
         subtitle="Live audit of advance meal reservations, serving status, and order details."
         actions={
-          <button
-            onClick={loadBookings}
-            disabled={loading}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-all border border-slate-700 flex items-center gap-1.5 cursor-pointer"
-          >
-            <ArrowPathIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPrintModal(true)}
+              disabled={!selectedCanteenId}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <PrinterIcon className="w-4 h-4" />
+              Print Report
+            </button>
+            <button
+              onClick={loadBookings}
+              disabled={loading}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-all border border-slate-700 flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowPathIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+          </div>
         }
       />
 
@@ -604,6 +617,16 @@ export default function BookingsMonitorPage() {
           </div>
         </div>
       )}
+
+      <BookingPrintReportModal
+        isOpen={showPrintModal}
+        onClose={() => setShowPrintModal(false)}
+        canteenId={selectedCanteenId}
+        initialServiceId={filterService}
+        initialDate={filterDate}
+        initialStatusFilter={filterStatus}
+        services={services}
+      />
     </div>
   );
 }
