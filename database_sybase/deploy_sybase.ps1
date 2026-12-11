@@ -118,6 +118,12 @@ $ProcedureFiles = @(
 
     'procedures\reporting\write\REPORTING_WRITE_PROCEDURES.sql'
     'procedures\reporting\read\REPORTING_READ_PROCEDURES.sql'
+
+    # Tier 5: Read-only dashboard charts
+    'procedures\charts\read\BOOKING_CHARTS_READ.sql'
+    'procedures\charts\read\MENU_SERVICE_CHARTS_READ.sql'
+    'procedures\charts\read\FINANCE_CUSTOMER_CHARTS_READ.sql'
+    'procedures\charts\read\OPERATIONS_CHARTS_READ.sql'
 )
 
 if (-not $DryRun -and [string]::IsNullOrWhiteSpace($Container)) {
