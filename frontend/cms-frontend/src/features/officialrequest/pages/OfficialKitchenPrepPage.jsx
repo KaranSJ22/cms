@@ -12,6 +12,7 @@ import {
   ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import PageHeader from "../../../components/common/PageHeader";
+import { ORG_BRANDING } from "../../../config/siteContent";
 import { formatEventDate, formatEventTime } from "../../../utils/date";
 import PrepFilterBar from "../components/kitchen/PrepFilterBar";
 import ItemAggregationTable from "../components/kitchen/ItemAggregationTable";
@@ -232,15 +233,12 @@ export default function OfficialKitchenPrepPage() {
 
       {/* ── ISRO Space Blue / Saffron Hero Banner ── */}
       <PageHeader
-        badge="OPERATIONAL PREPARATION"
-        badgeVariant="orange"
+        pageKey="official-kitchen-prep"
         badgeExtra={
           <span className="text-[0.68rem] text-slate-400 font-mono">
-            ISRO-HSFC CMS
+            {ORG_BRANDING.centreCompactCode}
           </span>
         }
-        title="Official Kitchen Prep & Schedule"
-        subtitle="Consolidated kitchen cooking batch quantities & event delivery timeline for confirmed catering orders."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Canteen Selector */}

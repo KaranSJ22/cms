@@ -375,10 +375,7 @@ export default function OfficialServicesManagerPage() {
         <div>
           {/* Top Bar */}
           <PageHeader
-            badge="OFFICIAL SERVICES"
-            badgeVariant="orange"
-            title="Official Services & Combos"
-            subtitle="Configure official catering categories, predefined combo bundles, and lead-time cutoffs."
+            pageKey="official-services"
             actions={
               <div className="flex items-center gap-3">
                 <select

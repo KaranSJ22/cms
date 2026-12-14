@@ -1,6 +1,7 @@
 import { sendSuccess } from "../../utils/apiResponse.js";
 import * as MenuTemplateService from "./menutemplate.service.js";
 
+/** Creates a new menu template header. */
 export const addMenuTemplate = async (req, res, next) => {
   try {
     const data = { ...req.body, PCREATEDBY: req.user.USERID };
@@ -11,6 +12,7 @@ export const addMenuTemplate = async (req, res, next) => {
   }
 };
 
+/** Updates an existing menu template header. */
 export const updateMenuTemplate = async (req, res, next) => {
   try {
     const data = { ...req.body, PMENUTPLID: parseInt(req.params.id, 10) };
@@ -21,6 +23,7 @@ export const updateMenuTemplate = async (req, res, next) => {
   }
 };
 
+/** Retrieves a menu template header and its detail items by ID. */
 export const getMenuTemplate = async (req, res, next) => {
   try {
     const result = await MenuTemplateService.getMenuTemplate(parseInt(req.params.id, 10));
@@ -30,6 +33,7 @@ export const getMenuTemplate = async (req, res, next) => {
   }
 };
 
+/** Lists menu templates with optional canteen and service filters. */
 export const listMenuTemplates = async (req, res, next) => {
   try {
     const { canteenId, serviceId } = req.query;
@@ -40,6 +44,7 @@ export const listMenuTemplates = async (req, res, next) => {
   }
 };
 
+/** Deactivates a menu template by ID. */
 export const deactivateMenuTemplate = async (req, res, next) => {
   try {
     const result = await MenuTemplateService.deactivateMenuTemplate(parseInt(req.params.id, 10));
@@ -49,6 +54,7 @@ export const deactivateMenuTemplate = async (req, res, next) => {
   }
 };
 
+/** Adds a menu item detail line to an active menu template. */
 export const addMenuTemplateDt = async (req, res, next) => {
   try {
     const data = { ...req.body, PMENUTPLID: parseInt(req.params.id, 10) };
@@ -59,6 +65,7 @@ export const addMenuTemplateDt = async (req, res, next) => {
   }
 };
 
+/** Removes a detail line from a menu template. */
 export const removeMenuTemplateDt = async (req, res, next) => {
   try {
     const result = await MenuTemplateService.removeMenuTemplateDt(parseInt(req.params.dtId, 10));
@@ -68,6 +75,7 @@ export const removeMenuTemplateDt = async (req, res, next) => {
   }
 };
 
+/** Lists all detail items belonging to a menu template. */
 export const listMenuTemplateDt = async (req, res, next) => {
   try {
     const result = await MenuTemplateService.listMenuTemplateDt(parseInt(req.params.id, 10));
@@ -77,6 +85,7 @@ export const listMenuTemplateDt = async (req, res, next) => {
   }
 };
 
+/** Bulk-generates daily meal slots and menu items from active templates. */
 export const bulkGenerateMenu = async (req, res, next) => {
   try {
     const data = { ...req.body, PCREATEDBY: req.user.USERID };
@@ -87,6 +96,7 @@ export const bulkGenerateMenu = async (req, res, next) => {
   }
 };
 
+/** Generates a suggested draft list of items for a menu template. */
 export const generateDraft = async (req, res, next) => {
   try {
     const { canteenId, serviceId, count } = req.query;

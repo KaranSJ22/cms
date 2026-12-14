@@ -3,7 +3,11 @@ import { sendSuccess } from "../../utils/apiResponse.js";
 import { BadRequestError, ForbiddenError } from "../../common/errors/appError.js";
 import { WalletService } from "./wallet.service.js";
 import { ROLES, hasAnyCanteenRole, getDefaultCanteenId } from "../../utils/roles.js";
+/**
+ * HTTP handlers for customer wallet and withdrawal operations.
+ */
 export class WalletController {
+  /** Looks up a customer profile and wallet eligibility (GET /api/wallet/customer-lookup/:identifier). */
   static customerLookup = asyncHandler(async (req, res) => {
     const identifier =
       req.validated?.params?.identifier ??
@@ -15,6 +19,7 @@ export class WalletController {
   });
 
 
+  /** Creates a new wallet for an eligible customer (POST /api/wallet). */
   static createWallet = asyncHandler(async (req, res) => {
     const { customerId, openAmount, remarks } = req.validated.body;
     const createdBy = req.user.USERID;
@@ -23,6 +28,7 @@ export class WalletController {
     return sendSuccess(res, data, "Wallet created successfully", 201);
   });
 
+  /** Credits a customer's wallet via CASH or UPI payment strategy (POST /api/wallet/topup). */
   static topupWallet = asyncHandler(async (req, res) => {
     let { customerId, amount, paymentMethod, refNo, remarks, canteenId } = req.validated.body;
     const createdBy = req.user.USERID;
@@ -53,6 +59,7 @@ export class WalletController {
   });
 
 
+  /** Fetches wallet balance and summary for a customer (GET /api/wallet/customer/:customerId). */
   static fetchWallet = asyncHandler(async (req, res) => {
     const { customerId } = req.validated.params;
 
@@ -60,6 +67,7 @@ export class WalletController {
     return sendSuccess(res, data, "Wallet fetched successfully");
   });
 
+  /** Lists wallet transactions with optional date range and pagination (GET /api/wallet/customer/:customerId/transactions). */
   static fetchWalletTransactions = asyncHandler(async (req, res) => {
     const { customerId } = req.validated.params;
     const { fromDate, toDate, page, pageSize } = req.validated.query || {};
@@ -77,6 +85,7 @@ export class WalletController {
     return sendSuccess(res, data, "Wallet transactions fetched successfully");
   });
 
+  /** Submits a customer wallet withdrawal request (POST /api/wallet/withdraw/request). */
   static requestWithdrawal = asyncHandler(async (req, res) => {
     const userCustomerId = req.user?.CUSTOMERID ?? req.user?.CUSTOMER?.CUSTOMERID;
     if (!userCustomerId) {
@@ -92,6 +101,7 @@ export class WalletController {
     return sendSuccess(res, data, "Withdrawal requested successfully", 201);
   });
 
+  /** Approves a pending wallet withdrawal request (POST /api/wallet/withdraw/:walletWdId/approve). */
   static approveWithdrawal = asyncHandler(async (req, res) => {
     const { walletWdId } = req.validated.params;
     const { paymentMethod, refNo, remarks } = req.validated.body;
@@ -108,6 +118,7 @@ export class WalletController {
     return sendSuccess(res, data, "Withdrawal approved successfully");
   });
 
+  /** Rejects a pending wallet withdrawal request (POST /api/wallet/withdraw/:walletWdId/reject). */
   static rejectWithdrawal = asyncHandler(async (req, res) => {
     const { walletWdId } = req.validated.params;
     const { remarks } = req.validated.body;
@@ -117,6 +128,7 @@ export class WalletController {
     return sendSuccess(res, data, "Withdrawal rejected successfully");
   });
 
+  /** Lists wallet withdrawal requests for a customer or canteen manager queue (GET /api/wallet/withdraw/requests). */
   static fetchWithdrawals = asyncHandler(async (req, res) => {
     const { customerId, status, canteenId } = req.validated.query || {};
 
@@ -134,6 +146,7 @@ export class WalletController {
     return sendSuccess(res, data, "Withdrawal requests fetched successfully");
   });
 
+  /** Cancels a pending wallet withdrawal request (POST /api/wallet/withdraw/:walletWdId/cancel). */
   static cancelWithdrawal = asyncHandler(async (req, res) => {
     const { walletWdId } = req.validated.params;
     const { remarks } = req.validated.body || {};

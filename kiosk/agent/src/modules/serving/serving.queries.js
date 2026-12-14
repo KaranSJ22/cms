@@ -6,7 +6,8 @@ export const SERVING_QUERIES = {
   // Look up today's meal booking by RFID UID, Employee Code/Login ID, or Book No
   FIND_TODAY_BOOKING: `
     SELECT * FROM cached_today_bookings
-    WHERE (rfid_uid = ? OR login_id = ? OR book_no = ?)
+    WHERE serv_date = ?
+      AND (rfid_uid = ? OR login_id = ? OR book_no = ?)
     ORDER BY CASE WHEN status_code = 'CRT' THEN 0 ELSE 1 END ASC, book_id DESC
     LIMIT 1
   `,

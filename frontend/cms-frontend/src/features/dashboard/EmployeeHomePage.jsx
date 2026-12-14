@@ -91,15 +91,13 @@ export default function EmployeeHomePage() {
     <div className="space-y-4 font-inter">
       {/* ── Welcome Banner ── */}
       <PageHeader
-        badge="ISRO HSFC CANTEEN PORTAL"
-        badgeVariant="orange"
+        pageKey="home"
         badgeExtra={
           <span className="text-[0.68rem] text-slate-400 font-mono">
             SELF SERVICE
           </span>
         }
         title={`Welcome, ${user?.FULLNAME || customer?.DISPNAME || "Employee"}`}
-        subtitle="Track your daily meal reservations, check serving counters, and schedule advance bookings."
         actions={
           <div className="flex flex-wrap gap-2 pt-1 md:pt-0">
             <button

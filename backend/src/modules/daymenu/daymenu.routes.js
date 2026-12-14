@@ -24,6 +24,12 @@ import {
 
 const router = express.Router();
 
+// ------------------------------------------------------------
+// Day Menu Planning & Approval Routes (All require `authenticate`)
+// - Published view: Any authenticated user
+// - Bulk & slot workspace/submit: CNTMGR, CNTAST (canteen-scoped)
+// - Pending list, approve, reject: CNTMGR (canteen-scoped)
+// ------------------------------------------------------------
 const getCanteenFromDaySlot = async (req) => getResourceCanteenId("DAYSLOT", req.params.daySlotId || req.params.id);
 
 // POST /day-menus/bulk

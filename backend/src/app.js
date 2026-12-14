@@ -6,14 +6,19 @@ import rateLimit from "express-rate-limit";
 
 import apiRoutes from "./routes/index.routes.js";
 
-import swaggerUi from "swagger-ui-express";
-import { swaggerSpec } from "./config/swagger.config.js";
-
 import { testDbConnection } from "./db/connection.js";
 import { requestLogger } from "./middlewares/requestLogger.middleware.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import { detectKiosk } from "./middlewares/kioskDevice.middleware.js";
 
+/**
+ * Configured Express application instance for the Canteen Management System (CMS) API.
+ * Wires proxy trust, Helmet security headers, CORS policy, structured request logging,
+ * body parsers, optional kiosk detection, login rate limiting, non-production Swagger UI,
+ * health probes, `/api` routes, 404 fallback, and global error handling.
+ *
+ * @type {import("express").Express}
+ */
 const app = express();
 
 app.set("trust proxy", 1);
@@ -87,11 +92,18 @@ app.use(
   })
 );
 
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-app.get("/api-docs.json", (req, res) => {
-  res.setHeader("Content-Type", "application/json");
-  res.json(swaggerSpec);
-});
+if (env.NODE_ENV !== "production") {
+  const [{ default: swaggerUi }, { swaggerSpec }] = await Promise.all([
+    import("swagger-ui-express"),
+    import("./config/swagger.config.js"),
+  ]);
+
+  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.get("/api-docs.json", (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    res.json(swaggerSpec);
+  });
+}
 
 app.get("/health", (req, res) => {
   return res.status(200).json({
@@ -128,4 +140,9 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
+/**
+ * Default Express application export.
+ *
+ * @type {import("express").Express}
+ */
 export default app;

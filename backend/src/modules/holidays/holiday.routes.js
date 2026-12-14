@@ -7,6 +7,11 @@ import * as validation from "./holiday.validation.js";
 
 const router = Router();
 
+// ------------------------------------------------------------
+// Holiday Calendar Routes (All require `authenticate`)
+// - GET /: All authenticated users
+// - POST /, GET /:id, PUT /:id, DELETE /:id: SYSADM only
+// ------------------------------------------------------------
 router.use(authenticate);
 
 router.post(

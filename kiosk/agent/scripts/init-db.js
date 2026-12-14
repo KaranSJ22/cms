@@ -71,6 +71,20 @@ export const initializeDatabase = () => {
     // Table doesn't exist yet, schema.sql will create it
   }
 
+  // If upgrading existing database, ensure cached_today_bookings has serv_date and purge legacy undated rows
+  try {
+    const srvCols = db.prepare("PRAGMA table_info(cached_today_bookings);").all().map((c) => c.name);
+    if (srvCols.length > 0 && !srvCols.includes("serv_date")) {
+      logger.info("Migrating cached_today_bookings schema: adding serv_date and clearing stale rows...");
+      db.exec("ALTER TABLE cached_today_bookings ADD COLUMN serv_date TEXT NOT NULL DEFAULT '';");
+      db.exec("DELETE FROM cached_today_bookings WHERE serv_date = '';");
+      db.exec("DELETE FROM cached_today_bookitems WHERE book_id NOT IN (SELECT book_id FROM cached_today_bookings);");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_srv_date ON cached_today_bookings(serv_date);");
+    }
+  } catch {
+    // Table doesn't exist yet, schema.sql will create it
+  }
+
   // Ensure case-insensitive and compound indexes are created/rebuilt
   try {
     db.exec(`

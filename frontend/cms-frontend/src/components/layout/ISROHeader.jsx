@@ -2,47 +2,16 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { usePermissions } from '../../hooks/usePermissions'
 import { ROLE_META } from '../../utils/constants'
-import api from '../../config/axios'
+import { ORG_BRANDING, COMMON_TEXT } from '../../config/siteContent'
 import {
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
   XMarkIcon,
-  BuildingStorefrontIcon,
 } from '@heroicons/react/24/outline'
 
 export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen }) {
-  const { user, customer, logout, updateDefaultCanteen } = useAuth()
+  const { user, customer, logout } = useAuth()
   const perms = usePermissions()
-  const [canteens, setCanteens] = useState([])
-  const [savingDefaultCanteen, setSavingDefaultCanteen] = useState(false)
-
-  useEffect(() => {
-    let ignore = false
-    api.get('/canteens')
-      .then((res) => {
-        const list = (res.data?.DATA || []).filter(
-          (c) => Number(c.STATUSID) === 10 || c.STATUSCODE === 'ACT'
-        )
-        if (!ignore) setCanteens(list)
-      })
-      .catch(() => {})
-    return () => { ignore = true }
-  }, [])
-
-  const currentDefaultCanteenId = user?.DEFAULTCANTEENID || customer?.DEFAULTCANTEENID || ''
-
-  const handleDefaultCanteenChange = async (e) => {
-    const val = e.target.value
-    if (!val) return
-    setSavingDefaultCanteen(true)
-    try {
-      await updateDefaultCanteen(Number(val))
-    } catch (err) {
-      alert(err.response?.data?.MESSAGE || err.message || 'Failed to update default canteen')
-    } finally {
-      setSavingDefaultCanteen(false)
-    }
-  }
 
   // Real-time IST Clock
   const [timeStr, setTimeStr] = useState('')
@@ -79,7 +48,7 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
   const displayId = customer?.CUSTOMERID || user?.LOGINID || ''
 
   return (
-    <header className="relative bg-slate-900 border-b border-slate-800 text-white z-40 select-none shadow-sm">
+    <header className="cms-topbar">
       {/* ── Main Top Bar ── */}
       <div className="h-16 px-4 md:px-6 flex items-center justify-between gap-4">
 
@@ -102,21 +71,21 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
           {/* Official ISRO Logo */}
           <div className="flex items-center gap-3">
             <img
-              src="/assets/logo.png"
-              alt="ISRO Logo"
+              src={ORG_BRANDING.logoPath}
+              alt={ORG_BRANDING.logoAlt}
               className="h-10 w-auto object-contain flex-shrink-0 drop-shadow-sm"
             />
 
             {/* Left Department Metadata */}
             <div className="hidden lg:flex flex-col">
               <span className="text-[0.62rem] font-semibold tracking-wider text-slate-300 uppercase leading-none">
-                भारतीय अंतरिक्ष अनुसंधान संगठन
+                {ORG_BRANDING.hindiOrgName}
               </span>
               <span className="text-[0.72rem] font-bold tracking-tight text-white leading-tight mt-0.5">
-                Indian Space Research Organisation
+                {ORG_BRANDING.englishOrgName}
               </span>
               <span className="text-[0.6rem] font-medium tracking-wide text-orange-400 leading-none mt-0.5">
-                (CMS)
+                {ORG_BRANDING.appTagline}
               </span>
             </div>
           </div>
@@ -126,54 +95,25 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
         <div className="flex flex-col items-center justify-center text-center px-2 flex-1 md:flex-initial">
           {/* Top Hindi Line */}
           <div className="text-[0.68rem] md:text-[0.72rem] font-bold text-slate-300 tracking-[0.16em] uppercase leading-none">
-            मानव अंतरिक्ष उड़ान केंद्र
+            {ORG_BRANDING.hindiCentreName}
           </div>
 
           {/* Main Bold Center Title */}
           <div className="flex items-center gap-2 mt-0.5">
             <h1 className="font-grotesk font-extrabold text-[0.95rem] md:text-[1.12rem] tracking-[0.12em] text-white leading-tight uppercase">
-              ISRO — HSFC
+              {ORG_BRANDING.centreShortCode}
             </h1>
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-orange-500" />
           </div>
 
           {/* Subtitle */}
           <div className="text-[0.58rem] md:text-[0.64rem] font-semibold text-slate-400 tracking-[0.18em] uppercase leading-none mt-0.5">
-            Human Space Flight Centre · Bengaluru
+            {ORG_BRANDING.centreSubtitle}
           </div>
         </div>
 
         {/* ── Right Status, User Profile & Actions ── */}
         <div className="flex items-center gap-3.5 flex-shrink-0">
-          {/* Configurable Personal Default Canteen Selector */}
-          {canteens.length > 0 && (
-            <div
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-slate-950/70 border border-slate-700/80 rounded"
-              title="Your personal default canteen for meal bookings"
-            >
-              <BuildingStorefrontIcon className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-              <span className="text-[0.62rem] text-slate-400 font-medium hidden xl:inline">Default:</span>
-              <select
-                aria-label="Default Canteen"
-                value={currentDefaultCanteenId}
-                onChange={handleDefaultCanteenChange}
-                disabled={savingDefaultCanteen}
-                className="bg-transparent text-[0.72rem] font-semibold text-white outline-none cursor-pointer disabled:opacity-50 max-w-[140px]"
-              >
-                {!currentDefaultCanteenId && (
-                  <option value="" className="bg-slate-900 text-slate-300">
-                    Set Default Canteen
-                  </option>
-                )}
-                {canteens.map((c) => (
-                  <option key={c.CANTEENID} value={c.CANTEENID} className="bg-slate-900 text-white">
-                    {c.CANTEENNAME}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
           {/* Real-time Indian Standard Time (IST) Clock */}
           <div className="hidden sm:flex flex-col items-end px-3 py-1 bg-slate-950/60 border border-slate-800 rounded">
             <div className="flex items-center gap-1.5 leading-none">
@@ -207,7 +147,7 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
             className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 hover:border-slate-600 rounded px-2.5 py-1.5 text-[0.72rem] font-medium transition-colors duration-150"
           >
             <ArrowRightStartOnRectangleIcon className="w-4 h-4 text-slate-400" />
-            <span className="hidden sm:inline">Sign out</span>
+            <span className="hidden sm:inline">{COMMON_TEXT.signOut}</span>
           </button>
         </div>
 

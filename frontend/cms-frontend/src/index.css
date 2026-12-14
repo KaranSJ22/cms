@@ -1,6 +1,142 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700;800&display=swap");
 @import "tailwindcss";
 
+/* ============================================================
+   CENTRAL TAILWIND v4 DESIGN TOKENS & SEMANTIC COMPONENT STYLES
+   ============================================================
+   Edit colors, typography, radii, and shared .cms-* classes here
+   to update styling across the entire Canteen Mitra application. */
+
+@theme {
+  /* Fonts */
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-inter: 'Inter', system-ui, sans-serif;
+  --font-grotesk: 'Space Grotesk', system-ui, sans-serif;
+
+  /* Core Brand Palette (ISRO Space Blue + Saffron) */
+  --color-brand-navy: #0f172a;
+  --color-brand-navy-deep: #020617;
+  --color-brand-accent: #f97316;
+  --color-brand-accent-hover: #ea580c;
+  --color-brand-accent-active: #c2410c;
+}
+
+@layer components {
+  /* ── Top Bar & Navigation Shell ── */
+  .cms-topbar {
+    @apply relative bg-slate-900 border-b border-slate-800 text-white z-40 select-none shadow-sm;
+  }
+
+  .cms-sidebar {
+    @apply flex flex-col h-full bg-slate-950 text-slate-200 select-none;
+  }
+
+  .cms-sidebar-link {
+    @apply w-full flex items-center gap-3 px-3 py-2 text-left rounded-md text-[0.78rem] font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 border-l-4 border-transparent transition-all duration-150 relative;
+  }
+
+  .cms-sidebar-link-active {
+    @apply w-full flex items-center gap-3 px-3 py-2 text-left rounded-md text-[0.78rem] font-semibold bg-slate-800 text-white border-l-4 border-orange-500 shadow-sm transition-all duration-150 relative;
+  }
+
+  /* ── Page Header Hero Banners ── */
+  .cms-page-header {
+    @apply bg-brand-navy border border-slate-800 p-6 md:p-8 shadow-xl text-white relative overflow-hidden print:bg-white print:text-slate-900 print:border-b print:shadow-none print:p-4;
+  }
+
+  .cms-page-header-light {
+    @apply bg-white border-b border-slate-200 px-6 lg:px-8 py-5 shadow-xs print:bg-white print:border-b print:shadow-none;
+  }
+
+  .cms-page-title {
+    @apply text-2xl md:text-3xl font-black font-grotesk tracking-tight text-white print:text-slate-900;
+  }
+
+  .cms-page-title-light {
+    @apply text-xl sm:text-2xl font-bold font-grotesk text-slate-900 tracking-tight;
+  }
+
+  .cms-page-subtitle {
+    @apply text-xs md:text-sm text-slate-400 mt-1.5 max-w-2xl leading-relaxed print:text-slate-600;
+  }
+
+  .cms-page-subtitle-light {
+    @apply text-slate-500 text-xs sm:text-sm mt-1 max-w-xl;
+  }
+
+  /* ── Badges & Pills ── */
+  .cms-badge {
+    @apply px-2.5 py-0.5 rounded-full text-xs font-bold font-grotesk tracking-wide uppercase;
+  }
+
+  .cms-badge-orange {
+    @apply bg-orange-500 text-slate-950;
+  }
+
+  .cms-badge-blue {
+    @apply bg-blue-600 text-white;
+  }
+
+  .cms-badge-emerald {
+    @apply bg-emerald-500 text-slate-950;
+  }
+
+  .cms-badge-slate {
+    @apply bg-slate-800 text-slate-300 border border-slate-700;
+  }
+
+  /* ── Cards & Panels ── */
+  .cms-card {
+    @apply bg-white border border-slate-200 rounded-2xl p-5 shadow-sm;
+  }
+
+  .cms-stat-card {
+    @apply bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow;
+  }
+
+  .cms-panel-dark {
+    @apply bg-slate-900 border border-slate-800 rounded-md shadow-md;
+  }
+
+  /* ── Buttons ── */
+  .cms-btn-primary {
+    @apply flex items-center justify-center gap-1.5 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-slate-950 font-bold text-xs md:text-sm font-grotesk tracking-wide rounded-md px-4 py-2 shadow-sm transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none focus:outline-none focus:ring-2 focus:ring-blue-950 focus:ring-offset-1 cursor-pointer;
+  }
+
+  .cms-btn-ghost {
+    @apply flex items-center justify-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 hover:border-slate-400 text-slate-700 hover:text-slate-900 font-semibold text-xs md:text-sm font-grotesk rounded-md px-3.5 py-2 shadow-xs transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-950 cursor-pointer;
+  }
+
+  .cms-btn-nav-ghost {
+    @apply flex items-center justify-center gap-1 bg-slate-800/80 border border-slate-700 hover:border-slate-600 text-slate-200 hover:text-white font-medium text-xs font-grotesk rounded-md px-2.5 py-1.5 transition-colors duration-150 focus:outline-none focus:ring-1 focus:ring-slate-500 cursor-pointer;
+  }
+
+  .cms-btn-danger {
+    @apply flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold font-grotesk bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-xs transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer;
+  }
+
+  .cms-btn-success {
+    @apply flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold font-grotesk bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer;
+  }
+
+  /* ── Form Inputs & Labels ── */
+  .cms-label {
+    @apply flex items-center gap-1 font-grotesk text-[0.68rem] font-bold tracking-[0.08em] uppercase text-slate-700;
+  }
+
+  .cms-label-dark {
+    @apply flex items-center gap-1 font-grotesk text-[0.68rem] font-bold tracking-[0.08em] uppercase text-slate-300;
+  }
+
+  .cms-input-light {
+    @apply bg-white border border-slate-300 rounded-md px-3 py-2 text-slate-900 text-[0.82rem] font-inter outline-none placeholder:text-slate-400 focus:border-blue-950 focus:ring-1 focus:ring-blue-950 transition-colors duration-150 w-full;
+  }
+
+  .cms-input-dark {
+    @apply bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-white text-[0.82rem] font-inter outline-none placeholder:text-slate-500 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-colors duration-150 w-full;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }

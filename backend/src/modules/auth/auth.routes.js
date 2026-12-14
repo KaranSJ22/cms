@@ -7,8 +7,15 @@ import { login, ssoLogin, rfidLogin, updateDefaultCanteen } from "./auth.control
 
 const router = express.Router();
 
+// ------------------------------------------------------------
+// Authentication & Session Routes
+// Public: POST /login, /sso, /rfid (validated via Zod)
+// Protected: PUT /default-canteen (requires authenticate)
+// ------------------------------------------------------------
 router.post("/login", validate(loginSchema), login);
+
 router.post("/sso", validate(ssoLoginSchema), ssoLogin);
+
 router.post("/rfid", validate(rfidLoginSchema), rfidLogin);
 router.put("/default-canteen", authenticate, validate(updateDefaultCanteenSchema), updateDefaultCanteen);
 

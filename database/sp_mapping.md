@@ -1313,14 +1313,6 @@ This document maps all database stored procedures with their required parameters
 | `IN` | `PKIOSKID` | `INT` |
 | `IN` | `PDAYSLOTID` | `INT` |
 
-### `CMSKIOSKSERVEBOOKING`
-| Direction | Parameter Name | Data Type |
-|-----------|----------------|-----------|
-| `IN` | `PBOOKINGID` | `INT` |
-| `IN` | `PSERVEDBY` | `INT` |
-| `IN` | `PKIOSKID` | `INT` |
-| `IN` | `PREMARKS` | `VARCHAR(255)` |
-
 ### `CMSKIOSKSCANSELFSERVICE`
 | Direction | Parameter Name | Data Type |
 |-----------|----------------|-----------|

@@ -10,11 +10,8 @@ export default function OfficialBookingPage() {
     <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       {/* ISRO Space Blue Hero Banner */}
       <PageHeader
+        pageKey="official-booking"
         icon={SparklesIcon}
-        badge="OFFICIAL CATERING REQUEST"
-        badgeVariant="orange"
-        title="Official Meeting & Event Catering"
-        subtitle="Submit an official catering booking for your division or official meeting. Requires designated Officer L1/L2 approval and Canteen confirmation."
         actions={
           <button
             onClick={() => navigate("/my-official-bookings")}

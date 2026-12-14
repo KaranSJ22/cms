@@ -16,10 +16,15 @@ import {
   getDefaultCanteenId,
 } from "../../utils/roles.js";
 
+/**
+ * Business logic service for customer wallet lookup, creation, top-up, transactions, and withdrawals.
+ */
 export class WalletService {
   /**
    * Look up a customer profile and check their wallet eligibility & activation status.
    * Supports lookup by Employee ID (CONTCODE / EMPCODE), Login ID (LOGINID), or Customer ID.
+   * @param {string|number} identifier - Employee code, login ID, or customer ID.
+   * @returns {Promise<{customer: Object, isEligible: boolean, isPermanent: boolean, hasWallet: boolean, wallet: Object|null}>} Customer profile, eligibility flags, and wallet record.
    */
   static async customerLookup(identifier) {
     const customer = await findCustomerByIdentifier(identifier);
@@ -62,13 +67,27 @@ export class WalletService {
 
   /**
    * Add a new wallet for a customer.
+   * @param {number} customerId - Customer identifier.
+   * @param {number} openAmount - Opening wallet balance.
+   * @param {number} createdBy - User ID creating the wallet.
+   * @param {string|null} [remarks] - Optional remarks.
+   * @returns {Promise<Object|null>} Newly created wallet record.
    */
   static async addWallet(customerId, openAmount, createdBy, remarks) {
     return await walletRepo.addWallet(customerId, openAmount, createdBy, remarks);
   }
 
   /**
-   * Top-Up Wallet using Strategy Pattern, Canteen Attribution, & Status Master Codes
+   * Top-Up Wallet using Strategy Pattern, Canteen Attribution, & Status Master Codes.
+   * @param {number|string} customerId - Customer identifier or lookup key.
+   * @param {number} amount - Top-up amount.
+   * @param {string} paymentMethod - Payment method code (e.g., "CASH", "UPI").
+   * @param {string|null} refNo - Optional payment reference / UTR number.
+   * @param {number} createdBy - Authenticated staff/manager user ID.
+   * @param {string|null} remarks - Optional transaction remarks.
+   * @param {number} canteenId - Canteen identifier attributing the collection.
+   * @param {Object} user - Authenticated user context used for role verification.
+   * @returns {Promise<Object>} Normalized top-up summary with before/after balances.
    */
   static async topUpWallet(
     customerId,
@@ -154,6 +173,8 @@ export class WalletService {
 
   /**
    * Get wallet details.
+   * @param {number} customerId - Customer identifier.
+   * @returns {Promise<Object>} Wallet details record.
    */
   static async getWallet(customerId) {
     const result = await walletRepo.getWallet(customerId);
@@ -165,6 +186,12 @@ export class WalletService {
 
   /**
    * List wallet transactions with optional pagination metadata.
+   * @param {number} customerId - Customer identifier.
+   * @param {string} [fromDate] - Optional start date filter.
+   * @param {string} [toDate] - Optional end date filter.
+   * @param {number|null} [page=null] - Optional 1-based page number.
+   * @param {number|null} [pageSize=null] - Optional page size (capped at 100).
+   * @returns {Promise<Array<Object>|{rows: Array<Object>, pagination: Object}>} Transaction rows or paginated envelope when page and pageSize are provided.
    */
   static async listTransactions(customerId, fromDate, toDate, page = null, pageSize = null) {
     if (fromDate && toDate && fromDate > toDate) {
@@ -205,6 +232,11 @@ export class WalletService {
   /**
    * Request a withdrawal.
    * Ensures contract employees have an assigned default canteen.
+   * @param {number} customerId - Customer identifier.
+   * @param {number} amount - Requested withdrawal amount.
+   * @param {number} requestedBy - User ID submitting the request.
+   * @param {string|null} [remarks] - Optional withdrawal remarks.
+   * @returns {Promise<Object|null>} Created withdrawal request record.
    */
   static async requestWithdrawal(customerId, amount, requestedBy, remarks) {
     const cust = await findCustomerByIdentifier(customerId);
@@ -235,6 +267,13 @@ export class WalletService {
   /**
    * Approve a withdrawal.
    * Validates acting manager is authorized for the employee's default canteen.
+   * @param {number} walletWdId - Withdrawal request identifier.
+   * @param {number} processedBy - Approving canteen manager user ID.
+   * @param {string} paymentMethod - Payout method code.
+   * @param {string|null} refNo - Optional payout reference number.
+   * @param {string|null} remarks - Optional approval remarks.
+   * @param {Object|null} [user=null] - Authenticated user context.
+   * @returns {Promise<Object|null>} Updated withdrawal request record.
    */
   static async approveWithdrawal(walletWdId, processedBy, paymentMethod, refNo, remarks, user = null) {
     if (!user) {
@@ -264,6 +303,11 @@ export class WalletService {
   /**
    * Reject a withdrawal.
    * Validates acting manager is authorized for the employee's default canteen.
+   * @param {number} walletWdId - Withdrawal request identifier.
+   * @param {number} processedBy - Rejecting canteen manager user ID.
+   * @param {string|null} remarks - Optional rejection remarks.
+   * @param {Object|null} [user=null] - Authenticated user context.
+   * @returns {Promise<Object|null>} Updated withdrawal request record.
    */
   static async rejectWithdrawal(walletWdId, processedBy, remarks, user = null) {
     if (!user) {
@@ -286,6 +330,11 @@ export class WalletService {
 
   /**
    * Cancel a withdrawal request by customer or authorized canteen manager.
+   * @param {number} walletWdId - Withdrawal request identifier.
+   * @param {number|null} customerId - Customer ID for self-cancellation, or null for manager cancellation.
+   * @param {string|null} remarks - Optional cancellation remarks.
+   * @param {Object|null} [user=null] - Authenticated user context (required when customerId is null).
+   * @returns {Promise<Object|null>} Updated withdrawal request record.
    */
   static async cancelWithdrawal(walletWdId, customerId, remarks, user = null) {
     if (!customerId) {
@@ -309,6 +358,11 @@ export class WalletService {
   /**
    * List withdrawal requests.
    * Scoped to customer (employee view) or assigned canteen (canteen manager view).
+   * @param {number|null} [customerId=null] - Customer ID for employee self-history.
+   * @param {string|null} [status=null] - Optional status filter.
+   * @param {number|null} [canteenId=null] - Optional canteen ID filter for manager queue.
+   * @param {Object|null} [user=null] - Authenticated user context (required for manager queue).
+   * @returns {Promise<Array<Object>>} Withdrawal request records.
    */
   static async listWithdrawals(customerId = null, status = null, canteenId = null, user = null) {
     // If customerId is provided, caller is an employee fetching their own request history

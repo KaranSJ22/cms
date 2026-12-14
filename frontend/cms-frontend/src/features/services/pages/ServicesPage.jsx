@@ -42,10 +42,7 @@ export default function ServicesPage() {
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header aligned with ISRO Space Blue / Saffron design */}
       <PageHeader
-        badge="MENU PLANNING & CATALOG"
-        badgeVariant="orange"
-        title="Global Services"
-        subtitle="Manage reusable canteen services (e.g., Breakfast, Lunch) and their default timing windows."
+        pageKey="services"
         actions={
           <button
             onClick={handleOpenAddForm}

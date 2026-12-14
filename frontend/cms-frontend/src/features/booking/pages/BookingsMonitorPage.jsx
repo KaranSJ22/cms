@@ -205,8 +205,7 @@ export default function BookingsMonitorPage() {
     <div className="space-y-6 font-inter">
       {/* ── Header ── */}
       <PageHeader
-        badge="MONITORING & AUDIT"
-        badgeVariant="orange"
+        pageKey="bookings"
         badgeExtra={
           currentCanteen && (
             <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1">
@@ -214,8 +213,6 @@ export default function BookingsMonitorPage() {
             </span>
           )
         }
-        title="Bookings Monitor"
-        subtitle="Live audit of advance meal reservations, serving status, and order details."
         actions={
           <div className="flex items-center gap-2">
             <button

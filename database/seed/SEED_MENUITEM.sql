@@ -133,7 +133,7 @@ BEGIN
         'South Thali',
         'South Indian Lunch Thali',
         'Steamed  rice, drumstick sambar, pepper rasam, seasonal vegetable poriyal, curd, appalam, and pickle.',
-        0, 'LUNCH', 0,
+        0, 'LUNCH', 1,
         '[{"CTYPECODE":"PRM","PRICE":30.00},{"CTYPECODE":"CNT","PRICE":50.00},{"CTYPECODE":"OCE","PRICE":40.00},{"CTYPECODE":"VIS","PRICE":75.00},{"CTYPECODE":"OFF","PRICE":50.00}]',
         v_mgr_id
     );
@@ -143,7 +143,7 @@ BEGIN
         'North Thali',
         'North Indian Lunch Thali',
         'Whole wheatchapati (3 pcs), dal tadka, paneer vegetable sabzi, steamed jeera rice, fresh curd, and salad.',
-        0, 'LUNCH', 0,
+        0, 'LUNCH', 1,
         '[{"CTYPECODE":"PRM","PRICE":35.00},{"CTYPECODE":"CNT","PRICE":55.00},{"CTYPECODE":"OCE","PRICE":45.00},{"CTYPECODE":"VIS","PRICE":85.00},{"CTYPECODE":"OFF","PRICE":55.00}]',
         v_mgr_id
     );
@@ -153,7 +153,7 @@ BEGIN
         'Veg Biryani',
         'Vegetable Biryani with Raita',
         'served with cooling onion raita.',
-        1, 'LUNCH', 0,
+        1, 'LUNCH', 1,
         '[{"CTYPECODE":"PRM","PRICE":45.00},{"CTYPECODE":"CNT","PRICE":70.00},{"CTYPECODE":"OCE","PRICE":55.00},{"CTYPECODE":"VIS","PRICE":100.00},{"CTYPECODE":"OFF","PRICE":70.00}]',
         v_mgr_id
     );
@@ -177,7 +177,7 @@ BEGIN
         'Samosa',
         'Samosa',
         'Served with Chutney',
-        0, 'SNACKS', 0,
+        0, 'SNACKS', 1,
         '[{"CTYPECODE":"PRM","PRICE":10.00},{"CTYPECODE":"CNT","PRICE":18.00},{"CTYPECODE":"OCE","PRICE":15.00},{"CTYPECODE":"VIS","PRICE":25.00},{"CTYPECODE":"OFF","PRICE":18.00}]',
         v_mgr_id
     );
@@ -187,7 +187,7 @@ BEGIN
         'Medu Vada',
         'Medu Vada',
         'Served with chutney.',
-        0, 'SNACKS', 0,
+        0, 'SNACKS', 1,
         '[{"CTYPECODE":"PRM","PRICE":12.00},{"CTYPECODE":"CNT","PRICE":20.00},{"CTYPECODE":"OCE","PRICE":15.00},{"CTYPECODE":"VIS","PRICE":30.00},{"CTYPECODE":"OFF","PRICE":20.00}]',
         v_mgr_id
     );
@@ -197,7 +197,7 @@ BEGIN
         'Tea',
         'Tea',
         'Tea',
-        0, 'SNACKS', 0,
+        0, 'SNACKS', 1,
         '[{"CTYPECODE":"PRM","PRICE":7.00},{"CTYPECODE":"CNT","PRICE":12.00},{"CTYPECODE":"OCE","PRICE":10.00},{"CTYPECODE":"VIS","PRICE":15.00},{"CTYPECODE":"OFF","PRICE":12.00}]',
         v_mgr_id
     );
@@ -206,7 +206,7 @@ BEGIN
         'Coffee',
         'Coffee',
         'Coffee',
-        0, 'SNACKS', 0,
+        0, 'SNACKS', 1,
         '[{"CTYPECODE":"PRM","PRICE":7.00},{"CTYPECODE":"CNT","PRICE":12.00},{"CTYPECODE":"OCE","PRICE":10.00},{"CTYPECODE":"VIS","PRICE":15.00},{"CTYPECODE":"OFF","PRICE":12.00}]',
         v_mgr_id
     );

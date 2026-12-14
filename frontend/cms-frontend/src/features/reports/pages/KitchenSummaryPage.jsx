@@ -37,10 +37,7 @@ export default function KitchenSummaryPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6 font-inter">
       <PageHeader
-        badge="REPORTS & AUDIT"
-        badgeVariant="orange"
-        title="Kitchen Production Summary"
-        subtitle="Detailed meal and dish summary reports by canteen, date, and service."
+        pageKey="kitchenSummary"
         actions={
           activeSlot && (
             <div className="flex gap-2">

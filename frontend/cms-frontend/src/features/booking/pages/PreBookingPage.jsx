@@ -112,7 +112,7 @@ export default function PreBookingPage() {
   // BULK EDIT MODAL HANDLER (minimal API calls per booking)
   // ---------------------------------------------------------------------------
 
-  const handleOpenEditModal = (serviceId) => {
+  const handleOpenEditModal = (serviceId, pendingAction = null) => {
     const booking = activeBookings[serviceId];
     if (!booking) return;
 
@@ -128,6 +128,7 @@ export default function PreBookingPage() {
       dateStr: currentContext.serviceDate,
       displayDate: currentContext.serviceDate,
       availableItems: group?.items || [],
+      pendingAction,
     });
   };
 
@@ -210,10 +211,7 @@ export default function PreBookingPage() {
   return (
     <div className="space-y-6 pb-28">
       <PageHeader
-        badge="EMPLOYEE MEAL RESERVATION"
-        badgeVariant="orange"
-        title="Pre-Book Meals"
-        subtitle="Plan ahead, reserve weekly passes, or schedule advance dining."
+        pageKey="prebooking"
         actions={
           <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
             <button
@@ -362,8 +360,18 @@ export default function PreBookingPage() {
                               key={item.DAYMENUID}
                               item={item}
                               cartItem={cartItemRepresentation}
-                              onAdd={() => handleOpenEditModal(group.SERVICEID)}
-                              onRemove={() => handleOpenEditModal(group.SERVICEID)}
+                              onAdd={(clickedItem) =>
+                                handleOpenEditModal(group.SERVICEID, {
+                                  item: clickedItem,
+                                  delta: 1,
+                                })
+                              }
+                              onRemove={(clickedItem) =>
+                                handleOpenEditModal(group.SERVICEID, {
+                                  item: clickedItem,
+                                  delta: -1,
+                                })
+                              }
                               isEditMode={!isReadOnly}
                               isReadOnly={isReadOnly}
                               isLoading={false}

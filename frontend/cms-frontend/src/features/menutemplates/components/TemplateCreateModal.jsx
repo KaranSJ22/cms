@@ -71,7 +71,7 @@ export function TemplateCreateModal({ isOpen, onClose, canteenId, onComplete }) 
             ISSPECIAL: d.ISSPECIAL ?? 0,
             ISPREBOOK: d.ISPREBOOK ?? 1,
             ISKIOSK: d.ISKIOSK ?? 1,
-            MAXQTY: d.MAXQTY ?? 1,
+            MAXQTY: Number(d.MAXQTY) > 1 ? Number(d.MAXQTY) : 10,
             DEFAVAILQTY: d.DEFAVAILQTY ?? 100,
           }))
         );
@@ -104,7 +104,7 @@ export function TemplateCreateModal({ isOpen, onClose, canteenId, onComplete }) 
         ISSPECIAL: found.ISSPECIAL ?? 0,
         ISPREBOOK: 1,
         ISKIOSK: 1,
-        MAXQTY: 1,
+        MAXQTY: 10,
         DEFAVAILQTY: 100,
       },
     ]);
@@ -165,7 +165,7 @@ export function TemplateCreateModal({ isOpen, onClose, canteenId, onComplete }) 
           PISSPECIAL: item.ISSPECIAL ? 1 : 0,
           PISPREBOOK: item.ISPREBOOK ? 1 : 0,
           PISKIOSK: item.ISKIOSK ? 1 : 0,
-          PMAXQTY: Number(item.MAXQTY) || 1,
+          PMAXQTY: Number(item.MAXQTY) || 10,
           PDEFAVAILQTY: Number(item.DEFAVAILQTY) || 0,
         });
       }

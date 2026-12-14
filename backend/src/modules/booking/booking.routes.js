@@ -22,6 +22,8 @@ import {
   createWeeklyBookingBatchController,
   getWeeklyPublishedMenuController,
   getBookingPrintReportController,
+  getTodaySlotsController,
+  getCurrentSlotController,
 } from "./booking.controller.js";
 import {
   getActiveBookingSchema,
@@ -40,9 +42,18 @@ import {
   createWeeklyBookingBatchSchema,
   getWeeklyPublishedMenuSchema,
   getBookingPrintReportSchema,
+  getCounterSlotsSchema,
 } from "./booking.validation.js";
 
 const router = express.Router();
+
+// ------------------------------------------------------------
+// Booking & Serving Counter Routes (All routes require authenticate)
+// - Consumer/Planner: weekly-menu, weekly-batch, active, CRUD, incremental items
+// - Canteen Staff (CNTMGR/CNTSTF/CNTAST): kitchen-prep, print-report, today-slots,
+//   current-slot, resolve, scan-rfid, serve
+// - Manager/Staff Only (CNTMGR/CNTSTF): no-show, kiosk-toggle
+// ------------------------------------------------------------
 
 // Fetch weekly published menu (with base items, holidays & existing bookings)
 router.get(
@@ -87,11 +98,28 @@ router.get(
   getBookingPrintReportController
 );
 
+// Counter slot discovery for PC serving terminal
+router.get(
+  "/today-slots",
+  authenticate,
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
+  validate(getCounterSlotsSchema),
+  getTodaySlotsController
+);
+
+router.get(
+  "/current-slot",
+  authenticate,
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
+  validate(getCounterSlotsSchema),
+  getCurrentSlotController
+);
+
 // Resolve booking for serving counter lookup
 router.get(
   "/resolve/:identifier",
   authenticate,
-  authorizeAnyCanteenRole("CNTMGR", "CNTSTF"),
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
   resolveBookingController
 );
 
@@ -141,7 +169,7 @@ router.patch(
 router.post(
   "/scan-rfid",
   authenticate,
-  authorizeAnyCanteenRole("CNTMGR", "CNTSTF"),
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
   validate(scanRfidSchema),
   scanRfidController
 );
@@ -150,7 +178,7 @@ router.post(
 router.patch(
   "/:id/items/:itemId/serve",
   authenticate,
-  authorizeAnyCanteenRole("CNTMGR", "CNTSTF"),
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
   validate(serveBookingItemSchema),
   serveBookingItemController
 );
@@ -167,7 +195,7 @@ router.patch(
 router.patch(
   "/:id/serve",
   authenticate,
-  authorizeAnyCanteenRole("CNTMGR", "CNTSTF"),
+  authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF"),
   validate(serveBookingSchema),
   serveBookingController
 );

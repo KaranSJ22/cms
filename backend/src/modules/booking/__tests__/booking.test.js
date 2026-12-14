@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import app from "../../../app.js";
+import { env } from "../../../config/env.js";
 import { pool } from "../../../db/connection.js";
 import { getAuthHeader, getFutureDate, getFutureDateTime } from "../../../test/testHelpers.js";
-import { getTodayIST } from "../../../utils/dateTime.js";
+import { randomUUID } from "node:crypto";
+import { getTodayIST, getNowIST } from "../../../utils/dateTime.js";
 
 describe("Booking Module: Security & RBAC Guards", () => {
   it("should reject unauthenticated request to GET /api/bookings with HTTP 401", async () => {
@@ -179,7 +182,8 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
     await pool.query("DELETE FROM CMS_BOOKING");
 
     // ── 1. Create Future Service (Breakfast - BF) & Approved Day Menu (for Pre-Booking) ──
-    const futureServCode = `BF${Date.now().toString().slice(-4)}`;
+    const futureSuffix = randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
+    const futureServCode = `BF${futureSuffix}`;
     const [futureServ] = await pool.query(
       `INSERT INTO CMS_SERVICE (SERVCODE, SERVNAME, DEFSTART, DEFEND, STATUSID, CREATEDBY)
        VALUES (?, 'Breakfast Service', '07:30:00', '10:00:00', 10, 1)`,
@@ -187,7 +191,7 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
     );
     futureServiceId = futureServ.insertId;
 
-    const futureItemCode = `ITM${Date.now().toString().slice(-4)}F`;
+    const futureItemCode = `ITM${futureSuffix}F`;
     const [futureItem] = await pool.query(
       `INSERT INTO CMS_MENUITEM (MENUCODE, SHORTNAME, ITEMNAME, SERVICEID, STATUSID, CREATEDBY)
        VALUES (?, 'FTH', 'South Indian Breakfast Combo', ?, 10, 1)`,
@@ -252,7 +256,8 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
     futureDayMenuId = pubFutureRes.body.DATA?.find((item) => item.MENUITEMID === futureItemId)?.DAYMENUID || putFutureRes.body.DATA[0]?.DAYMENUID;
 
     // ── 2. Create Today Service (Lunch - LU) & Approved Day Menu (for Counter Serving) ──
-    const todayServCode = `LU${Date.now().toString().slice(-4)}`;
+    const todaySuffix = randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
+    const todayServCode = `LU${todaySuffix}`;
     const [todayServ] = await pool.query(
       `INSERT INTO CMS_SERVICE (SERVCODE, SERVNAME, DEFSTART, DEFEND, STATUSID, CREATEDBY)
        VALUES (?, 'Lunch Service', '12:00:00', '14:30:00', 10, 1)`,
@@ -260,7 +265,7 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
     );
     todayServiceId = todayServ.insertId;
 
-    const todayItemCode = `ITM${Date.now().toString().slice(-4)}T`;
+    const todayItemCode = `ITM${todaySuffix}T`;
     const [todayItem] = await pool.query(
       `INSERT INTO CMS_MENUITEM (MENUCODE, SHORTNAME, ITEMNAME, SERVICEID, STATUSID, CREATEDBY)
        VALUES (?, 'TTH', 'Today Special Thali', ?, 10, 1)`,
@@ -282,6 +287,14 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
         ],
       });
 
+    // Dynamic active-today window so tests pass at any time of day in IST
+    const nowIst = getNowIST();
+    const todayStartTime =
+      nowIst.hour() === 0 && nowIst.minute() < 5
+        ? "00:00"
+        : nowIst.subtract(5, "minute").format("HH:mm");
+    const todayEndTime = "23:59";
+
     const todaySlotRes = await request(app)
       .post("/api/day-slots")
       .set(managerAuth)
@@ -289,9 +302,10 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
         CANTEENID: testCanteenId,
         SERVICEID: todayServiceId,
         SERVICEDATE: todayDate,
-        STARTTIME: "12:00",
-        ENDTIME: "14:30",
+        STARTTIME: todayStartTime,
+        ENDTIME: todayEndTime,
       });
+    expect(todaySlotRes.status).toBe(201);
     todayDaySlotId = todaySlotRes.body.DATA.DAYSLOTID;
 
     await request(app)
@@ -308,7 +322,7 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
             AVAILQTY: 100,
             MAXQTY: 5,
             BOOKUNTIL: `${todayDate}T23:59:59`,
-            CANCELUNTIL: `${todayDate}T22:00:00`,
+            CANCELUNTIL: `${todayDate}T23:59:59`,
           },
         ],
       });
@@ -511,5 +525,81 @@ describe("Booking Module: End-to-End Multi-Customer Lifecycle & Billing", () => 
     expect(res.status).toBe(200);
     expect(res.body.SUCCESS).toBe(true);
     expect(res.body.DATA).toBeDefined();
+  });
+
+  it("should enforce IDOR and role-overlap authorization on booking read/modify/cancel", async () => {
+    const perm2Auth = await getAuthHeader("perm2");
+    const mgr2Auth = await getAuthHeader("mgr2");
+
+    // 1. Unrelated customer (perm2) cannot view, edit, or cancel perm1's booking
+    const getUnauth = await request(app).get(`/api/bookings/${permBookingId}`).set(perm2Auth);
+    const putUnauth = await request(app)
+      .put(`/api/bookings/${permBookingId}/items`)
+      .set(perm2Auth)
+      .send({ items: [{ dayMenuId: futureDayMenuId, qty: 2 }] });
+    const canUnauth = await request(app)
+      .patch(`/api/bookings/${permBookingId}/cancel`)
+      .set(perm2Auth)
+      .send({ PCANCELREASON: "Unauthorized" });
+
+    expect(getUnauth.status).toBe(403);
+    expect(putUnauth.status).toBe(403);
+    expect(canUnauth.status).toBe(403);
+
+    // 2. Manager of another canteen (mgr2, Canteen 3) cannot view or cancel Canteen 1 booking
+    const mgr2Get = await request(app).get(`/api/bookings/${permBookingId}`).set(mgr2Auth);
+    const mgr2Cancel = await request(app)
+      .patch(`/api/bookings/${permBookingId}/cancel`)
+      .set(mgr2Auth)
+      .send({ PCANCELREASON: "Wrong canteen" });
+    expect(mgr2Get.status).toBe(403);
+    expect(mgr2Cancel.status).toBe(403);
+
+    // 3. Assigned Canteen 1 manager/staff CAN view Canteen 1 booking
+    const mgr1Get = await request(app).get(`/api/bookings/${permBookingId}`).set(managerAuth);
+    const staff1Get = await request(app).get(`/api/bookings/${permBookingId}`).set(staffAuth);
+    expect(mgr1Get.status).toBe(200);
+    expect(staff1Get.status).toBe(200);
+
+    // 4. Role-overlap: user who has a DIFFERENT CUSTOMERID (999) AND CNTMGR role on Canteen 1
+    //    should be allowed to view & modify Canteen 1 booking
+    const dualRoleToken = jwt.sign(
+      {
+        USERID: 2,
+        LOGINID: "mgr1",
+        CUSTOMERID: 999,
+        CTYPECODE: "PRM",
+        DEFAULTCANTEENID: 1,
+        SYSTEMROLES: [],
+        CANTEENROLES: [
+          {
+            CANTEENID: testCanteenId,
+            CANTEENNAME: "Test Canteen",
+            CANTEENCODE: "CAN1",
+            ROLECODE: "CNTMGR",
+            ROLENAME: "Canteen Manager",
+            ISDEFAULT: true,
+          },
+        ],
+      },
+      env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+    const dualAuth = { Authorization: `Bearer ${dualRoleToken}` };
+
+    const dualGet = await request(app).get(`/api/bookings/${permBookingId}`).set(dualAuth);
+    expect(dualGet.status).toBe(200);
+
+    const dualPut = await request(app)
+      .put(`/api/bookings/${permBookingId}/items`)
+      .set(dualAuth)
+      .send({ items: [{ dayMenuId: futureDayMenuId, qty: 1 }] });
+    expect(dualPut.status).toBe(200);
+
+    const dualCancel = await request(app)
+      .patch(`/api/bookings/${permBookingId}/cancel`)
+      .set(dualAuth)
+      .send({ PCANCELREASON: "Role-overlap manager cancel test" });
+    expect(dualCancel.status).toBe(200);
   });
 });

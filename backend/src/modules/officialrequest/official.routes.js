@@ -58,6 +58,16 @@ import {
 
 const router = express.Router();
 
+// ============================================================
+// Official Catering Request Routes
+// Guards:
+//   - All routes require authenticate
+//   - /services (write) & /combos (write) & /manager/*: CNTMGR canteen role (scoped via entity canteen resolvers)
+//   - /level-mappings (POST): SYSADM system role
+//   - /kitchen-prep/*: CNTMGR, CNTAST, or CNTSTF canteen roles
+//   - /bookings/* & /approvals/*: authenticated employees / designated approvers (checked in service)
+// ============================================================
+
 // Canteen resolution helpers for routes keyed by child entity ID
 const getCanteenFromService = (req) =>
   getCanteenIdByServiceId(req.params.id);

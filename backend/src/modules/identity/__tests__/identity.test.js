@@ -224,4 +224,28 @@ describe("Identity Module: Role Governance & Provisioning (Admin Access)", () =>
     );
     expect(stillActive).toBe(false);
   });
+
+  it("POST /api/identity/canteen-roles - should accept ISO UTC VALIDFROM/VALIDUNTIL and convert to MySQL DATETIME", async () => {
+    const authHeader = await getAuthHeader("admin");
+
+    const assignRes = await request(app)
+      .post("/api/identity/canteen-roles")
+      .set(authHeader)
+      .send({
+        USERID: 10,
+        ROLEID: 4,
+        CANTEENIDS: [2],
+        VALIDFROM: "2026-12-10T09:37:00.000Z",
+        VALIDUNTIL: "2027-12-10T09:37:00.000Z",
+      });
+
+    expect(assignRes.status).toBe(201);
+    expect(assignRes.body.SUCCESS).toBe(true);
+
+    await request(app)
+      .delete("/api/identity/canteen-roles")
+      .set(authHeader)
+      .send({ USERID: 10, ROLEID: 4, CANTEENID: 2 })
+      .expect(200);
+  });
 });

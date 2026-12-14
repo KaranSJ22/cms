@@ -26,6 +26,16 @@ const asCanteenRoles = (value) =>
         }))
     : [];
 
+/**
+ * Express middleware that requires and verifies a Bearer JWT token.
+ * Populates `req.user` with identity and normalized role claims on success,
+ * or responds with HTTP 401 if the token is missing, invalid, or expired.
+ *
+ * @param {import("express").Request} req - Express request object.
+ * @param {import("express").Response} res - Express response object.
+ * @param {import("express").NextFunction} next - Express next middleware callback.
+ * @returns {import("express").Response|void} HTTP 401 JSON response on auth failure, otherwise delegates to `next`.
+ */
 export const authenticate = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -62,6 +72,16 @@ export const authenticate = (req, res, next) => {
   }
 };
 
+/**
+ * Express middleware that optionally verifies a Bearer JWT token when present.
+ * Populates `req.user` if a valid token is supplied and always proceeds to `next()`,
+ * ignoring missing or invalid tokens.
+ *
+ * @param {import("express").Request} req - Express request object.
+ * @param {import("express").Response} res - Express response object.
+ * @param {import("express").NextFunction} next - Express next middleware callback.
+ * @returns {void}
+ */
 export const optionalAuthenticate = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;

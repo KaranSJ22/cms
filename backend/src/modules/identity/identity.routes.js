@@ -24,6 +24,11 @@ import {
 
 const router = express.Router();
 
+// ============================================================
+// Identity & Role Administration Routes
+// Guards: All endpoints require authenticated SYSADM role.
+// ============================================================
+
 router.get("/users", authenticate, authorizeRoles("SYSADM"), getUsers);
 
 router.post(

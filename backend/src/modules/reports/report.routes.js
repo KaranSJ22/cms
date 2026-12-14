@@ -1,3 +1,8 @@
+/**
+ * Reports Routes
+ * Exposes kitchen preparation summary and monthly payroll recovery report endpoints.
+ * Guards: All routes require `authenticate` and `authorizeAnyCanteenRole("CNTMGR", "CNTAST")`.
+ */
 import { Router } from "express";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { authorizeAnyCanteenRole } from "../../middlewares/role.middleware.js";

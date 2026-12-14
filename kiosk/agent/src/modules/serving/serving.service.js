@@ -48,7 +48,13 @@ export const staffLogin = async (loginId, password, rfidUid) => {
 /**
  * 2. Resolve Active Booking for Serving Counter (Online-First with SQLite fallback)
  */
-export const resolveServingBooking = async (identifier, canteenId, kioskId, daySlotId) => {
+export const resolveServingBooking = async (
+  identifier,
+  canteenId,
+  kioskId,
+  daySlotId,
+  staffToken = null
+) => {
   const cleanId = (identifier || "").trim();
   if (!cleanId) {
     throw new BadRequestError("Identifier or card scan is required");
@@ -58,12 +64,16 @@ export const resolveServingBooking = async (identifier, canteenId, kioskId, dayS
 
   // 1. Direct Central Attempt (1.5s Intranet Timeout)
   try {
+    const headers = staffToken
+      ? { Authorization: staffToken.startsWith("Bearer ") ? staffToken : `Bearer ${staffToken}` }
+      : {};
     const res = await centralClient.get(`/kiosk/counter/resolve/${encodeURIComponent(cleanId)}`, {
       params: {
         canteenId: effectiveCanteenId,
         kioskId: kioskId || env.KIOSK_ID || null,
         daySlotId: daySlotId || null,
       },
+      headers,
       timeout: 1500,
     });
 
@@ -198,6 +208,12 @@ export const cancelCounterBooking = async (bookingId, cancelReason, staffToken, 
     const localBooking = ServingRepository.cancelAndRefundTodayBookingLocally(cleanBookId);
     if (!localBooking) {
       throw new NotFoundError(`Booking #${cleanBookId} was not found in today's local manifest to cancel offline.`);
+    }
+    if (localBooking.alreadyServed) {
+      throw new BadRequestError("Cannot cancel an order that has already been served.");
+    }
+    if (localBooking.alreadyCancelled) {
+      throw new BadRequestError("This order has already been cancelled.");
     }
 
     // Enqueue cancel event into outbox_serving_events for uplink sync

@@ -7,6 +7,11 @@ import * as validation from "./menutemplate.validation.js";
 
 const router = Router();
 
+// ============================================================
+// Menu Template & Bulk Generation Routes
+// Guards: Router-level authenticate + CNTMGR/CNTAST canteen role on all endpoints.
+// ============================================================
+
 router.use(authenticate);
 
 const managerOrAssistant = authorizeAnyCanteenRole("CNTMGR", "CNTAST");

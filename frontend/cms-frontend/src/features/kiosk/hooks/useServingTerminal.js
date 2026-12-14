@@ -1,7 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "../../../hooks/useAuth";
-import { resolveBooking, serveBooking, serveBookingItem } from "../../booking/api/bookingApi";
-import { kioskApi } from "../api/kioskApi";
+import {
+  resolveBooking,
+  serveBooking,
+  serveBookingItem,
+  getCounterTodaySlots,
+  getCounterCurrentSlot,
+} from "../../booking/api/bookingApi";
+import { canteenService } from "../../canteen/api/canteenService";
 import {
   STAFF_ROLES,
   isSysAdmin,
@@ -49,18 +55,20 @@ export function useServingTerminal() {
 
   const inputRef = useRef(null);
 
-  // 1. Fetch available canteens on mount
+  // 1. Fetch available canteens on mount (via authenticated /api/canteens, not kiosk-only route)
   useEffect(() => {
-    kioskApi
+    canteenService
       .getCanteens()
-      .then((res) => {
-        const list = res.data?.DATA || [];
-        setCanteens(list);
-        if (list.length > 0) {
+      .then((list) => {
+        const activeList = (list || []).filter(
+          (c) => c.STATUSID === 10 || c.STATUSCODE === "ACT"
+        );
+        setCanteens(activeList);
+        if (activeList.length > 0) {
           const saved = localStorage.getItem("cms_kiosk_canteen_id");
           const initialId = saved
             ? Number(saved)
-            : activeCanteenId || list[0].CANTEENID;
+            : activeCanteenId || activeList[0].CANTEENID;
           setSelectedCanteenId(initialId);
         }
       })
@@ -71,8 +79,8 @@ export function useServingTerminal() {
   const loadTodaySlots = useCallback(async () => {
     if (!selectedCanteenId) return;
     try {
-      const res = await kioskApi.getTodaySlots(selectedCanteenId);
-      setTodaySlots(res.data?.DATA || []);
+      const slots = await getCounterTodaySlots(selectedCanteenId);
+      setTodaySlots(slots || []);
     } catch (err) {
       console.warn("Could not load today's slots", err);
     }
@@ -88,10 +96,10 @@ export function useServingTerminal() {
   const loadCurrentSlot = useCallback(async () => {
     if (!selectedCanteenId) return;
     try {
-      const res = await kioskApi.getCurrentSlot(selectedCanteenId);
-      setCurrentSlot(res.data?.DATA || null);
+      const slot = await getCounterCurrentSlot(selectedCanteenId);
+      setCurrentSlot(slot || null);
     } catch (err) {
-      console.warn("Could not fetch active slot for kiosk", err);
+      console.warn("Could not fetch active slot for counter", err);
     }
   }, [selectedCanteenId]);
 

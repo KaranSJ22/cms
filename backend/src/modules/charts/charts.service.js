@@ -77,6 +77,10 @@ const coerceNumericFields = (rows, numericFields) =>
 
 /**
  * Fetches and normalizes chart rows for the given chart key and query filters.
+ *
+ * @param {string} chartKey - Chart key defined in `CHART_DEFINITIONS`
+ * @param {object} [query={}] - Query parameters (`startDate`, `endDate`, `canteenId`, `limit`)
+ * @returns {Promise<Array<object>>} Chart rows with numeric fields coerced to `Number`
  */
 export const fetchChartData = async (chartKey, query = {}) => {
   const def = CHART_DEFINITIONS[chartKey];

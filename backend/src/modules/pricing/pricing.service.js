@@ -5,23 +5,52 @@ import {
   getEffectiveItemPrices,
   getItemPriceHistory,
 } from "./pricing.repository.js";
-import { NotFoundError, DatabaseError } from "../../common/errors/appError.js";
+import {
+  NotFoundError,
+  DatabaseError,
+  ConflictError,
+} from "../../common/errors/appError.js";
 
+/**
+ * Creates a new effective-dated item price schedule for a menu item.
+ * @param {number|string} menuItemId - Menu item ID.
+ * @param {Object} priceData - Pricing payload (`EFFFROM`, `PRICES`).
+ * @param {number|string} createdByUserId - Acting user ID.
+ * @returns {Promise<Object>} Created item price header row.
+ */
 export const createItemPrice = async (menuItemId, priceData, createdByUserId) => {
-  const created = await addItemPriceRepository({
-    MENUITEMID: menuItemId,
-    EFFFROM: priceData.EFFFROM,
-    PRICEJSON: priceData.PRICES,
-    CREATEDBY: createdByUserId,
-  });
+  try {
+    const created = await addItemPriceRepository({
+      MENUITEMID: menuItemId,
+      EFFFROM: priceData.EFFFROM,
+      PRICEJSON: priceData.PRICES,
+      CREATEDBY: createdByUserId,
+    });
 
-  if (!created?.ITEMPRICEID) {
-    throw new DatabaseError("Item price creation failed");
+    if (!created?.ITEMPRICEID) {
+      throw new DatabaseError("Item price creation failed");
+    }
+
+    return created;
+  } catch (err) {
+    if (
+      err?.code === "ER_DUP_ENTRY" ||
+      err?.message?.includes("UQ_ITEMPRICE") ||
+      err?.message?.includes("A price band already exists for this menu item and effective date")
+    ) {
+      throw new ConflictError(
+        "A price band already exists for this menu item and effective date"
+      );
+    }
+    throw err;
   }
-
-  return created;
 };
 
+/**
+ * Fetches and groups item price history schedules with nested customer-type price rows.
+ * @param {number|string} menuItemId - Menu item ID.
+ * @returns {Promise<Array<Object>>} Grouped price history schedules.
+ */
 export const fetchItemPriceHistory = async (menuItemId) => {
   const rows = await getItemPriceHistory(menuItemId);
 
@@ -56,9 +85,22 @@ export const fetchItemPriceHistory = async (menuItemId) => {
   return Array.from(historyMap.values());
 };
 
+/**
+ * Fetches effective prices across all customer types for a menu item on a service date.
+ * @param {number|string} menuItemId - Menu item ID.
+ * @param {string} serviceDate - Target service date (`YYYY-MM-DD`).
+ * @returns {Promise<Array<Object>>} Effective customer-type prices.
+ */
 export const fetchEffectiveItemPrices = async (menuItemId, serviceDate) =>
   getEffectiveItemPrices(menuItemId, serviceDate);
 
+/**
+ * Fetches the effective price for a menu item and customer type on a service date.
+ * @param {number|string} menuItemId - Menu item ID.
+ * @param {string} customerTypeCode - Customer type code.
+ * @param {string} serviceDate - Target service date (`YYYY-MM-DD`).
+ * @returns {Promise<Object>} Effective price detail record.
+ */
 export const fetchEffectiveItemPrice = async (
   menuItemId,
   customerTypeCode,
@@ -77,6 +119,11 @@ export const fetchEffectiveItemPrice = async (
   return price;
 };
 
+/**
+ * Deactivates an item price schedule by ID.
+ * @param {number|string} itemPriceId - Item price header ID.
+ * @returns {Promise<Object>} Deactivated item price row.
+ */
 export const deactivateItemPrice = async (itemPriceId) => {
   const result = await deactivateItemPriceRepository(itemPriceId);
 

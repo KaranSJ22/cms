@@ -1,7 +1,9 @@
-import { pool } from "../../db/connection.js";
+import { callSP } from "../../db/connection.js";
 
 /**
- * Resolves user/customer by Login ID or RFID Access Key in CMS_ACCKEY
+ * Resolves user and customer records by Login ID or RFID Access Key using stored procedures `CMSLOGININFO` and fallback `CMSFINDCUSTBYIDENTIFIER`.
+ * @param {string} identifier - Login ID, employee/contract code, or RFID key.
+ * @returns {Promise<{USER: Object|null, CUSTOMER: Object|null}>} Normalized user and customer payloads.
  */
 export const getLoginInfo = async (identifier) => {
   const trimmed = (identifier || "").trim();
@@ -10,8 +12,7 @@ export const getLoginInfo = async (identifier) => {
   }
 
   // 1. Try direct CMSLOGININFO by username/loginId
-  const [resultSets] = await pool.query("CALL CMSLOGININFO(?)", [trimmed]);
-  const raw = resultSets[0]?.[0];
+  const { firstRow: raw } = await callSP("CMSLOGININFO", [trimmed]);
   if (raw) {
     return {
       USER: {
@@ -37,8 +38,7 @@ export const getLoginInfo = async (identifier) => {
   }
 
   // 2. Fallback to CMSFINDCUSTBYIDENTIFIER (matches RFID key, emp code, cont code, customerId)
-  const [identSets] = await pool.query("CALL CMSFINDCUSTBYIDENTIFIER(?)", [trimmed]);
-  const custRaw = identSets[0]?.[0];
+  const { firstRow: custRaw } = await callSP("CMSFINDCUSTBYIDENTIFIER", [trimmed]);
   if (custRaw) {
     return {
       USER: custRaw.USERID
@@ -67,7 +67,13 @@ export const getLoginInfo = async (identifier) => {
 };
 
 /**
- * Lists bookings for a customer within date ranges
+ * Lists bookings for a customer within optional date and canteen filters using stored procedure `CMSLISTBOOK`.
+ * @param {number|string} customerId - Customer ID.
+ * @param {number|string|null} [serviceId=null] - Optional meal service ID.
+ * @param {string|null} [startDate=null] - Optional start date (`YYYY-MM-DD`).
+ * @param {string|null} [endDate=null] - Optional end date (`YYYY-MM-DD`).
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID.
+ * @returns {Promise<Array<Object>>} Booking rows from `firstSet`.
  */
 export const listBookings = async (
   customerId,
@@ -76,7 +82,7 @@ export const listBookings = async (
   endDate = null,
   canteenId = null
 ) => {
-  const [resultSets] = await pool.query("CALL CMSLISTBOOK(?, ?, ?, ?, ?, ?)", [
+  const { firstSet } = await callSP("CMSLISTBOOK", [
     customerId,
     serviceId || null,
     startDate || null,
@@ -84,11 +90,18 @@ export const listBookings = async (
     null, // status
     canteenId || null,
   ]);
-  return resultSets[0] || [];
+  return firstSet;
 };
 
 /**
- * Lists paginated booking history using CMSLISTBOOKHISTORY
+ * Lists paginated booking history using stored procedure `CMSLISTBOOKHISTORY`.
+ * @param {number|string} customerId - Customer ID.
+ * @param {string|null} [startDate=null] - Optional start date (`YYYY-MM-DD`).
+ * @param {string|null} [endDate=null] - Optional end date (`YYYY-MM-DD`).
+ * @param {string|null} [statusCode=null] - Optional booking status code filter.
+ * @param {number} [page=1] - 1-based page number.
+ * @param {number} [pageSize=10] - Number of rows per page.
+ * @returns {Promise<Array<Object>>} Paginated booking history rows (`firstSet`).
  */
 export const listBookingsHistory = async (
   customerId,
@@ -98,134 +111,168 @@ export const listBookingsHistory = async (
   page = 1,
   pageSize = 10
 ) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSLISTBOOKHISTORY(?, ?, ?, ?, ?, ?)",
-    [
-      customerId,
-      startDate || null,
-      endDate || null,
-      statusCode || null,
-      Number(page) || 1,
-      Number(pageSize) || 10,
-    ]
-  );
-  return resultSets[0] || [];
+  const { firstSet } = await callSP("CMSLISTBOOKHISTORY", [
+    customerId,
+    startDate || null,
+    endDate || null,
+    statusCode || null,
+    Number(page) || 1,
+    Number(pageSize) || 10,
+  ]);
+  return firstSet;
 };
 
 /**
- * Retrieves the last N bookings for self-service kiosk with active upcoming bookings nearest to current date first
+ * Retrieves the last N bookings for self-service kiosk with active upcoming bookings nearest to current date first using stored procedure `CMSKIOSKGETCUSTOMERBOOKINGS`.
+ * @param {number|string} customerId - Customer ID.
+ * @param {number} [limit=10] - Maximum number of bookings to return.
+ * @returns {Promise<Array<Object>>} Customer booking rows (`firstSet`).
  */
 export const getKioskCustomerBookings = async (customerId, limit = 10) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSKIOSKGETCUSTOMERBOOKINGS(?, ?)",
-    [Number(customerId), Number(limit) || 10]
-  );
-  return resultSets[0] || [];
+  const { firstSet } = await callSP("CMSKIOSKGETCUSTOMERBOOKINGS", [
+    Number(customerId),
+    Number(limit) || 10,
+  ]);
+  return firstSet;
 };
 
 /**
- * Gets wallet details for eligible customers
+ * Retrieves wallet details for eligible customers using stored procedure `CMSGETWALLET`.
+ * @param {number|string} customerId - Customer ID.
+ * @returns {Promise<Object|null>} Wallet record (`firstRow`).
  */
 export const getCustomerWallet = async (customerId) => {
-  const [resultSets] = await pool.query("CALL CMSGETWALLET(?)", [customerId]);
-  return resultSets[0]?.[0] || null;
+  const { firstRow } = await callSP("CMSGETWALLET", [customerId]);
+  return firstRow;
 };
 
 /**
- * Cancels a booking via CMSCANCELBOOK
+ * Cancels a booking using stored procedure `CMSCANCELBOOK`.
+ * @param {number|string} bookingId - Booking ID to cancel.
+ * @param {number|string} userId - Acting user ID.
+ * @param {string} [reason="Cancelled at Kiosk"] - Cancellation reason.
+ * @returns {Promise<Array<Array<Object>>>} Raw `allSets` returned by `CMSCANCELBOOK`.
  */
 export const cancelBooking = async (bookingId, userId, reason = "Cancelled at Kiosk") => {
-  const [result] = await pool.query(
-    "CALL CMSCANCELBOOK(?, ?, ?, ?)",
-    [bookingId, userId, 0, reason]
-  );
-  return result;
+  const { allSets } = await callSP("CMSCANCELBOOK", [
+    bookingId,
+    userId,
+    0,
+    reason,
+  ]);
+  return allSets;
 };
 
 /**
- * Heartbeat recording
+ * Records a kiosk hardware heartbeat using stored procedure `CMSHEARTBEATKIOSK`.
+ * @param {number|string} kioskId - Kiosk device ID.
+ * @param {string} ipAddress - Client IP address.
+ * @returns {Promise<Array<Array<Object>>>} Raw `allSets` returned by `CMSHEARTBEATKIOSK`.
  */
 export const recordHeartbeat = async (kioskId, ipAddress) => {
-  const [result] = await pool.query("CALL CMSHEARTBEATKIOSK(?, ?)", [kioskId, ipAddress]);
-  return result;
+  const { allSets } = await callSP("CMSHEARTBEATKIOSK", [kioskId, ipAddress]);
+  return allSets;
 };
 
 /**
- * Gets currently operating or next upcoming meal slot for the kiosk terminal
+ * Retrieves the currently operating or next upcoming meal slot for a kiosk terminal using stored procedure `CMSKIOSKGETCURRENTSLOT`.
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @returns {Promise<Object|null>} Current/next meal slot row (`firstRow`).
  */
 export const getCurrentSlot = async (canteenId = null, kioskId = null) => {
-  const [results] = await pool.query("CALL CMSKIOSKGETCURRENTSLOT(?, ?)", [
+  const { firstRow } = await callSP("CMSKIOSKGETCURRENTSLOT", [
     canteenId ? Number(canteenId) : null,
     kioskId ? Number(kioskId) : null,
   ]);
-  return results[0]?.[0] || null;
+  return firstRow;
 };
 
 /**
- * Resolves active booking for serving with time/meal-slot awareness
+ * Resolves an active booking for serving with time/meal-slot awareness using stored procedure `CMSKIOSKRESOLVEBOOKING`.
+ * @param {string} identifier - Booking number, employee/contract code, or RFID key.
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @param {number|string|null} [daySlotId=null] - Optional day slot ID.
+ * @returns {Promise<{HEADER: Object, ITEMS: Array<Object>}|null>} Unwrapped result sets: `allSets[0][0]` (`HEADER`) and `allSets[1]` (`ITEMS`), or `null` if not found.
  */
 export const resolveKioskBooking = async (identifier, canteenId = null, kioskId = null, daySlotId = null) => {
   const trimmed = (identifier || "").trim();
-  const [results] = await pool.query("CALL CMSKIOSKRESOLVEBOOKING(?, ?, ?, ?)", [
+  const { allSets } = await callSP("CMSKIOSKRESOLVEBOOKING", [
     trimmed,
     canteenId ? Number(canteenId) : null,
     kioskId ? Number(kioskId) : null,
     daySlotId ? Number(daySlotId) : null,
   ]);
 
-  if (!results || results.length < 2 || !results[0] || results[0].length === 0) {
+  if (!allSets || allSets.length < 2 || !allSets[0] || allSets[0].length === 0) {
     return null;
   }
 
   return {
-    HEADER: results[0][0],
-    ITEMS: results[1] || [],
+    HEADER: allSets[0][0],
+    ITEMS: allSets[1] || [],
   };
 };
 
 /**
- * Marks booking as served at a kiosk terminal with audit and wallet settlement
+ * Marks a booking as served with audit and kiosk attribution using stored procedure `CMSSERVEBOOK`.
+ * @param {number|string} bookingId - Booking ID.
+ * @param {number|string} userId - Serving staff user ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @returns {Promise<Object|null>} Serve result row (`firstRow`).
  */
 export const serveKioskBooking = async (bookingId, userId, kioskId = null) => {
-  const [results] = await pool.query("CALL CMSKIOSKSERVEBOOKING(?, ?, ?)", [
+  const { firstRow } = await callSP("CMSSERVEBOOK", [
     Number(bookingId),
     Number(userId),
     kioskId ? Number(kioskId) : null,
   ]);
-  return results[0]?.[0] || null;
+  return firstRow;
 };
 
 /**
- * High-speed single round-trip scan for self-service kiosk
+ * Executes a single round-trip self-service scan using stored procedure `CMSKIOSKSCANSELFSERVICE`.
+ * @param {string} identifier - Employee code, login ID, or RFID key.
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @returns {Promise<{customer: Object|null, todayBookings: Array<Object>, upcomingBookings: Array<Object>}>} Unwrapped result sets: `allSets[0][0]` (`customer`), `allSets[1]` (`todayBookings`), and `allSets[2]` (`upcomingBookings`).
  */
 export const scanSelfServiceAtomic = async (identifier, canteenId = null, kioskId = null) => {
-  const [results] = await pool.query("CALL CMSKIOSKSCANSELFSERVICE(?, ?, ?)", [
+  const { allSets } = await callSP("CMSKIOSKSCANSELFSERVICE", [
     identifier ? String(identifier).trim() : "",
     canteenId ? Number(canteenId) : null,
     kioskId ? Number(kioskId) : null,
   ]);
 
-  const customer = results[0]?.[0] || null;
-  const todayBookings = results[1] || [];
-  const upcomingBookings = results[2] || [];
-
   return {
-    customer,
-    todayBookings,
-    upcomingBookings,
+    customer: allSets[0]?.[0] || null,
+    todayBookings: allSets[1] || [],
+    upcomingBookings: allSets[2] || [],
   };
 };
 
 /**
- * Identifies a registered kiosk hardware device by client IP address
+ * Identifies a registered kiosk hardware device by client IP address using stored procedure `CMSIDENTIFYKIOSK`.
+ * @param {string} ip - Normalized client IPv4 address.
+ * @returns {Promise<Object|null>} Kiosk device record (`firstRow`).
  */
 export const identifyKioskDevice = async (ip) => {
-  const [resultSets] = await pool.query("CALL CMSIDENTIFYKIOSK(?)", [ip]);
-  return resultSets?.[0]?.[0] || null;
+  const { firstRow } = await callSP("CMSIDENTIFYKIOSK", [ip]);
+  return firstRow;
 };
 
 /**
- * Registers or updates a hardware kiosk terminal device
+ * Registers or updates a hardware kiosk terminal device using stored procedure `CMSREGISTERKIOSKDEVICE`.
+ * @param {Object} params - Device registration payload.
+ * @param {string} params.DEVICECODE - Unique device code.
+ * @param {string} params.DEVICENAME - Human-readable device name.
+ * @param {string} params.IPADDRESS - Static terminal IP address.
+ * @param {string|null} [params.MACADDRESS=null] - Optional MAC address.
+ * @param {number|string} params.CANTEENID - Assigned canteen ID.
+ * @param {string} params.KIOSKTYPE - Terminal type (`STAFF_COUNTER` or `EMP_SELF_SERVICE`).
+ * @param {number|string} params.USERID - Acting administrator user ID.
+ * @returns {Promise<Object|null>} Registered/updated kiosk device row (`firstRow`).
  */
 export const registerKioskDevice = async ({
   DEVICECODE,
@@ -236,22 +283,26 @@ export const registerKioskDevice = async ({
   KIOSKTYPE,
   USERID,
 }) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSREGISTERKIOSKDEVICE(?, ?, ?, ?, ?, ?, ?)",
-    [DEVICECODE, DEVICENAME, IPADDRESS, MACADDRESS, CANTEENID, KIOSKTYPE, USERID]
-  );
-  return resultSets[0]?.[0] || null;
+  const { firstRow } = await callSP("CMSREGISTERKIOSKDEVICE", [
+    DEVICECODE,
+    DEVICENAME,
+    IPADDRESS,
+    MACADDRESS,
+    CANTEENID,
+    KIOSKTYPE,
+    USERID,
+  ]);
+  return firstRow;
 };
 
 /**
- * Lists all registered kiosk devices, optionally filtered by canteen
+ * Lists all registered kiosk devices, optionally filtered by canteen, using stored procedure `CMSLISTKIOSKDEVICES`.
+ * @param {number|string|null} [CANTEENID=null] - Optional canteen ID filter.
+ * @returns {Promise<Array<Object>>} Kiosk device rows with normalized numeric `STATUSID` (`firstSet`).
  */
 export const listKioskDevices = async (CANTEENID = null) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSLISTKIOSKDEVICES(?)",
-    [CANTEENID]
-  );
-  return (resultSets[0] || []).map((row) => ({
+  const { firstSet } = await callSP("CMSLISTKIOSKDEVICES", [CANTEENID]);
+  return firstSet.map((row) => ({
     ...row,
     STATUSID:
       row.STATUSID != null
@@ -263,33 +314,42 @@ export const listKioskDevices = async (CANTEENID = null) => {
 };
 
 /**
- * Gets tomorrow's available meal services for a canteen
+ * Retrieves available meal services for a given canteen and date using stored procedure `CMSKIOSKGETNEXTDAYSERVICES`.
+ * @param {number|string} canteenId - Canteen ID.
+ * @param {string} serviceDate - Target service date (`YYYY-MM-DD`).
+ * @returns {Promise<Array<Object>>} Available meal service rows (`firstSet`).
  */
 export const getNextDayServices = async (canteenId, serviceDate) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSKIOSKGETNEXTDAYSERVICES(?, ?)",
-    [Number(canteenId), serviceDate]
-  );
-  return resultSets[0] || [];
+  const { firstSet } = await callSP("CMSKIOSKGETNEXTDAYSERVICES", [
+    Number(canteenId),
+    serviceDate,
+  ]);
+  return firstSet;
 };
 
 /**
- * Gets next day menu published for a canteen where ISKIOSK = 1
+ * Retrieves next-day published menu items where `ISKIOSK = 1` using stored procedure `CMSGETKIOSKPUBLISHEDMENU`.
+ * @param {number|string} canteenId - Canteen ID.
+ * @param {string} serviceDate - Target service date (`YYYY-MM-DD`).
+ * @param {number|string|null} [serviceId=null] - Optional meal service ID filter.
+ * @returns {Promise<Array<Object>>} Published kiosk menu item rows (`firstSet`).
  */
 export const getNextDayKioskMenu = async (canteenId, serviceDate, serviceId = null) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSGETKIOSKPUBLISHEDMENU(?, ?, ?)",
-    [Number(canteenId), serviceDate, serviceId ? Number(serviceId) : null]
-  );
-  return resultSets[0] || [];
+  const { firstSet } = await callSP("CMSGETKIOSKPUBLISHEDMENU", [
+    Number(canteenId),
+    serviceDate,
+    serviceId ? Number(serviceId) : null,
+  ]);
+  return firstSet;
 };
 
 /**
- * Resolves USERID and CUSTOMERID from customer record
+ * Resolves `USERID` and `CUSTOMERID` from a customer record using stored procedure `CMSGETCUST`.
+ * @param {number|string} customerId - Customer ID.
+ * @returns {Promise<{CUSTOMERID: number, USERID: number|null}|null>} Minimal customer/user identifier object or `null`.
  */
 export const getCustomerUser = async (customerId) => {
-  const [resultSets] = await pool.query("CALL CMSGETCUST(?)", [Number(customerId)]);
-  const customer = resultSets[0]?.[0];
+  const { firstRow: customer } = await callSP("CMSGETCUST", [Number(customerId)]);
   if (!customer) return null;
   return {
     CUSTOMERID: customer.CUSTOMERID,
@@ -298,15 +358,23 @@ export const getCustomerUser = async (customerId) => {
 };
 
 /**
- * Retrieves basic booking metadata for validation and authorization
+ * Retrieves basic booking metadata for validation and authorization using stored procedure `CMSGETBOOKINGBASIC`.
+ * @param {number|string} bookingId - Booking ID.
+ * @returns {Promise<Object|null>} Basic booking metadata row (`firstRow`).
  */
 export const getBookingBasic = async (bookingId) => {
-  const [resultSets] = await pool.query("CALL CMSGETBOOKINGBASIC(?)", [Number(bookingId)]);
-  return resultSets[0]?.[0] || null;
+  const { firstRow } = await callSP("CMSGETBOOKINGBASIC", [Number(bookingId)]);
+  return firstRow;
 };
 
 /**
- * Checks for existing booking (by offline UUID pattern or by customer + service + date)
+ * Checks for an existing booking by offline UUID pattern in remarks or by customer, service, and date using stored procedure `CMSCHECKBOOKINGEXISTS`.
+ * @param {Object} params - Lookup parameters.
+ * @param {number|string|null} [params.customerId=null] - Customer ID.
+ * @param {number|string|null} [params.serviceId=null] - Meal service ID.
+ * @param {string|null} [params.serviceDate=null] - Service date (`YYYY-MM-DD`).
+ * @param {string|null} [params.remarks=null] - Remarks / offline UUID substring.
+ * @returns {Promise<Object|null>} Matching booking row (`firstRow`).
  */
 export const checkBookingExists = async ({
   customerId = null,
@@ -314,64 +382,72 @@ export const checkBookingExists = async ({
   serviceDate = null,
   remarks = null,
 }) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSCHECKBOOKINGEXISTS(?, ?, ?, ?)",
-    [
-      customerId ? Number(customerId) : null,
-      serviceId ? Number(serviceId) : null,
-      serviceDate || null,
-      remarks && remarks.trim() ? remarks.trim() : null,
-    ]
-  );
-  return resultSets[0]?.[0] || null;
+  const { firstRow } = await callSP("CMSCHECKBOOKINGEXISTS", [
+    customerId ? Number(customerId) : null,
+    serviceId ? Number(serviceId) : null,
+    serviceDate || null,
+    remarks && remarks.trim() ? remarks.trim() : null,
+  ]);
+  return firstRow;
 };
 
 /**
- * Retrieves all active canteens
+ * Retrieves all active canteens using stored procedure `CMSLISTCANTEEN`.
+ * @returns {Promise<Array<Object>>} Active canteen rows filtered from `firstSet`.
  */
 export const getActiveCanteens = async () => {
-  const [resultSets] = await pool.query("CALL CMSLISTCANTEEN(?)", [null]);
-  return (resultSets[0] || []).filter(
+  const { firstSet } = await callSP("CMSLISTCANTEEN", [null]);
+  return firstSet.filter(
     (c) => c.STATUSID === 10 || c.STATUSCODE === "ACT"
   );
 };
 
 /**
- * Retrieves all meal slots scheduled for today at a canteen
+ * Retrieves all meal slots scheduled for today at a canteen using stored procedure `CMSLISTTODAYMEALSLOTS`.
+ * @param {number|string} canteenId - Canteen ID.
+ * @returns {Promise<Array<Object>>} Today's meal slot rows (`firstSet`).
  */
 export const getTodaySlots = async (canteenId) => {
-  const [resultSets] = await pool.query("CALL CMSLISTTODAYMEALSLOTS(?)", [Number(canteenId)]);
-  return resultSets[0] || [];
+  const { firstSet } = await callSP("CMSLISTTODAYMEALSLOTS", [Number(canteenId)]);
+  return firstSet;
 };
 
 /**
- * Master data bootstrap package snapshot for offline kiosk terminals
+ * Retrieves the master data bootstrap snapshot for offline kiosk terminals using stored procedure `CMSKIOSKGETBOOTSTRAP`.
+ * @param {number|string} [canteenId=1] - Canteen ID.
+ * @param {string|null} [today=null] - Target IST date (`YYYY-MM-DD`).
+ * @returns {Promise<Object>} Unwrapped result sets: `allSets[0][0].LAST_CHANGE` (`lastChange`), `allSets[1]` (`customers`), `allSets[2]` (`wallets`), `allSets[3]` (`daySlots`), `allSets[4]` (`menuItems`), `allSets[5]` (`activeBookings`), `allSets[6]` (`todayBookings`), `allSets[7]` (`todayBookItems`), and `allSets[8]` (`itemPrices`).
  */
 export const getBootstrapPackage = async (canteenId = 1, today = null) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSKIOSKGETBOOTSTRAP(?, ?)",
-    [Number(canteenId) || 1, today || null]
-  );
+  const { allSets } = await callSP("CMSKIOSKGETBOOTSTRAP", [
+    Number(canteenId) || 1,
+    today || null,
+  ]);
   return {
-    lastChange: resultSets[0]?.[0]?.LAST_CHANGE || null,
-    customers: resultSets[1] || [],
-    wallets: resultSets[2] || [],
-    daySlots: resultSets[3] || [],
-    menuItems: resultSets[4] || [],
-    activeBookings: resultSets[5] || [],
-    todayBookings: resultSets[6] || [],
-    todayBookItems: resultSets[7] || [],
-    itemPrices: resultSets[8] || [],
+    lastChange: allSets[0]?.[0]?.LAST_CHANGE || null,
+    customers: allSets[1] || [],
+    wallets: allSets[2] || [],
+    daySlots: allSets[3] || [],
+    menuItems: allSets[4] || [],
+    activeBookings: allSets[5] || [],
+    todayBookings: allSets[6] || [],
+    todayBookItems: allSets[7] || [],
+    itemPrices: allSets[8] || [],
   };
 };
 
 /**
- * Updates a kiosk device's operational status
+ * Updates a kiosk device's operational status using stored procedure `CMSUPDATEKIOSKSTATUS`.
+ * @param {number|string} kioskId - Kiosk device ID.
+ * @param {number|string} statusId - Target status ID.
+ * @param {number|string} userId - Acting administrator user ID.
+ * @returns {Promise<Object|null>} Updated device status row (`firstRow`).
  */
 export const updateKioskDeviceStatus = async (kioskId, statusId, userId) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSUPDATEKIOSKSTATUS(?, ?, ?)",
-    [Number(kioskId), Number(statusId), Number(userId)]
-  );
-  return resultSets[0]?.[0] || null;
+  const { firstRow } = await callSP("CMSUPDATEKIOSKSTATUS", [
+    Number(kioskId),
+    Number(statusId),
+    Number(userId),
+  ]);
+  return firstRow;
 };

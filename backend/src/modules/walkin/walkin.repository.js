@@ -1,86 +1,100 @@
-import { pool } from "../../db/connection.js";
+import { callSP } from "../../db/connection.js";
 
 /**
- * Searches employee (Permanent, Contract, OCE) by code, login ID, or RFID card.
+ * Searches employee (Permanent, Contract, OCE) by code, login ID, or RFID card via SP `CMSWALKINLOOKUPEMP`.
+ * @param {string} queryStr - Employee code, login ID, or RFID key value.
+ * @returns {Promise<Object|null>} Matching employee record from firstRow, or null if blank or not found.
  */
 export const employeeLookup = async (queryStr) => {
   const cleanQuery = (queryStr || "").trim();
   if (!cleanQuery) return null;
 
-  const [resultSets] = await pool.query("CALL CMSWALKINLOOKUPEMP(?)", [cleanQuery]);
-  const rows = resultSets[0] || [];
-  return rows[0] || null;
+  const { firstRow } = await callSP("CMSWALKINLOOKUPEMP", [cleanQuery]);
+  return firstRow;
 };
 
 /**
- * Searches visitors by mobile number, visitor name, or visitor RFID.
+ * Searches visitors by mobile number, visitor name, or visitor RFID via SP `CMSWALKINLOOKUPVISITOR`.
+ * @param {string} queryStr - Visitor mobile number, name, or RFID key value.
+ * @returns {Promise<Array<Object>>} Matching visitor records from firstSet (empty array if query is blank).
  */
 export const visitorLookup = async (queryStr) => {
   const cleanQuery = (queryStr || "").trim();
   if (!cleanQuery) return [];
 
-  const [resultSets] = await pool.query("CALL CMSWALKINLOOKUPVISITOR(?)", [cleanQuery]);
-  return resultSets[0] || [];
+  const { firstSet } = await callSP("CMSWALKINLOOKUPVISITOR", [cleanQuery]);
+  return firstSet;
 };
 
 /**
- * Atomically onboards a walk-in visitor with Customer, Visitor profile, ₹0.00 Wallet, and optional RFID pass.
+ * Atomically onboards a walk-in visitor with Customer, Visitor profile, ₹0.00 Wallet, and optional RFID pass via SP `CMSWALKINREGISTERVISITOR`.
+ * @param {Object} visitorData - Visitor registration details.
+ * @param {string} visitorData.VISNAME - Visitor full name.
+ * @param {string} visitorData.VISMOBILE - Visitor mobile number.
+ * @param {string|null} [visitorData.VISORG=null] - Visitor organization name.
+ * @param {string|null} [visitorData.VISPURPOSE=null] - Purpose of visit.
+ * @param {string|null} [visitorData.KEYVALUE=null] - Optional RFID card/pass key value.
+ * @param {number} staffUserId - Authenticated canteen staff user ID performing registration.
+ * @returns {Promise<Object|null>} Newly created visitor and wallet summary from firstRow.
  */
 export const registerVisitor = async (
   { VISNAME, VISMOBILE, VISORG = null, VISPURPOSE = null, KEYVALUE = null },
   staffUserId
 ) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSWALKINREGISTERVISITOR(?, ?, ?, ?, ?, ?)",
-    [
-      (VISNAME || "").trim(),
-      (VISMOBILE || "").trim(),
-      VISORG ? VISORG.trim() : null,
-      VISPURPOSE ? VISPURPOSE.trim() : null,
-      KEYVALUE && KEYVALUE.trim() ? KEYVALUE.trim() : null,
-      staffUserId,
-    ]
-  );
-  const rows = resultSets[0] || [];
-  return rows[0] || null;
+  const { firstRow } = await callSP("CMSWALKINREGISTERVISITOR", [
+    (VISNAME || "").trim(),
+    (VISMOBILE || "").trim(),
+    VISORG ? VISORG.trim() : null,
+    VISPURPOSE ? VISPURPOSE.trim() : null,
+    KEYVALUE && KEYVALUE.trim() ? KEYVALUE.trim() : null,
+    staffUserId,
+  ]);
+  return firstRow;
 };
 
 /**
- * Fetches today's active menu items with customer-type-specific pricing for the walk-in counter.
+ * Fetches today's active menu items with customer-type-specific pricing for the walk-in counter via SP `CMSWALKINGETACTIVEMENU`.
+ * @param {number|string} canteenId - Canteen identifier.
+ * @param {string} [ctypeCode="PRM"] - Customer type code used to resolve item rates.
+ * @returns {Promise<Array<Object>>} Active menu items from firstSet.
  */
 export const getActiveMenu = async (canteenId, ctypeCode = "PRM") => {
-  const [resultSets] = await pool.query("CALL CMSWALKINGETACTIVEMENU(?, ?)", [
+  const { firstSet } = await callSP("CMSWALKINGETACTIVEMENU", [
     parseInt(canteenId, 10),
     ctypeCode || "PRM",
   ]);
-  return resultSets[0] || [];
+  return firstSet;
 };
 
 /**
  * Executes direct atomic walk-in serving, item pricing, wallet payment (if contract/visitor),
- * booking counter increment, booking header, items, wallet transaction, and immutable history.
+ * booking counter increment, booking header, items, wallet transaction, and immutable history via SP `CMSWALKINSERVE`.
+ * @param {Object} orderData - Walk-in order payload.
+ * @param {number|string} orderData.customerId - Customer identifier.
+ * @param {number|string} orderData.canteenId - Canteen identifier.
+ * @param {number|string} orderData.serviceId - Meal service identifier.
+ * @param {Array<Object>} orderData.items - Ordered menu item entries.
+ * @param {number} staffUserId - Authenticated canteen staff user ID serving the order.
+ * @returns {Promise<Object>} Served booking summary normalized from multi-result-set output where `allSets[0][0]` is the booking header/wallet balance and `allSets[1]` is the itemized line items list.
  */
 export const serveWalkin = async (
   { customerId, canteenId, serviceId, items },
   staffUserId
 ) => {
-  const [resultSets] = await pool.query(
-    "CALL CMSWALKINSERVE(?, ?, ?, ?, ?)",
-    [
-      parseInt(customerId, 10),
-      parseInt(canteenId, 10),
-      parseInt(serviceId, 10),
-      JSON.stringify(items || []),
-      staffUserId,
-    ]
-  );
+  const { allSets } = await callSP("CMSWALKINSERVE", [
+    parseInt(customerId, 10),
+    parseInt(canteenId, 10),
+    parseInt(serviceId, 10),
+    JSON.stringify(items || []),
+    staffUserId,
+  ]);
 
-  const header = resultSets[0]?.[0];
+  const header = allSets[0]?.[0];
   if (!header) {
     throw new Error("Failed to serve walk-in booking");
   }
 
-  const itemsList = resultSets[1] || [];
+  const itemsList = allSets[1] || [];
 
   return {
     bookingId: header.BOOKINGID,
@@ -105,4 +119,3 @@ export const serveWalkin = async (
     })),
   };
 };
-

@@ -220,11 +220,8 @@ export default function HolidaysPage() {
     <div className="space-y-6 font-inter">
       {/* ── Page Header Banner ── */}
       <PageHeader
+        pageKey="holidays"
         icon={CalendarDaysIcon}
-        badge="ADMINISTRATION"
-        badgeVariant="orange"
-        title="Canteen Holiday Calendar"
-        subtitle="Gazetted national holidays, restricted holidays, and planned canteen closure schedules."
         actions={
           <div className="flex items-center gap-3">
             {/* Year Picker */}

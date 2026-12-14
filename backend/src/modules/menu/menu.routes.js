@@ -20,6 +20,11 @@ import {
 
 const router = express.Router();
 
+// ============================================================
+// Menu Item Master Routes
+// Guards: All endpoints require authenticate + CNTMGR or CNTAST canteen role.
+// ============================================================
+
 router.get(
   "/",
   authenticate,

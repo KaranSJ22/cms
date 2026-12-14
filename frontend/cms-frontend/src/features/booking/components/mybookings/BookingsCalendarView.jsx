@@ -2,7 +2,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CurrencyRupeeIcon,
-  CheckCircleIcon,
 } from "@heroicons/react/24/outline";
 import { DAYS_OF_WEEK } from "../../hooks/useMyBookings";
 
@@ -73,22 +72,17 @@ export default function BookingsCalendarView({
         </div>
 
         {/* Monthly Summary Metric: Status Breakdown */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Service Status
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-center">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+            Service Status
+          </span>
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
+              {monthlyMetrics.servedCount} Served
             </span>
-            <div className="flex items-center gap-3 mt-1.5">
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                {monthlyMetrics.servedCount} Served
-              </span>
-              <span className="text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                {monthlyMetrics.cancelledCount} Cancelled
-              </span>
-            </div>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
-            <CheckCircleIcon className="w-6 h-6" />
+            <span className="text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-md border border-rose-200">
+              {monthlyMetrics.cancelledCount} Cancelled
+            </span>
           </div>
         </div>
       </div>

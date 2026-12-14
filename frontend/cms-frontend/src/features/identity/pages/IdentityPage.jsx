@@ -121,11 +121,8 @@ export default function IdentityPage() {
     <div className="space-y-6 font-inter">
       {/* ── Top Header ── */}
       <PageHeader
+        pageKey="identity"
         icon={ShieldCheckIcon}
-        badge="SECURITY & GOVERNANCE"
-        badgeVariant="orange"
-        title="Role & Access Governance"
-        subtitle="System administration & canteen privilege tiers. Assign operational roles across one or more canteens."
         actions={
           <div className="flex items-center gap-3">
             <button

@@ -5,44 +5,60 @@ import timezone from "dayjs/plugin/timezone.js";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
+/**
+ * IANA timezone identifier for Indian Standard Time (IST).
+ *
+ * @type {string}
+ */
 export const TIMEZONE_IST = "Asia/Kolkata";
 
 /**
- * Returns current dayjs instance in Indian Standard Time (IST).
+ * Returns the current dayjs instance in Indian Standard Time (IST).
+ *
+ * @returns {import("dayjs").Dayjs} Current IST dayjs instance.
  */
 export const getNowIST = () => {
   return dayjs().tz(TIMEZONE_IST);
 };
 
 /**
- * Returns current calendar date in IST formatted as 'YYYY-MM-DD'.
+ * Returns current calendar date in IST formatted as `'YYYY-MM-DD'`.
  * Guaranteed not to lag behind between midnight and 05:30 AM.
+ *
+ * @returns {string} Today's date in IST (`YYYY-MM-DD`).
  */
 export const getTodayIST = () => {
   return dayjs().tz(TIMEZONE_IST).format("YYYY-MM-DD");
 };
 
 /**
- * Returns tomorrow's calendar date in IST formatted as 'YYYY-MM-DD'.
+ * Returns tomorrow's calendar date in IST formatted as `'YYYY-MM-DD'`.
+ *
+ * @returns {string} Tomorrow's date in IST (`YYYY-MM-DD`).
  */
 export const getTomorrowIST = () => {
   return dayjs().tz(TIMEZONE_IST).add(1, "day").format("YYYY-MM-DD");
 };
 
 /**
- * Returns current calendar year in IST (e.g. 2026).
+ * Returns current calendar year in IST (e.g. `2026`).
+ *
+ * @returns {number} Four-digit year in IST.
  */
 export const getCurrentYearIST = () => {
   return dayjs().tz(TIMEZONE_IST).year();
 };
 
 /**
- * Converts any date format (ISO UTC string with Z, offset, local string, Date object)
- * into MySQL DATETIME string 'YYYY-MM-DD HH:MM:SS' in exact IST (+05:30).
+ * Converts any date format (ISO UTC string with `Z`, offset, local string, Date object, or timestamp)
+ * into a MySQL DATETIME string `'YYYY-MM-DD HH:mm:ss'` in exact IST (+05:30).
  *
- * Example:
- *   toMySQLDateTime("2026-09-17T02:30:00.000Z") -> "2026-09-17 08:00:00"
- *   toMySQLDateTime("2026-09-17 08:00:00")       -> "2026-09-17 08:00:00"
+ * @example
+ * toMySQLDateTime("2026-09-17T02:30:00.000Z") // "2026-09-17 08:00:00"
+ * toMySQLDateTime("2026-09-17 08:00:00")       // "2026-09-17 08:00:00"
+ *
+ * @param {string|Date|number|null|undefined} input - Date value to format.
+ * @returns {string|null} Formatted IST DATETIME string, or `null` when input is falsy.
  */
 export const toMySQLDateTime = (input) => {
   if (!input) return null;
@@ -77,7 +93,10 @@ export const toMySQLDateTime = (input) => {
 };
 
 /**
- * Converts any date input to MySQL DATE string 'YYYY-MM-DD' in IST.
+ * Converts any date input to MySQL DATE string `'YYYY-MM-DD'` in IST.
+ *
+ * @param {string|Date|number|null|undefined} input - Date value to format.
+ * @returns {string|null} Formatted IST DATE string, or `null` when input is falsy.
  */
 export const toMySQLDate = (input) => {
   if (!input) return null;
@@ -98,7 +117,10 @@ export const toMySQLDate = (input) => {
 
 /**
  * Checks whether current IST time is strictly past the given cutoff deadline.
- * Handles both MySQL DATETIME strings (already in IST) and UTC ISO strings.
+ * Handles both MySQL DATETIME strings (already in IST) and UTC/offset ISO strings.
+ *
+ * @param {string|Date|number|null|undefined} cutoffStr - Cutoff datetime value.
+ * @returns {boolean} `true` if current IST time is after the cutoff; `false` otherwise or if falsy.
  */
 export const isPastCutoff = (cutoffStr) => {
   if (!cutoffStr) return false;
@@ -123,9 +145,9 @@ export const isPastCutoff = (cutoffStr) => {
 /**
  * Returns date range boundaries for a calendar month in IST.
  *
- * @param {number|string} [year] - e.g. 2026
- * @param {number|string} [month] - 1-12
- * @returns {{ startDate: string, endDate: string, targetYear: number, targetMonth: number }}
+ * @param {number|string} [year] - Target year (defaults to current IST year).
+ * @param {number|string} [month] - Target month 1-12 (defaults to current IST month).
+ * @returns {{ startDate: string, endDate: string, targetYear: number, targetMonth: number }} Month start/end dates (`YYYY-MM-DD`) and resolved numeric year/month.
  */
 export const getMonthDateRange = (year, month) => {
   const now = dayjs().tz(TIMEZONE_IST);
@@ -145,7 +167,11 @@ export const getMonthDateRange = (year, month) => {
 };
 
 /**
- * Adds N calendar days to an IST date string ('YYYY-MM-DD') without timezone drift.
+ * Adds N calendar days to an IST date string (`'YYYY-MM-DD'`) without timezone drift.
+ *
+ * @param {string} dateStr - Base date in `'YYYY-MM-DD'` format.
+ * @param {number} days - Number of calendar days to add (may be negative).
+ * @returns {string} Resulting IST date in `'YYYY-MM-DD'` format.
  */
 export const addDaysIST = (dateStr, days) => {
   return dayjs.tz(dateStr, TIMEZONE_IST).add(days, "day").format("YYYY-MM-DD");

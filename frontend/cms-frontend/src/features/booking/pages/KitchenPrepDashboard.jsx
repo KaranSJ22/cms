@@ -31,10 +31,7 @@ export default function KitchenPrepDashboard() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto">
       <PageHeader
-        badge="KITCHEN OPERATIONS"
-        badgeVariant="orange"
-        title="Kitchen Preparation"
-        subtitle="Live aggregate metrics of ordered vs served items for the active service slot."
+        pageKey="kitchenPrep"
         actions={
           activeSlot && (
             <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl px-4 py-3 flex items-center gap-3">

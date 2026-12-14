@@ -173,16 +173,25 @@ BEGIN
     
     IF VCOUNT = 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Active menu item not found'; END IF;
 
+    IF EXISTS (
+        SELECT 1
+        FROM CMS_ITEMPRICE
+        WHERE MENUITEMID = PMENUITEMID
+          AND EFFFROM = PEFFFROM
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A price band already exists for this menu item and effective date';
+    END IF;
+
     SELECT COUNT(*) INTO VINVALID
     FROM JSON_TABLE(PPRICEJSON, '$[*]' COLUMNS (
         CTYPECODE VARCHAR(20) PATH '$.CTYPECODE',
         PRICE DECIMAL(10,2) PATH '$.PRICE'
     )) JT
     LEFT JOIN CMS_CUSTTYPE CT ON CT.CTYPECODE COLLATE utf8mb4_unicode_ci = JT.CTYPECODE COLLATE utf8mb4_unicode_ci
-    WHERE CT.CTYPEID IS NULL OR CT.ISACTIVE = 0 OR JT.PRICE IS NULL OR JT.PRICE < 0;
+    WHERE CT.CTYPEID IS NULL OR CT.ISACTIVE = 0 OR JT.PRICE IS NULL OR JT.PRICE <= 0;
 
     IF VINVALID > 0 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'One or more price entries have invalid customer type or negative price';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'One or more price entries have invalid customer type or price not greater than zero';
     END IF;
 
     START TRANSACTION;

@@ -4,7 +4,7 @@
 - Target System: ISRO Internal Canteen Management System (CMS)
 - Classification: Architecture & System Overview Specification
 - Status: Verified against Implementation Codebase
-- File Location: `documents/architecture/system_overview.md`
+- File Location: `documents/architecture/system-overview.md`
 
 ---
 
@@ -62,14 +62,14 @@ flowchart TB
     subgraph BackendLayer["3. Central Application Server"]
         ExpressApp["Express.js 5 Application Server: port 8080<br/>backend/src/"]
         AuthModule["Auth and RBAC Middleware"]
-        DomainServices["17 Domain Feature Modules"]
+        DomainServices["18 Domain Feature Modules"]
         SPRepository["Stored Procedure Execution Layer: callSP"]
     end
 
     subgraph DataLayer["4. Central Database Engine"]
         MySQL[("MySQL 8.0 Community Server: InnoDB<br/>Database: CMS_DB")]
-        SchemaTables["25 Normalized Schemas: CMS_*"]
-        StoredProcs["Modular Stored Procedures: Read/Write"]
+        SchemaTables["20 Normalized Schemas: 47 CMS_* Tables"]
+        StoredProcs["256 Stored Procedures: Read/Write"]
         ScheduledEvents["MySQL Event Scheduler: EVT_CMS_DAILY_NOSHOW"]
     end
 
@@ -97,16 +97,16 @@ flowchart TB
 
 ### 2.2 Central Database (`database/`)
 - Database Management System: MySQL 8.0 running the InnoDB storage engine with `utf8mb4` character encoding.
-- Schema Structure: 25 domain-driven SQL schema definitions. All table names adhere to the normalized `CMS_` prefix followed by 10 characters or fewer without underscores (e.g., `CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_BOOKITMHST`).
-- Compatibility Layer: `COMPATIBILITY_VIEWS.sql` provides backward-compatible SQL views (e.g., `CMS_CONSUMERROLE`, `CMS_KIOSK_DEVICE`, `CMS_ITEMPRICEDT`).
-- Stored Procedures: Over 80 modular stored procedures partitioned into `read/` and `write/` directories per domain.
-- Automated Maintenance: Native MySQL Event Scheduler (`EVT_CMS_DAILY_NOSHOW`) running nightly at 23:59:50 to sweep uncollected bookings into a No-Show status.
+- Schema Structure: 20 domain-driven SQL schema files defining 47 tables (`database/schema/`). Most table names adhere to the `CMS_` prefix followed by 10 characters or fewer without underscores (e.g., `CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_BOOKITMHST`).
+- Stored Procedures: 256 modular stored procedures across 30 files partitioned into `read/` and `write/` directories per domain (including 12 analytical chart procedures under `charts/read/`).
+- Automated Maintenance: Native MySQL Event Scheduler (`EVT_CMS_DAILY_NOSHOW`) running nightly at `23:59:50` to sweep uncollected `CRT` bookings into `NOS` (No-Show) status.
+- Sybase Migration Target: `database_sybase/` contains an ongoing partial port to SAP Sybase ASE 16 (not yet production-ready; see `database_sybase/README.md`).
 
 ### 2.3 Main Frontend (`frontend/cms-frontend/`)
-- Framework: React 19 Single Page Application bundled with Vite 8.
+- Framework: React 19 Single Page Application bundled with Vite 8 and Recharts 3 (`^3.11.3`) for analytics visualizations.
 - Styling: TailwindCSS 4 utilizing `@tailwindcss/vite` and utility-first layout structures.
 - Routing & RBAC: React Router DOM 7 with declarative route guards (`ProtectedRoute`) evaluating system-wide (`SYSTEMROLES`) and canteen-scoped (`CANTEENROLES`) permissions.
-- Modular Architecture: Feature-driven co-location uniting UI components, custom React hooks, and Axios API services inside distinct feature packages.
+- Modular Architecture: 18 feature-driven slices co-locating UI components, custom React hooks, and Axios API services inside `src/features/`.
 
 ### 2.4 Kiosk Subsystem (`kiosk/`)
 - Target Hardware: Raspberry Pi 5 single-board computer (64-bit OS), paired with an RC522 RFID reader module connected via SPI0 and a 7-inch HDMI/touch display.
@@ -132,11 +132,11 @@ flowchart TB
 | :--- | :--- | :--- | :--- |
 | **Backend Runtime** | Node.js | >= 18.0.0 (ESM) | Asynchronous runtime environment executing server logic. |
 | **Backend Web Framework** | Express.js | ^5.2.1 | HTTP routing, middleware pipeline, and REST API surface. |
-| **Database Driver** | `mysql2/promise` | ^3.22.5 | MySQL connection pooling, prepared statements, and stored procedure unwrapping. |
+| **Database Driver** | `mysql2/promise` | ^3.22.5 | MySQL connection pooling (`DB_CONNECTION_LIMIT=25`), prepared statements, and stored procedure unwrapping. |
 | **Authentication & Tokens** | `jsonwebtoken` | ^9.0.3 | Stateless JWT generation and cryptographic signature verification. |
 | **Password Security** | `bcrypt` / `bcryptjs` | ^6.0.0 | Salt generation and one-way password hashing. |
 | **Validation Engine** | `zod` | ^4.4.3 | Type-safe schema validation for request bodies, queries, and route parameters. |
-| **Structured Logging** | `pino` & `pino-http` | ^10.3.1 / ^11.0.0 | High-performance JSON logging with request tracing and log level filtering. |
+| **Structured Logging** | `pino`, `pino-http`, `rotating-file-stream` | ^10.3.1 / ^11.0.0 / ^3.2.10 | High-performance JSON logging with request tracing, PII redaction, and daily gzip log rotation (`LOG_DIR`). |
 | **Security Headers** | `helmet` | ^8.2.0 | HTTP response header hardening (CSP, HSTS, frame protection). |
 | **Cross-Origin Handling** | `cors` | ^2.8.6 | Strict CORS origin verification supporting localhost, local network IPs, and Docker DNS. |
 | **API Rate Limiting** | `express-rate-limit` | ^8.5.2 | Volumetric protection against brute-force attacks on `/api/auth/login`. |
@@ -150,6 +150,7 @@ flowchart TB
 | **Frontend Styling** | TailwindCSS | ^4.3.3 | Utility-first responsive styling powered by `@tailwindcss/vite`. |
 | **HTTP Client (Frontend)** | Axios | ^1.19.0 | Promise-based HTTP client with request/response interceptors. |
 | **Icons Library** | `@heroicons/react` | ^2.2.0 | Standard UI iconography. |
+| **Charts Library** | `recharts` | ^3.11.3 | Responsive SVG charts (trend area, bar, donut, capacity) in `/analytics`. |
 | **Kiosk Local Storage** | SQLite / `better-sqlite3` | ^11.8.1 | Synchronous, zero-latency local embedded SQL storage in WAL mode. |
 | **Kiosk Hardware Driver** | Python | 3.10+ | Embedded device execution environment. |
 | **Hardware SPI Driver** | `spidev` | 3.6+ | Linux Userspace SPI interface accessing RC522 registers. |
@@ -278,26 +279,27 @@ flowchart TB
 
 ## 5. Module Overview
 
-The system functionality is organized into 15 domain modules:
+The system functionality is organized across 18 backend modules and 18 frontend feature slices:
 
 | Module Name | Primary Responsibility | Key Entities / Stored Procedures | Downstream Dependencies |
 | :--- | :--- | :--- | :--- |
 | **Auth Module** | User authentication, password verification, SSO callback integration, and JWT token issuance. | `CMS_USER`, `CMSLOGININFO` | Identity Module, Database Pool |
 | **Identity & Access** | Customer identity records, customer types (`PRM`, `CNT`, `VIS`, `OCE`), profile schemas, user-role mapping, and RFID badge credentials (`CMS_ACCKEY`). | `CMS_CUSTOMER`, `CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_VISITOR`, `CMS_USERROLE`, `CMS_CANTEENROLE` | Auth Module, Common Module |
-| **Facility Management** | Administrative hierarchy representing physical organizational centers and individual canteen facilities. | `CMS_CENTER`, `CMS_CANTEEN`, `CMSCANTEENREAD` | Identity Module |
+| **Facility Management** | Administrative hierarchy representing physical organizational centers and individual canteen facilities. | `CMS_CENTER`, `CMS_CANTEEN`, `CMSLISTCANTEEN` | Identity Module |
 | **Services Catalog** | Definitions of meal service categories (Breakfast, Lunch, Snacks, Dinner). | `CMS_SERVICE`, `CMS_SERVHIST` | Canteen Management |
 | **Menu Items Catalog** | Master food dish definitions, dietary markers, base meal flags, and descriptions. | `CMS_MENUITEM`, `CMS_MENUHIST` | Services Catalog |
-| **Dynamic Pricing** | Effective-dated, Type-2 Slowly Changing Dimension (SCD) pricing models partitioned by customer classification. | `CMS_ITEMPRICE`, `CMS_ITMPRICDT`, `CMSGETITEMPRICES` | Menu Items, Customer Types |
-| **Day Slots Module** | Daily operational meal time windows per service date and canteen, enforcing operational start, end, and booking cutoff times. | `CMS_DAYSLOT`, `CMS_SLOTHIST`, `CMSGETDAYSLOT` | Services, Facilities |
-| **Day Menus Module** | Operational dish assignments for a specific day slot. Supports Assistant drafting, Pending status, Manager approval, and bulk creation. | `CMS_DAYMENU`, `CMS_DMENUHIST`, `CMSAPPRDAYMENU` | Day Slots, Menu Items |
+| **Dynamic Pricing** | Effective-dated, Type-2 Slowly Changing Dimension (SCD) pricing models partitioned by customer classification. | `CMS_ITEMPRICE`, `CMS_ITMPRICDT`, `CMSGETITEMPRICE` | Menu Items, Customer Types |
+| **Day Slots Module** | Daily operational meal time windows per service date and canteen, enforcing operational start, end, and booking cutoff times. | `CMS_DAYSLOT`, `CMS_SLOTHIST`, `CMSGETSLOT` | Services, Facilities |
+| **Day Menus Module** | Operational dish assignments for a specific day slot. Supports Assistant drafting, Pending status, Manager approval, and bulk creation. | `CMS_DAYMENU`, `CMS_DMENUHIST`, `CMSAPPROVEDMENU` | Day Slots, Menu Items |
 | **Menu Templates** | Reusable weekly dish configurations allowing managers to populate multi-day meal plans in single bulk operations. | `CMS_MENUTPL`, `CMS_MENUTPLDT` | Day Menus, Services |
 | **Pre-Booking Engine** | Advance ordering system. Validates user eligibility, operating cutoffs, duplicate bookings, and base-dish rules. Enforces single active booking concurrency. | `CMS_BOOKING`, `CMS_BOOKITEM`, `CMS_PBACTIVE`, `CMSADDBOOK` | Day Menus, Day Slots, Wallet |
 | **Serving Operations** | Meal distribution counter workflows. Verifies bookings upon badge tap, executes itemized dish dispensing, and tracks operator attribution. | `CMS_BOOKHIST`, `CMS_BOOKITMHST`, `CMSSERVEBOOK` | Pre-Booking Engine, Identity |
 | **Surplus Walk-In** | Immediate spot-dispensing point-of-sale for surplus prepared food. Supports rapid visitor registration and direct-to-served order creation. | `CMS_BOOKTYPE` (`WI`), `CMSWALKINSERVE` | Menu Items, Wallet Ledger |
 | **Wallet Ledger** | Double-entry prepaid balance tracking for contract workers and visitors. Manages cash top-ups, booking debits, refunds, and withdrawal lifecycle. | `CMS_WALLET`, `CMS_WALLETTRAN`, `CMS_WALLETWD` | Identity, Booking Engine |
 | **Official Requests** | Departmental official meal requests, packaged combo sets (`CMS_OFFCOMBO`), grade-based approver assignment (`CMS_LVLMAP`), multi-tier approval logs (`CMS_OFFAPPR`), and kitchen prep tracking. | `CMS_OFFSERV`, `CMS_OFFCOMBO`, `CMS_OFFBOOK`, `CMS_OFFAPPR` | Menu Items, Identity |
-| **Kiosk Subsystem** | Kiosk hardware fleet registry, IP-based auto-detection, edge cache synchronization, offline pre-booking ingestion, and hardware health telemetry. | `CMS_KIOSK`, `CMS_ACCKEY`, `CMSGETBOOTSTRAP` | Booking, Identity, Serving |
-| **Reporting & Audit** | Kitchen daily preparation quantities, serving manifests, no-show summaries, and monthly employee payroll meal deductions. | `CMS_HOLIDAY`, `CMS_STATUS`, `CMSRPTPREPSHEET` | Booking, Identity, Facilities |
+| **Kiosk Subsystem** | Kiosk hardware fleet registry, IP-based auto-detection, edge cache synchronization, offline pre-booking ingestion, and hardware health telemetry. | `CMS_KIOSK`, `CMS_ACCKEY`, `CMSKIOSKGETBOOTSTRAP` | Booking, Identity, Serving |
+| **Reporting & Audit** | Kitchen daily preparation quantities, serving manifests, booking print reports, no-show summaries, and monthly employee payroll meal deductions. | `CMS_HOLIDAY`, `CMS_STATUS`, `CMSLISTKITCHENPREP`, `CMSPRINTBOOKINGREPORT` | Booking, Identity, Facilities |
+| **Analytics & Charts** | Aggregated time-series trends, channel mix, fulfillment funnel, wallet flow, peak hours, capacity utilization, official pipeline, and kiosk usage. | `CMSCHARTBOOKINGTREND`, `CMSCHARTWALLETFLOW`, `CMSCHARTTOPITEMS` (12 chart SPs) | Booking, Wallet, Official, Kiosk |
 
 ---
 
@@ -368,22 +370,25 @@ sequenceDiagram
     participant DB as MySQL Database
 
     Assistant->>WebUI: Composes Day Menu for specific Service & Date
-    WebUI->>API: POST /api/day-menus (Items JSON, Base Items)
-    API->>DB: CALL CMSADDDAYMENU(...)
-    Note over DB: Because creator role is CTNAST,<br/>status is set to PENDING (STATUSID: 20).
-    DB-->>API: Created (Status: PENDING)
-    API-->>WebUI: Day Menu created awaiting Manager approval
+    WebUI->>API: PUT /api/day-menus/slots/:daySlotId (Items JSON)
+    API->>DB: CALL CMSREPLACEDMENUITEMS(...)
+    Assistant->>WebUI: Submits Day Menu for Approval
+    WebUI->>API: POST /api/day-menus/slots/:daySlotId/submit
+    API->>DB: CALL CMSSUBMITDMENU(...)
+    Note over DB: Sets slot APPRSTATUSID to Submitted/Pending.
+    DB-->>API: Submitted (Status: PENDING)
+    API-->>WebUI: Day Menu awaiting Manager approval
 
     Manager->>WebUI: Opens Menu Planner / Monitor Dashboard
     WebUI->>API: GET /api/day-menus/pending
-    API->>DB: CALL CMSLISTPENDINGMENUS(...)
+    API->>DB: CALL CMSLISTPENDINGDMENUS(...)
     DB-->>API: Return pending menu drafts
     API-->>WebUI: Render pending menus with badge alert
 
     Manager->>WebUI: Reviews and clicks "Approve Menu"
-    WebUI->>API: POST /api/day-menus/:id/approve
-    API->>DB: CALL CMSAPPRDAYMENU(DayMenuId, ApprovedByUserId)
-    Note over DB: Status changes to APPROVED / PUBLISHED (STATUSID: 21).<br/>Audit recorded in CMS_DMENUHIST.
+    WebUI->>API: POST /api/day-menus/slots/:daySlotId/approve
+    API->>DB: CALL CMSAPPROVEDMENU(DaySlotId, ApprovedByUserId, Remarks)
+    Note over DB: Status changes to APPROVED / PUBLISHED.<br/>Audit recorded in CMS_DMENUHIST.
     DB-->>API: Success Response
     API-->>WebUI: Menu successfully published
     Note over WebUI: Dishes now become visible to consumers for pre-booking.
@@ -405,7 +410,7 @@ sequenceDiagram
     Employee->>Hardware: Taps RFID Identification Badge
     Hardware->>CounterUI: Emits Card Serial UID via Virtual Keystrokes + Enter
     CounterUI->>CentralAPI: GET /api/kiosk/counter/resolve/:identifier
-    CentralAPI->>DB: CALL CMSRESOLVEBOOKING(Identifier, CurrentDate, CanteenId)
+    CentralAPI->>DB: CALL CMSKIOSKRESOLVEBOOKING(Identifier, CanteenId, KioskId, DaySlotId)
     
     alt No Active Booking Found for Current Slot
         DB-->>CentralAPI: Empty Result / Status Not Found
@@ -439,18 +444,18 @@ sequenceDiagram
 
     Requester->>App: Creates Official Catering Request (Meeting, VIP Count, Combos)
     App->>API: POST /api/official-requests/bookings
-    API->>DB: CALL CMSADDOFFBOOK(...)
-    Note over DB: Evaluates requester EMPLEVEL against CMS_LVLMAP.<br/>Assigns designated APPROVERUSERID.<br/>Sets status to PENDING_APPROVAL.
-    DB-->>API: Official Booking Created (OFFBOOKNO)
+    API->>DB: CALL CMSOFFCREATEBOOKING(...)
+    Note over DB: Evaluates requester EMPLEVEL against CMS_LVLMAP.<br/>Assigns designated APPROVERID.<br/>Sets status to PENDING_APPROVAL.
+    DB-->>API: Official Booking Created (BOOKNO)
     API-->>App: Request Submitted Successfully
 
     Approver->>App: Logs in and opens "Assigned Approvals"
     App->>API: GET /api/official-requests/approvals/assigned
-    API->>DB: CALL CMSLISTOFFAPPR(ApproverUserId)
+    API->>DB: CALL CMSOFFLISTASSIGNEDAPPR(ApproverUserId)
     DB-->>API: Returns list of pending departmental requests
     Approver->>App: Clicks "Approve Request"
     App->>API: POST /api/official-requests/approvals/:id/action (Action: APPROVE)
-    API->>DB: CALL CMSACTIONOFFAPPR(...)
+    API->>DB: CALL CMSOFFPROCESSAPPROVER(...)
     Note over DB: Records approval audit in CMS_OFFAPPR.<br/>Sets status to PENDING_MANAGER_ACCEPTANCE.
 
     Manager->>App: Opens "Official Bookings Monitor"
@@ -604,13 +609,6 @@ To comply with security and architecture rules, the application layer does not p
   - Timestamps: Returns both `BOOKEDAT` and `BOOKEDON`, `SERVEDAT` and `SERVEDON`.
   - Keys: Returns both `ITMPRICDTID` and `ITEMPRICEDTID`, `OFFCOMBDTID` and `COMBOITEMID`.
   - Descriptors: Returns both `DESCR` and `ITEMDESCR`, `SERVICEDATE` and `SERVDATE`.
-- Backward-Compatibility View Layer: Maintained via `COMPATIBILITY_VIEWS.sql`:
-  - `CMS_CONSUMERROLE` -> `CMS_USERROLE`
-  - `CMS_KIOSK_DEVICE` -> `CMS_KIOSK`
-  - `CMS_ITEMPRICEDT` -> `CMS_ITMPRICDT`
-  - `CMS_OFFCOMBO_ITEM` -> `CMS_OFFCOMBDT`
-  - `CMS_BOOKITMHS` -> `CMS_BOOKITMHST`
-  - `CMS_ROLESCN` -> `CMS_SCRNROLE`
 
 ---
 
@@ -646,10 +644,10 @@ The central infrastructure is orchestrated using Docker Compose (`docker-compose
 ```mermaid
 flowchart LR
     subgraph Host["Docker Host (Rocky Linux 9 Engine)"]
-        subgraph Ports["Exposed Ports"]
-            P80["Port :80"]
-            P8080["Port :8080"]
-            P3306["Port :3306"]
+        subgraph Ports["Exposed Ports (Host)"]
+            P80["Port :80 (HTTP_PORT)"]
+            P8080["Port :8080 (BACKEND_PORT)"]
+            P3306["Port :3307 -> :3306 (MYSQL_PORT)"]
         end
 
         subgraph Containers["Container Services"]
@@ -735,10 +733,13 @@ All core business rules (cutoff checks, duplicate booking guards, Type-2 pricing
 
 | Reference Document | Location in Repository | Core Focus & Description |
 | :--- | :--- | :--- |
-| **Project Specification** | `documents/ISRO_CMS_Project_Specification.md` | Authoritative functional rules, customer classifications, and business requirements. |
-| **Database Architecture** | `documents/DATABASE_ARCHITECTURE.md` | Normalized table schemas, compatibility views, and execution sequences. |
+| **REST API Reference** | `documents/api/api-reference.md` | Endpoint catalog, RBAC guards, headers, and response envelopes. |
+| **Database Architecture** | `documents/DATABASE_ARCHITECTURE.md` | Normalized table schemas, stored procedure domains, and execution order. |
+| **Database Tables & SPs** | `documents/database/tables.md`, `stored-procedures.md` | Column-level table schemas and full stored procedure parameter inventory. |
 | **Backend Architecture** | `documents/architecture/backend-architecture.md` | Layered N-tier backend architecture, middleware stack, and module summaries. |
 | **Frontend Architecture** | `documents/architecture/frontend-architecture.md` | Feature-driven React architecture, route configurations, and state handling. |
+| **Developer Setup & Standards** | `documents/development/setup.md`, `coding-standards.md` | Local development setup, test DB initialization, and repo coding rules. |
+| **Business Workflows** | `documents/workflows/business-workflows.md` | End-to-end developer traces from UI routes to stored procedures. |
 | **Offline Kiosk Plan** | `kiosk/offline_kiosk_architecture_plan.md` | Raspberry Pi hardware driver design, SQLite schema, and outbox sync engine. |
 | **Stored Procedure Mappings** | `database/sp_mapping.md` | Procedure inventory mapped to backend repository invocation signatures. |
 | **Docker Operations** | `DOCKER.md` | Container deployment instructions, environment configs, and troubleshooting guides. |
@@ -746,22 +747,12 @@ All core business rules (cutoff checks, duplicate booking guards, Type-2 pricing
 
 ---
 
-## 13. Implementation Analysis & Unresolved Questions
+## 13. Implementation Notes & Open Items
 
-### 13.1 Specification vs. Actual Implementation Divergences
-1. Surplus Walk-In Module Implementation:
-   - Specification Context: `ISRO_CMS_Project_Specification.md` explicitly lists "General walk-in/on-the-spot booking" under Section 36 (Current Non-Goals).
-   - Actual Codebase: The codebase includes a dedicated walk-in module (`backend/src/modules/walkin/`), booking type `WI` in `CMS_BOOKTYPE`, stored procedure `CMSWALKINSERVE`, and frontend counter integration (`OnSpotModal.jsx`). This implements spot dining for surplus meals with atomic wallet deductions.
-2. Database Engine Alignment:
-   - Planning Document Context: `kiosk/offline_kiosk_architecture_plan.md` makes historical references to "Sybase ASE" in Section 1 and Section 7.
-   - Actual Codebase: The central database is entirely built on MySQL 8.0 (InnoDB) using MySQL stored procedures, event schedulers, and `mysql2/promise` drivers.
-3. Express and Dependency Versions:
-   - Early documentation listed Express 4.21.2 and Zod 3.24.4.
-   - The actual `package.json` uses Express 5.2.1, Zod 4.4.3, MySQL2 3.22.5, and Socket.io 4.7.4.
-
-### 13.2 Unresolved Implementation Questions
-1. Production ISRO SSO Implementation: The auth module provides the callback route structure (`/api/auth/sso` and `/sso/callback`), but the production SSO provider protocol (SAML 2.0 vs. OAuth2/OIDC, endpoint URLs, and public certificate validation) is not present in the repository and must be configured during deployment.
-2. Real-Time WebSockets (`socket.io`): `socket.io` (v4.7.4) is present in `backend/package.json`, but real-time socket events for serving counter order updates or kitchen alerts are not yet wired into the main web frontend routes.
-3. Menu Templates UI Integration: Backend routes (`/api/menu-templates`) and database schemas (`CMS_MENUTPL`, `CMS_MENUTPLDT`) are implemented, but the corresponding navigation tab in `routeConfig.js` (`menu-templates`) remains commented out.
-4. Physical Cash Reconciliation: Canteen managers perform cash top-ups for contract worker wallets (`/api/wallets/topup`), but reconciliation between physical cash drawer receipts and external bank accounts remains outside the application scope.
+1. **Surplus Walk-In Module (`modules/walkin/`):** Implemented with booking type `WI` in `CMS_BOOKTYPE`, `CMSWALKINSERVE`, and counter integration (`OnSpotModal.jsx`) for spot surplus meal dispensing with atomic wallet deductions.
+2. **Sybase ASE 16 Port (`database_sybase/`):** Active runtime and Docker deployments run on **MySQL 8.0** via `mysql2/promise`, while `database_sybase/` tracks an in-progress partial conversion to SAP Sybase ASE 16 (see `database_sybase/README.md` and `documents/database/multi-rs-sp-migration-plan.md`). Note that the root `.env.example` also contains Sybase-oriented variable placeholders whereas `docker-compose.yml` and `backend/.env.example` target MySQL.
+3. **Production ISRO SSO Implementation:** The auth module provides `/api/auth/sso` and `/sso/callback`, while production SSO endpoint URLs and certificate validation must be configured per deployment environment.
+4. **Real-Time WebSockets (`socket.io`):** `socket.io` (v4.7.4) is installed in `backend/package.json` and proxied in `nginx.conf`, but live socket events are not yet wired into the main web frontend routes.
+5. **Menu Templates UI Integration:** Backend routes (`/api/menu-templates`) and schemas (`CMS_MENUTPL`, `CMS_MENUTPLDT`) are active, while the `menu-templates` route and sidebar tab remain commented out in `AppRoutes.jsx` and `routeConfig.js`.
+6. **Legacy Screen / Compatibility Artifacts:** `GET /api/common/screens` is commented out in `common.routes.js`, and `SCRNROLE_SCHEMA.sql` / `COMPATIBILITY_VIEWS.sql` are not present in `database/schema/`.
 

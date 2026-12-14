@@ -5,9 +5,7 @@ import * as authService from "../auth/auth.service.js";
 import { WalkinService } from "../walkin/walkin.service.js";
 import * as KioskService from "./kiosk.service.js";
 import { STAFF_ROLES, isSysAdmin, hasAnyCanteenRole } from "../../utils/roles.js";
-/**
- * Handshake endpoint: returns terminal config based on client IP
- */
+/** Returns kiosk terminal configuration resolved from client IP. */
 export const getKioskConfigController = async (req, res, next) => {
   try {
     const clientIp = getClientIp(req);
@@ -18,9 +16,7 @@ export const getKioskConfigController = async (req, res, next) => {
   }
 };
 
-/**
- * RFID / ID scan at Employee Self-Service Kiosk
- */
+/** Scans RFID/employee ID at the self-service kiosk. */
 export const scanSelfServiceController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
@@ -31,9 +27,7 @@ export const scanSelfServiceController = async (req, res, next) => {
   }
 };
 
-/**
- * Tomorrow's available meal services (Breakfast, Lunch, etc.)
- */
+/** Retrieves tomorrow's available meal services for the self-service kiosk. */
 export const getNextDayServicesController = async (req, res, next) => {
   try {
     const effectiveCanteenId =
@@ -45,9 +39,7 @@ export const getNextDayServicesController = async (req, res, next) => {
   }
 };
 
-/**
- * Tomorrow's kiosk-enabled menu (optionally filtered by serviceId)
- */
+/** Retrieves tomorrow's kiosk-enabled menu (optionally filtered by serviceId). */
 export const getNextDayMenuController = async (req, res, next) => {
   try {
     const effectiveCanteenId =
@@ -60,9 +52,7 @@ export const getNextDayMenuController = async (req, res, next) => {
   }
 };
 
-/**
- * Create next-day pre-booking from self-service kiosk
- */
+/** Creates a next-day pre-booking from the self-service kiosk. */
 export const bookNextDayController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
@@ -73,9 +63,7 @@ export const bookNextDayController = async (req, res, next) => {
   }
 };
 
-/**
- * Get booking details and items for editing at kiosk
- */
+/** Retrieves booking header and line items for editing at the kiosk. */
 export const getKioskBookingDetailsController = async (req, res, next) => {
   try {
     const bookingId = Number(req.params.bookingId);
@@ -87,9 +75,7 @@ export const getKioskBookingDetailsController = async (req, res, next) => {
   }
 };
 
-/**
- * Update active booking from self-service kiosk before cutoff
- */
+/** Updates an active booking from the self-service kiosk before cutoff. */
 export const updateKioskBookingController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
@@ -100,9 +86,7 @@ export const updateKioskBookingController = async (req, res, next) => {
   }
 };
 
-/**
- * Cancel active booking from self-service kiosk
- */
+/** Cancels an active booking from the self-service kiosk. */
 export const cancelKioskBookingController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
@@ -113,9 +97,7 @@ export const cancelKioskBookingController = async (req, res, next) => {
   }
 };
 
-/**
- * Kiosk hardware heartbeat
- */
+/** Records a kiosk hardware heartbeat ping. */
 export const heartbeatController = async (req, res, next) => {
   try {
     const clientIp = getClientIp(req);
@@ -127,9 +109,7 @@ export const heartbeatController = async (req, res, next) => {
   }
 };
 
-/**
- * Currently active or upcoming meal slot for serving terminal
- */
+/** Retrieves the currently active or upcoming meal slot for a serving terminal. */
 export const getCurrentSlotController = async (req, res, next) => {
   try {
     const canteenId = req.query.canteenId || req.kiosk?.canteenId || req.user?.CANTEENROLES?.[0]?.CANTEENID || 1;
@@ -141,9 +121,7 @@ export const getCurrentSlotController = async (req, res, next) => {
   }
 };
 
-/**
- * Resolves active booking for serving counter with meal slot and time-window awareness
- */
+/** Resolves an active booking for the serving counter by identifier and slot. */
 export const resolveServingBookingController = async (req, res, next) => {
   try {
     const { identifier } = req.params;
@@ -158,13 +136,11 @@ export const resolveServingBookingController = async (req, res, next) => {
   }
 };
 
-/**
- * Marks booking as served from the kiosk terminal
- */
+/** Marks a booking as served from the counter kiosk terminal. */
 export const serveBookingController = async (req, res, next) => {
   try {
     const { bookingId, kioskId } = req.body;
-    const userId = req.user?.USERID || 1;
+    const userId = req.user.USERID;
     const effectiveKioskId = kioskId || req.kiosk?.kioskId || null;
 
     const result = await KioskService.serveBooking(bookingId, userId, effectiveKioskId);
@@ -174,13 +150,11 @@ export const serveBookingController = async (req, res, next) => {
   }
 };
 
-/**
- * Cancels active booking at serving counter by staff with attribution and automatic refund
- */
+/** Cancels an active booking at the serving counter with staff attribution and refund. */
 export const cancelCounterBookingController = async (req, res, next) => {
   try {
     const { bookingId, cancelReason } = req.body;
-    const userId = req.user?.USERID || 1;
+    const userId = req.user.USERID;
     const reason = cancelReason || `Cancelled at Serving Counter by Staff [User #${userId}]`;
     const result = await KioskService.cancelCounterBooking(bookingId, userId, reason);
     return sendSuccess(res, result, "Booking cancelled and refunded successfully");
@@ -189,9 +163,7 @@ export const cancelCounterBookingController = async (req, res, next) => {
   }
 };
 
-/**
- * Returns all active canteens for terminal selection
- */
+/** Lists all active canteens for kiosk terminal selection. */
 export const getActiveCanteensController = async (req, res, next) => {
   try {
     const canteens = await KioskService.getActiveCanteens();
@@ -201,9 +173,7 @@ export const getActiveCanteensController = async (req, res, next) => {
   }
 };
 
-/**
- * Returns all meal slots scheduled for today at a canteen
- */
+/** Lists all meal slots scheduled for today at a canteen. */
 export const getTodaySlotsController = async (req, res, next) => {
   try {
     const canteenId = req.query.canteenId || req.kiosk?.canteenId || 1;
@@ -214,9 +184,7 @@ export const getTodaySlotsController = async (req, res, next) => {
   }
 };
 
-/**
- * Master data bootstrap package snapshot for offline kiosk terminals
- */
+/** Serves the master data bootstrap snapshot for offline kiosk terminals. */
 export const bootstrapPackageController = async (req, res, next) => {
   try {
     const effectiveCanteenId = req.query.canteenId || req.kiosk?.canteenId || 1;
@@ -235,9 +203,7 @@ export const bootstrapPackageController = async (req, res, next) => {
   }
 };
 
-/**
- * Ingest offline outbox batch from kiosk terminal
- */
+/** Ingests an offline booking outbox batch from a kiosk terminal. */
 export const syncOfflineController = async (req, res, next) => {
   try {
     const payload = req.body;
@@ -248,9 +214,7 @@ export const syncOfflineController = async (req, res, next) => {
   }
 };
 
-/**
- * Ingest offline serving events batch from kiosk terminal
- */
+/** Ingests an offline serving events batch from a kiosk terminal. */
 export const syncServingEventsController = async (req, res, next) => {
   try {
     const payload = req.body;
@@ -261,9 +225,7 @@ export const syncServingEventsController = async (req, res, next) => {
   }
 };
 
-/**
- * Staff Shift Login for Serving Counter (Supports RFID badge tap or LoginID/Password)
- */
+/** Authenticates canteen staff shift login at the serving counter via RFID or credentials. */
 export const counterLoginController = async (req, res, next) => {
   try {
     const { loginId, password, rfidUid } = req.body;
@@ -314,9 +276,7 @@ export const counterLoginController = async (req, res, next) => {
   }
 };
 
-/**
- * Customer lookup for on-spot walk-in food
- */
+/** Looks up an employee or visitor customer for walk-in counter serving. */
 export const counterWalkinCustomerController = async (req, res, next) => {
   try {
     const query = req.query.query || req.query.identifier || "";
@@ -355,9 +315,7 @@ export const counterWalkinCustomerController = async (req, res, next) => {
   }
 };
 
-/**
- * Get surplus walk-in menu for today's active slot
- */
+/** Retrieves surplus walk-in menu items for today's active meal slot. */
 export const counterWalkinMenuController = async (req, res, next) => {
   try {
     const canteenId = Number(req.query.canteenId) || 1;
@@ -383,18 +341,16 @@ export const counterWalkinMenuController = async (req, res, next) => {
   }
 };
 
-/**
- * Direct atomic walk-in food dispensing
- */
+/** Dispenses and serves an atomic walk-in meal order at the counter. */
 export const counterWalkinServeController = async (req, res, next) => {
   try {
     const { customerId, canteenId, serviceId, items } = req.body;
-    const staffUserId = req.user?.USERID || 1;
+    const staffUserId = req.user.USERID;
 
     const result = await WalkinService.serveWalkin(
       {
         customerId: Number(customerId),
-        canteenId: Number(canteenId || 1),
+        canteenId: Number(canteenId || req.kiosk?.canteenId || 1),
         serviceId: Number(serviceId),
         items: (items || []).map((i) => ({
           dayMenuId: Number(i.dayMenuId),
@@ -414,6 +370,7 @@ export const counterWalkinServeController = async (req, res, next) => {
 // Hardware Kiosk Fleet Management (SYSADM)
 // ============================================================
 
+/** Lists registered kiosk hardware devices, optionally filtered by canteen. */
 export const listKioskDevicesController = async (req, res, next) => {
   try {
     const canteenId = req.query.canteenId ? Number(req.query.canteenId) : null;
@@ -424,6 +381,7 @@ export const listKioskDevicesController = async (req, res, next) => {
   }
 };
 
+/** Registers or updates a hardware kiosk terminal device. */
 export const registerKioskDeviceController = async (req, res, next) => {
   try {
     const result = await KioskService.registerKioskDevice(req.body, req.user.USERID);
@@ -433,6 +391,7 @@ export const registerKioskDeviceController = async (req, res, next) => {
   }
 };
 
+/** Retrieves details for a single registered kiosk device. */
 export const getKioskDeviceDetailsController = async (req, res, next) => {
   try {
     const kioskId = Number(req.params.id);
@@ -443,6 +402,7 @@ export const getKioskDeviceDetailsController = async (req, res, next) => {
   }
 };
 
+/** Updates the operational status of a registered kiosk device. */
 export const updateKioskDeviceStatusController = async (req, res, next) => {
   try {
     const kioskId = Number(req.params.id);
@@ -454,6 +414,7 @@ export const updateKioskDeviceStatusController = async (req, res, next) => {
   }
 };
 
+/** Retrieves fleet-wide kiosk health telemetry derived from heartbeat timestamps. */
 export const getKioskFleetTelemetryController = async (req, res, next) => {
   try {
     const telemetry = await KioskService.getKioskFleetTelemetry();

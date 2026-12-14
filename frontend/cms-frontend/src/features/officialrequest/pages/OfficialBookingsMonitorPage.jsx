@@ -115,10 +115,7 @@ export default function OfficialBookingsMonitorPage() {
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header */}
       <PageHeader
-        badge="MONITORING & AUDIT"
-        badgeVariant="orange"
-        title="Official Bookings Monitor"
-        subtitle="Review requests approved by departmental officers and provide final canteen confirmation."
+        pageKey="official-bookings"
         actions={
           <div className="flex items-center gap-3">
             <button

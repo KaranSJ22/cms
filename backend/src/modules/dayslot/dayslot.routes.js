@@ -19,6 +19,11 @@ import {
 
 const router = express.Router();
 
+// ------------------------------------------------------------
+// Day Slot Management Routes (All require `authenticate`)
+// - Read (GET /, GET /:id): CNTMGR, CNTAST, CNTSTF
+// - Write (POST /, PUT /:id): CNTMGR, CNTAST
+// ------------------------------------------------------------
 router.get(
   "/",
   authenticate,

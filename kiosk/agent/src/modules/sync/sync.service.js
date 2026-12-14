@@ -4,6 +4,7 @@ import { invalidateMenuCache } from "../kiosk/kiosk.service.js";
 import { logger } from "../../utils/logger.js";
 import { env } from "../../config/env.js";
 import { SYNC_CONFIG } from "../../config/constants.js";
+import { getTodayIST } from "../../utils/dateTime.js";
 
 /**
  * Pushes a batch of 25-50 queued outbox bookings to the central server
@@ -129,12 +130,15 @@ export const pushServingEventsBatch = async () => {
  */
 export const pullBootstrapPackage = async (force = false) => {
   try {
+    const today = getTodayIST();
     const lastSync = SyncRepository.getMeta("last_master_sync_at");
+    const lastSyncDate = SyncRepository.getMeta("last_master_sync_date");
+    const dateRolledOver = lastSyncDate !== today;
     const params = {
       kioskCode: env.KIOSK_CODE,
       canteenId: env.CANTEEN_ID,
     };
-    if (force) {
+    if (force || dateRolledOver) {
       params.force = "true";
     } else if (lastSync) {
       params.since = lastSync;
@@ -168,6 +172,7 @@ export const pullBootstrapPackage = async (force = false) => {
     const newLastModified =
       res.headers?.["x-last-modified"] || data.lastModified || data.syncedAt || new Date().toISOString();
     SyncRepository.setMeta("last_master_sync_at", newLastModified);
+    SyncRepository.setMeta("last_master_sync_date", today);
 
     logger.info(
       {

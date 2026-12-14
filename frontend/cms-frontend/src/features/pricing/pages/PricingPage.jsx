@@ -5,6 +5,14 @@ import { getCustomerTypes } from "../../common/api/commonApi";
 import { getEffectiveItemPrices, createItemPrice, deactivateItemPrice, getItemPriceHistory } from "../api/pricingApi";
 import PageHeader from "../../../components/common/PageHeader";
 
+function getLocalDateStr() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function PricingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const paramItemId = searchParams.get("itemId") || searchParams.get("item") || "";
@@ -60,9 +68,10 @@ export default function PricingPage() {
     if (!selectedItem) return;
 
     let ignore = false;
+    setError(null);
     async function loadItemPricing() {
       try {
-        const today = new Date().toISOString().split('T')[0];
+        const today = getLocalDateStr();
         const [effRes, histRes] = await Promise.all([
           getEffectiveItemPrices(selectedItem, { serviceDate: today }),
           getItemPriceHistory(selectedItem)
@@ -97,12 +106,22 @@ export default function PricingPage() {
     setNewPrices(copied);
   };
 
+  const duplicateDateBand = effFrom
+    ? priceHistory.find((hist) => String(hist.EFFFROM).slice(0, 10) === effFrom)
+    : null;
+
   const handleAddPrice = async (e) => {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);
     
     try {
+      if (duplicateDateBand) {
+        throw new Error(
+          `A price band already exists for ${effFrom}. Please choose a different effective date.`
+        );
+      }
+
       // Build PRICEJSON
       const priceJson = Object.keys(newPrices)
         .filter(key => newPrices[key] !== "") // Only include filled prices
@@ -113,13 +132,18 @@ export default function PricingPage() {
 
       if (priceJson.length === 0) throw new Error("Please enter at least one price.");
 
+      const invalidPrice = priceJson.find((p) => !Number.isFinite(p.PRICE) || p.PRICE <= 0);
+      if (invalidPrice) {
+        throw new Error(`Price for ${invalidPrice.CTYPECODE} must be greater than 0.`);
+      }
+
       await createItemPrice(selectedItem, {
         EFFFROM: effFrom,
         PRICES: priceJson
       });
 
       // Refresh
-      const today = new Date().toISOString().split('T')[0];
+      const today = getLocalDateStr();
       const [effRes, histRes] = await Promise.all([
         getEffectiveItemPrices(selectedItem, { serviceDate: today }),
         getItemPriceHistory(selectedItem)
@@ -135,7 +159,12 @@ export default function PricingPage() {
       
       alert("Prices updated successfully!");
     } catch (err) {
-      setError(err.response?.data?.message || err.message || "Failed to update prices");
+      setError(
+        err.response?.data?.MESSAGE ||
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to update prices"
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -149,7 +178,12 @@ export default function PricingPage() {
       const histRes = await getItemPriceHistory(selectedItem);
       setPriceHistory(histRes);
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to deactivate");
+      alert(
+        err.response?.data?.MESSAGE ||
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to deactivate"
+      );
     }
   };
 
@@ -163,8 +197,7 @@ export default function PricingPage() {
     <div className="space-y-4 animate-in fade-in duration-300 max-w-7xl mx-auto pb-8">
       {/* Consolidated Header & Selection Toolbar */}
       <PageHeader
-        badge="TARIFFS & RATE MASTER"
-        badgeVariant="orange"
+        pageKey="pricing"
         badgeExtra={
           currentItem && (
             <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-amber-500/20 text-[#F4C430] border border-amber-400/20">
@@ -172,8 +205,6 @@ export default function PricingPage() {
             </span>
           )
         }
-        title="Menu Item Pricing"
-        subtitle="Configure, schedule, and inspect multi-tier category rates."
         actions={
           <div className="w-full md:w-auto min-w-[280px] max-w-md">
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">
@@ -292,6 +323,11 @@ export default function PricingPage() {
                     onChange={(e) => setEffFrom(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 block px-3 py-1.5 shadow-2xs"
                   />
+                  {duplicateDateBand && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600">
+                      A price band already exists for {effFrom}. Pick another effective date.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -312,7 +348,7 @@ export default function PricingPage() {
                           <input
                             type="number"
                             step="0.01"
-                            min="0"
+                            min="0.01"
                             placeholder="0.00"
                             value={newPrices[ct.CTYPECODE] || ""}
                             onChange={(e) => handlePriceChange(ct.CTYPECODE, e.target.value)}
@@ -377,7 +413,7 @@ export default function PricingPage() {
                           return p !== undefined && p.PRICE !== null ? `₹${parseFloat(p.PRICE).toFixed(2)}` : null;
                         };
 
-                        const isFuture = new Date(hist.EFFFROM) > new Date();
+                        const isFuture = String(hist.EFFFROM).slice(0, 10) > getLocalDateStr();
 
                         return (
                           <tr key={hist.ITEMPRICEID} className="hover:bg-slate-50/70 transition-colors">

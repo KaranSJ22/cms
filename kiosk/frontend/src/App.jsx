@@ -16,6 +16,7 @@ import CounterTopBar from "./components/counter/CounterTopBar";
 import CounterScanHero from "./components/counter/CounterScanHero";
 import ActiveOrderCard from "./components/counter/ActiveOrderCard";
 import OnSpotModal from "./components/counter/OnSpotModal";
+import { KIOSK_CONTENT } from "./config/kioskContent";
 
 export default function App() {
   useDragScroll();
@@ -49,7 +50,7 @@ export default function App() {
 
     // Active Serving Counter Interface
     return (
-      <div className="h-screen w-screen bg-[#070e24] flex flex-col justify-between p-2 select-none overflow-hidden text-white font-sans">
+      <div className="kiosk-screen p-2">
         {/* Counter Top Bar */}
         <CounterTopBar
           staffSession={counter.staffSession}
@@ -72,7 +73,9 @@ export default function App() {
               <span className="text-2xl">✓</span>
               <div>
                 <h4 className="text-sm font-black tracking-wide text-white">
-                  {counter.serveSuccess.isCancelled ? "BOOKING CANCELLED" : "ORDER SERVED SUCCESSFULLY"}
+                  {counter.serveSuccess.isCancelled
+                    ? KIOSK_CONTENT.counter.cancelledTitle
+                    : KIOSK_CONTENT.counter.servedSuccessTitle}
                 </h4>
                 <p className="text-[11px] text-emerald-300/90 font-mono">
                   {counter.serveSuccess.customerName} • Ref: #{counter.serveSuccess.bookNo} • {counter.serveSuccess.time || "Dispensed"}
@@ -80,7 +83,9 @@ export default function App() {
               </div>
             </div>
             <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/30 font-bold uppercase tracking-wider">
-              {counter.serveSuccess.isCancelled ? "Refund Processed" : "Ready for next"}
+              {counter.serveSuccess.isCancelled
+                ? KIOSK_CONTENT.counter.refundProcessedLabel
+                : KIOSK_CONTENT.counter.servedReadyLabel}
             </span>
           </div>
         )}

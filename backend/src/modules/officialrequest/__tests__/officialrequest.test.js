@@ -13,6 +13,36 @@ dayjs.extend(timezone);
 
 const TIMEZONE_IST = "Asia/Kolkata";
 
+async function ensureOfficialMenuItem() {
+  const [itemRes] = await pool.query("CALL CMSOFFLISTMENUITEMS(?)", [1]);
+  const existing = itemRes[0] || [];
+  if (existing.length > 0) {
+    return existing[0].MENUITEMID;
+  }
+
+  const suffix = Date.now().toString().slice(-5);
+  const [created] = await pool.query(
+    "CALL CMSADDMENUITEM(?, ?, ?, ?, ?, ?, ?)",
+    [
+      `OffTea_${suffix}`,
+      `Official Catering Tea ${suffix}`,
+      "Seeded official-service item for integration tests",
+      0,
+      null,
+      1,
+      1,
+    ]
+  );
+  const menuItemId = created[0]?.[0]?.MENUITEMID;
+  await pool.query("CALL CMSADDITEMPRICE(?, ?, ?, ?)", [
+    menuItemId,
+    "2025-01-01",
+    JSON.stringify([{ CTYPECODE: "OFF", PRICE: 20.0 }]),
+    1,
+  ]);
+  return menuItemId;
+}
+
 describe("Official Request Module: Security & RBAC Guards", () => {
   let sharedServiceId = 1;
   let testItem = 1;
@@ -31,11 +61,7 @@ describe("Official Request Module: Security & RBAC Guards", () => {
       sharedServiceId = insSvc[0]?.[0]?.OFFSERVID || 1;
     }
 
-    const [itemRes] = await pool.query("CALL CMSOFFLISTMENUITEMS(?)", [1]);
-    const items = itemRes[0] || [];
-    if (items.length > 0) {
-      testItem = items[0].MENUITEMID;
-    }
+    testItem = await ensureOfficialMenuItem();
   });
 
   it("should reject unauthenticated request to GET /api/official-requests/services with HTTP 401", async () => {
@@ -155,10 +181,8 @@ describe("Official Request Module: Complete End-to-End Lifecycle", () => {
     await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", ["SE", "L2", 1, 1]);
     await pool.query("CALL CMSOFFUPSERTLEVELMAP(?, ?, ?, ?)", ["SG", "L2", 1, 1]);
 
-    // Resolve active menu item using Stored Procedure
-    const [itemRes] = await pool.query("CALL CMSOFFLISTMENUITEMS(?)", [1]);
-    const items = itemRes[0] || [];
-    testMenuItemId = items[0]?.MENUITEMID || 1;
+    // Resolve active official menu item (creates one if none seeded)
+    testMenuItemId = await ensureOfficialMenuItem();
 
     // Future event date 72 hours in advance (satisfies 24-hour cutoff)
     const futureTime = dayjs().tz(TIMEZONE_IST).add(72, "hour");
@@ -633,6 +657,29 @@ describe("Official Request Module: Complete End-to-End Lifecycle", () => {
     const dish = summaryRes.body.DATA.DISHES.find((d) => d.MENUITEMID === testMenuItemId);
     if (dish) {
       expect(dish.PREP_STATUS).toBe("COOKING");
+    }
+  });
+
+  it("should enforce authorization on GET /api/official-requests/bookings/:id (prevent IDOR)", async () => {
+    const perm3Auth = await getAuthHeader("perm3");
+    const mgr2Auth = await getAuthHeader("mgr2");
+
+    // Authorized callers: requester (perm1), assigned approver (perm2), canteen 1 manager (mgr1), SYSADM (admin)
+    for (const auth of [perm1Auth, perm2Auth, mgrAuth, adminAuth]) {
+      const okRes = await request(app)
+        .get(`/api/official-requests/bookings/${testBookingId}`)
+        .set(auth);
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.SUCCESS).toBe(true);
+    }
+
+    // Unauthorized callers: unrelated employee (perm3), contract employee (cont1), manager of different canteen (mgr2)
+    for (const auth of [perm3Auth, contAuth, mgr2Auth]) {
+      const forbRes = await request(app)
+        .get(`/api/official-requests/bookings/${testBookingId}`)
+        .set(auth);
+      expect(forbRes.status).toBe(403);
+      expect(forbRes.body.SUCCESS).toBe(false);
     }
   });
 });

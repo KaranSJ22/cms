@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
+import { KIOSK_CONTENT } from "../../config/kioskContent";
 
 /**
  * Reusable Kiosk Header Component
  * Unifies brand logo, terminal title/subtitle, live system clock, and navigation/status actions
  */
 export default function KioskHeader({
-  subtitle = "Canteen Management System",
+  subtitle = KIOSK_CONTENT.defaultSubtitle,
   leftContent = null,
   rightContent = null,
   showClock = true,
@@ -51,7 +52,7 @@ export default function KioskHeader({
         </div>
         <div className="text-left leading-tight">
           <h1 className="text-base sm:text-lg font-black text-white tracking-tight font-grotesk">
-            Canteen Mitra
+            {KIOSK_CONTENT.brandName}
           </h1>
           {subtitle && (
             <p className="text-[11px] text-cyan-300/80 font-mono">

@@ -254,11 +254,17 @@ export const cancelBooking = async (data) => {
     }
 
     // Remove active pre-booking guard or update today's manifest in SQLite
+    if (todayRow) {
+      const cancelResult = ServingRepository.cancelAndRefundTodayBookingLocally(Number(bookingId));
+      if (cancelResult?.alreadyServed) {
+        throw new BadRequestError("Cannot cancel a booking that has already been served.");
+      }
+      if (cancelResult?.alreadyCancelled) {
+        throw new BadRequestError("This booking has already been cancelled.");
+      }
+    }
     if (activeRow) {
       BookingRepository.removeCachedActivePreBooking(customerId, bookingId);
-    }
-    if (todayRow) {
-      ServingRepository.cancelAndRefundTodayBookingLocally(Number(bookingId));
     }
 
     // Enqueue CANCEL event into outbox_serving_events for uplink sync

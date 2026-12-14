@@ -1,5 +1,37 @@
 @import "tailwindcss";
 
+/* ============================================================
+   CENTRAL KIOSK TAILWIND v4 DESIGN TOKENS & COMPONENT STYLES
+   ============================================================ */
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-grotesk: 'Space Grotesk', system-ui, sans-serif;
+  --color-kiosk-bg: #070e24;
+  --color-kiosk-surface: #0d1838;
+  --color-kiosk-topbar: #060c1d;
+  --color-kiosk-pill: #0d1a38;
+  --color-kiosk-action: #101e42;
+}
+
+@layer components {
+  .kiosk-screen {
+    @apply h-screen w-screen bg-kiosk-bg flex flex-col justify-between select-none overflow-hidden text-white font-sans;
+  }
+
+  .kiosk-topbar {
+    @apply py-1.5 px-3 border-b border-blue-900/40 bg-kiosk-topbar select-none shrink-0;
+  }
+
+  .kiosk-card {
+    @apply bg-kiosk-surface border-2 border-blue-600/40 rounded-2xl p-3 flex flex-col justify-between shadow-2xl relative;
+  }
+
+  .kiosk-pill-btn {
+    @apply px-2.5 py-1 bg-kiosk-action hover:bg-[#192f66] text-slate-300 hover:text-cyan-300 text-xs font-bold rounded-xl border border-blue-900/60 transition-all cursor-pointer active:scale-95 flex items-center gap-1 shadow-sm;
+  }
+}
+
 @layer base {
   html, body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;

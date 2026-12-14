@@ -10,7 +10,7 @@ The CanteenMitra database (`cms_db`) serves as the central data store for the Ca
 | :--- | :--- |
 | **Relational Database Management System** | MySQL 8.0+ |
 | **Storage Engine** | InnoDB (Strict ACID compliance, row-level locking, foreign key enforcement) |
-| **Database Name** | `cms_db` |
+| **Database Name** | `cms_db` (SQL scripts) / `CMS_DB` (Docker & `env.js` default) |
 | **Default Character Set** | `utf8mb4` |
 | **Default Collation** | `utf8mb4_unicode_ci` |
 | **SQL Strict Mode** | Enabled (`STRICT_TRANS_TABLES`, `NO_ENGINE_SUBSTITUTION`) |
@@ -22,16 +22,14 @@ The CanteenMitra database (`cms_db`) serves as the central data store for the Ca
 
 The schema enforces strict architectural rules across all 47 core tables:
 
-1. **Table Naming Standard:** Every table name begins with the `CMS_` prefix followed by an uppercase suffix of 10 characters or fewer without underscores (e.g., `CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_BOOKITMHST`, `CMS_OFFCOMBDT`, `CMS_PBACTIVE`).
+1. **Table Naming Standard:** Every table name begins with `CMS_` followed by an uppercase identifier (most 10 characters or fewer without underscores, e.g., `CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_BOOKITMHST`, `CMS_OFFCOMBDT`, `CMS_PBACTIVE`; exceptions include `CMS_CANTEENROLE` and `CMS_OFFBOOKCTR`).
 2. **Column Naming Standard:** Column names are written in uppercase alphanumeric characters without underscores (e.g., `CUSTOMERID`, `CANTEENID`, `BOOKEDAT`, `SERVICEDATE`, `AVAILQTY`).
-3. **Standard Audit Columns:** All major operational and entity tables include auditing metadata:
-   * `CREATEDBY` (`INT NULL`, foreign key to `CMS_USER.USERID`)
-   * `CREATEDAT` (`DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`)
-   * `UPDATEDBY` (`INT NULL`, foreign key to `CMS_USER.USERID`)
-   * `UPDATEDAT` (`DATETIME NULL ON UPDATE CURRENT_TIMESTAMP`)
+3. **Standard Audit Columns:** Core operational and entity tables include auditing metadata (`CREATEDBY`, `CREATEDAT`, `UPDATEDAT`, and `UPDATEDBY` on newer/mutating tables).
 4. **Transition Timestamp Standard:** Lifecycle event timestamps consistently use the `...AT` suffix (e.g., `BOOKEDAT`, `SERVEDAT`, `CANCELLEDAT`, `NOSHOWAT`, `ASSIGNEDAT`, `LASTHEARTBEATAT`).
 5. **Standard Status Integration:** Status foreign keys reference `CMS_STATUS.STATUSID` with default values pointing to status code `10` (`ACT` = Active).
 6. **Soft Deletions and Audit Mirrors:** Mutating entities maintain dedicated audit mirror tables (e.g., `CMS_BOOKHIST`, `CMS_BOOKITMHST`, `CMS_SLOTHIST`, `CMS_DMENUHIST`, `CMS_MENUHIST`, `CMS_SERVHIST`) to record operational audit trails.
+
+> **Sybase ASE 16 Port Note:** A partial Sybase ASE 16 schema and procedure port exists under `database_sybase/` (not production-ready; see `database_sybase/README.md`). The active application runs against MySQL 8.0 (`database/`).
 
 ---
 
@@ -114,11 +112,11 @@ Authentication accounts, system-wide role assignments, and tiered customer ident
 
 | Table Name | Primary Key | Key Foreign Keys | Purpose & Business Responsibility |
 | :--- | :--- | :--- | :--- |
-| **`CMS_USER`** | `USERID` | `CREATEDBY` | Central login credentials table supporting password hashes (`PWDHASH`) and external SSO intranet authentication (`AUTHPROV`, `AUTHID`). |
+| **`CMS_USER`** | `USERID` | `DEFAULTCANTEENID`, `CREATEDBY` | Central login credentials table supporting password hashes (`PWDHASH`), external SSO (`AUTHPROV`, `AUTHID`), and user default canteen (`DEFAULTCANTEENID`). |
 | **`CMS_ROLE`** | `ROLEID` | `CREATEDBY` | Role catalog defining permission codes (`SYSADM`, `CNTMGR`, `CNTAST`, `CNTSTF`). |
 | **`CMS_USERROLE`** | `USERROLEID` | `USERID`, `ROLEID`, `ASSIGNEDBY` | Global system role assignments independent of canteen scoping (e.g. system administration). |
 | **`CMS_CUSTOMER`** | `CUSTOMERID` | `USERID`, `CTYPEID`, `STATUSID`, `CREATEDBY` | Base customer profile representing anyone eligible to consume meals or hold balances. |
-| **`CMS_PERMEMP`** | `PERMEMPID` | `CUSTOMERID` | Permanent employee profile extension storing employee code, department, designation, and official approval level (`EMPLEVEL`). |
+| **`CMS_PERMEMP`** | `PERMEMPID` | `CUSTOMERID` | Permanent employee profile extension storing employee code, department, designation, and official approval grade (`EMPLEVEL` `VARCHAR(4)`, e.g. `SB01`, `SC`–`SG`). |
 | **`CMS_CONTEMP`** | `CONTEMPID` | `CUSTOMERID`, `DEFAULTCANTEENID` | Contract worker profile storing vendor company name, contract start/end dates, and default canteen facility. |
 | **`CMS_OCEEMP`** | `OCEEMPID` | `CUSTOMERID` | Other Centre Employee profile storing deputation home center and validity dates. |
 | **`CMS_VISITOR`** | `VISITORID` | `CUSTOMERID` | Visitor profile recording sponsor organization, contact mobile number, and visit purpose. |
@@ -158,9 +156,9 @@ Order placement, batch processing, concurrency locking, and live counter fulfill
 | :--- | :--- | :--- | :--- |
 | **`CMS_BOOKTYPE`** | `BOOKTYPEID` | `STATUSID`, `CREATEDBY`, `UPDATEDBY` | Booking channels: `PB` (Pre-Booking), `KS` (Kiosk Self-Service), `WI` (Walk-in Staff Counter). |
 | **`CMS_BOOKCTR`** | Composite (`BOOKTYPEID`, `SERVICEID`) | `BOOKTYPEID`, `SERVICEID` | High-throughput atomic sequence generator providing monotonically increasing booking numbers without table locks. |
-| **`CMS_BOOKING`** | `BOOKID` | `BOOKTYPEID`, `CUSTOMERID`, `DAYSLOTID`, `STATUSID`, `SERVEDBY`, `CANCELBY`, `CREATEDBY` | Master order header storing unique booking number (`BOOKINGNO`), booking timestamp, channel, total amount, serving counter operator, and terminal token. |
-| **`CMS_BOOKITEM`** | `BOOKITEMID` | `BOOKID`, `DAYMENUID`, `STATUSID` | Line-item dishes reserved within a booking, recording reserved quantity, unit price at booking time, subtotal, and individual item serving status. |
-| **`CMS_PBACTIVE`** | `PBACTIVEID` | `CUSTOMERID`, `SERVICEID`, `BOOKID` | Concurrency guard enforcing a strict unique constraint on `(CUSTOMERID, SERVICEID, SERVICEDATE)`. Prevents duplicate meal reservations during concurrent network requests. |
+| **`CMS_BOOKING`** | `BOOKID` | `BOOKTYPEID`, `CUSTOMERID`, `SERVICEID`, `STATUSID`, `SERVEDBY`, `CANCELLEDBY`, `KIOSKID`, `CREATEDBY` | Master order header storing unique booking number (`BOOKNO`), booking timestamp, channel, `SERVICEDATE`, total amount, serving counter operator, and terminal `KIOSKID`. |
+| **`CMS_BOOKITEM`** | `BOOKITEMID` | `BOOKID`, `DAYMENUID`, `MENUITEMID`, `STATUSID` | Line-item dishes reserved within a booking, recording reserved quantity, unit price at booking time, subtotal, and individual item serving status. |
+| **`CMS_PBACTIVE`** | Composite (`CUSTOMERID`, `SERVICEID`, `SERVICEDATE`) | `CUSTOMERID`, `SERVICEID`, `BOOKID` (UNIQUE) | Concurrency guard enforcing one active booking per `(CUSTOMERID, SERVICEID, SERVICEDATE)`. Prevents duplicate meal reservations during concurrent network requests. |
 | **`CMS_BOOKHIST`** | `BOOKHISTID` | `BOOKID`, `CHANGEDBY` | Comprehensive audit trail logging every lifecycle state change (`BOOKED`, `SERVED`, `CANCELLED`, `NOSHOW`) with exact timestamps and operators. |
 | **`CMS_BOOKITMHST`**| `BOOKITMHSTID` | `BOOKITEMID`, `CHANGEDBY` | Audit trail logging line-item quantity edits, item cancellations, and refunds. |
 
@@ -180,14 +178,14 @@ High-level institutional catering, custom VIP combos, and tiered approval hierar
 
 | Table Name | Primary Key | Key Foreign Keys | Purpose & Business Responsibility |
 | :--- | :--- | :--- | :--- |
-| **`CMS_LVLMAP`** | `LVLMAPID` | `CREATEDBY`, `UPDATEDBY` | Maps employee seniority levels (`EMPLEVEL`) to required institutional approver tiers (`L1`, `L2`). |
+| **`CMS_LVLMAP`** | `LVLMAPID` | `CREATEDBY`, `UPDATEDBY` | Maps employee seniority grades (`EMPLEVEL` `VARCHAR(4)`) to required institutional approver tiers (`L1`, `L2`). |
 | **`CMS_OFFSERV`** | `OFFSERVID` | `CANTEENID`, `STATUSID`, `CREATEDBY`, `UPDATEDBY` | Institutional service catalog (e.g., Executive Meeting Tea, VIP Lunch, Conference Catering). |
 | **`CMS_OFFCOMBO`** | `OFFCOMBOID` | `OFFSERVID`, `STATUSID`, `CREATEDBY`, `UPDATEDBY` | Packaged institutional combo definitions bundling gross prices and administrative handling charges into a final `COMBOPRICE`. |
 | **`CMS_OFFCOMBDT`**| `OFFCOMBDTID` | `OFFCOMBOID`, `MENUITEMID` | Individual dish recipes and portions comprising an official packaged combo. |
-| **`CMS_OFFBOOKCTR`**| `OFFBOOKCTRID`| None | Specialized atomic sequence generator for official booking requisition codes (`REQ-YYYYMMDD-XXXX`). |
-| **`CMS_OFFBOOK`** | `OFFBOOKID` | `OFFSERVID`, `CUSTOMERID`, `CANTEENID`, `STATUSID`, `CREATEDBY` | Official catering requisition header storing event date, guest counts, venue, purpose, billing accounts, and approval status. |
-| **`CMS_OFFAPPR`** | `OFFAPPRID` | `OFFBOOKID`, `APPROVERID` | Multi-tier sign-off audit log recording each approver tier action (`APPROVE`, `REJECT`), comments, and timestamps. |
-| **`CMS_OFFPREP`** | `OFFPREPID` | `OFFBOOKID`, `CANTEENID`, `STATUSID` | Kitchen operational preparation manifest for official events. |
+| **`CMS_OFFBOOKCTR`**| Composite (`CANTEENID`, `BOOKDATE`) | `CANTEENID` | Atomic sequence generator for official booking requisition codes per canteen and date. |
+| **`CMS_OFFBOOK`** | `OFFBOOKID` | `OFFSERVID`, `OFFCOMBOID`, `CUSTOMERID`, `CANTEENID`, `APPROVERID`, `STATUSID`, `CREATEDBY` | Official catering requisition header storing event date, guest counts, venue, purpose, approval tier, and status. |
+| **`CMS_OFFAPPR`** | `OFFAPPRID` | `OFFBOOKID`, `ACTIONBY` | Multi-tier sign-off audit log recording each approver/manager action (`ACTIONCODE`), rejection reason, and timestamps. |
+| **`CMS_OFFPREP`** | Composite (`CANTEENID`, `PREPDATE`, `MENUITEMID`) | `CANTEENID`, `MENUITEMID`, `UPDATEDBY` | Kitchen operational preparation status (`PENDING`, `COOKING`, `READY`) for official events. |
 
 ---
 
@@ -195,15 +193,15 @@ High-level institutional catering, custom VIP combos, and tiered approval hierar
 
 ### 1. Active Booking Concurrency Guard (`CMS_PBACTIVE`)
 To eliminate race conditions where a customer might open simultaneous browser tabs or spam reservation buttons, the database employs `CMS_PBACTIVE`:
-* Enforces `UNIQUE KEY UQ_PBACTIVE (CUSTOMERID, SERVICEID, SERVICEDATE)`.
+* Enforces `PRIMARY KEY (CUSTOMERID, SERVICEID, SERVICEDATE)` and `UNIQUE (BOOKID)`.
 * When a booking is created, a row is inserted inside the same database transaction.
 * If a duplicate request arrives concurrently, the InnoDB unique index triggers an immediate duplicate key error, safely rejecting the second request without data corruption.
 * Upon meal serving or booking cancellation, the row is cleanly removed.
 
 ### 2. Immutable Financial Ledger (`CMS_WALLETTRAN`)
 Digital wallet balances never mutate via raw inline updates. All monetary changes follow strict double-entry ledger rules:
-* Balances update solely through `CMS_WALLETTRAN` inserts within transactional stored procedures (`CMSWALLETTOPUP`, `CMSWALLETDEBIT`, `CMSWALLETREFUND`).
-* Every ledger entry records `TRANAMT`, `TRANTYPE`, `BOOKID`, and the closing `BALAFTER`.
+* Balances update solely through transactional stored procedures (`CMSADDWALLETAMT`, `CMSADDBOOK`, `CMSCANCELBOOK`, `CMSWALKINSERVE`, `CMSAPPWALLETWD`) that insert rows into `CMS_WALLETTRAN`.
+* Every ledger entry records `AMOUNT`, `TRANSTYPE`, `SOURCECODE`, `BOOKID`, `BALBEFORE`, and `BALAFTER`.
 * Strict check constraints on `CMS_WALLET` prevent overdrafts:
   ```sql
   CONSTRAINT CK_WAL_BALANCE CHECK (BALANCE >= 0.00),
@@ -222,7 +220,7 @@ Food item prices change over time due to inflation, subsidies, or seasonal revis
 
 ## 6. Execution Order and Migration Pipeline
 
-The database schema is deployed across 21 modular SQL files executed in strict foreign-key dependency order (configured in `database/execution_order.txt` and `database/RUN_ALL.sql`):
+The database schema is deployed across **20 modular SQL files** in `database/schema/` executed in strict foreign-key dependency order (configured in `database/execution_order.txt`, `database/RUN_ALL.sql`, and `backend/scripts/run-all-sql.js`; note that `SCRNROLE_SCHEMA.sql` listed at step 16 of `execution_order.txt` is omitted from `database/schema/`):
 
 ```mermaid
 graph TD
@@ -244,38 +242,28 @@ graph TD
     S13 --> S14["14. CANTEENROLE_SCHEMA.sql"]
     S07 --> S14
     S13 --> S15["15. USERROLE_SCHEMA.sql"]
-    S13 --> S16["16. SCRNROLE_SCHEMA.sql"]
-    S03 --> S17["17. EMPLOYEES_VISITOR_SCHEMA.sql"]
-    S02 --> S18["18. HOLIDAY_SCHEMA.sql"]
-    S10 --> S19["19. MENUTEMPLATE_SCHEMA.sql"]
-    S03 --> S20["20. WALLET_SCHEMA.sql"]
-    S10 --> S21["21. OFFICIAL_REQUEST.sql"]
+    S03 --> S16["16. EMPLOYEES_VISITOR_SCHEMA.sql"]
+    S02 --> S17["17. HOLIDAY_SCHEMA.sql"]
+    S10 --> S18["18. MENUTEMPLATE_SCHEMA.sql"]
+    S03 --> S19["19. WALLET_SCHEMA.sql"]
+    S10 --> S20["20. OFFICIAL_REQUEST.sql"]
 ```
 
 ---
 
-## 7. Backward Compatibility Layer (`COMPATIBILITY_VIEWS.sql`)
+## 7. Incremental Migrations & Sybase ASE Port
 
-To guarantee zero downtime and ensure backward compatibility with reporting tools, legacy scripts, and operational views, the database maintains standard SQL views:
-
-| Compatibility View | Underlying Physical Table | Purpose |
-| :--- | :--- | :--- |
-| **`CMS_CONSUMERROLE`** | `CMS_USERROLE` | Preserves compatibility with legacy identity mapping scripts. |
-| **`CMS_KIOSK_DEVICE`** | `CMS_KIOSK` | Aliases the hardware kiosk device table for network telemetry scrapers. |
-| **`CMS_ITEMPRICEDT`** | `CMS_ITMPRICDT` | Preserves unabbreviated price detail naming for historical reports. |
-| **`CMS_OFFCOMBO_ITEM`**| `CMS_OFFCOMBDT` | Aliases official combo dish items for kitchen inventory queries. |
-| **`CMS_BOOKITMHS`** | `CMS_BOOKITMHST` | Maps shortened audit table names for legacy line-item audits. |
-| **`CMS_ROLESCN`** | `CMS_SCRNROLE` | Supports older role-screen permission queries. |
+* **Incremental Migrations (`database/migrations/`):** Contains schema and seed delta scripts such as `2026_12_10_observations.sql` (adding `CMS_USER.DEFAULTCANTEENID` and migrating `EMPLEVEL` to `VARCHAR(4)` grades).
+* **Sybase ASE 16 Port (`database_sybase/`):** Contains a partial conversion of the schema and stored procedures targeting SAP Sybase ASE 16 (`CMS_DB`, owned by `dbo`). See `database_sybase/README.md` for current conversion gaps and `documents/database/multi-rs-sp-migration-plan.md` for planned backend compatibility notes.
 
 ---
 
 ## 8. Scheduled Automated Maintenance Events
 
 * **Event Name:** `EVT_CMS_DAILY_NOSHOW` (defined in `database/events/NOSHOW_EVENT.sql`)
-* **Schedule:** Executes automatically every night at 23:59:00 IST (`EVERY 1 DAY`).
+* **Schedule:** Executes automatically every night at `23:59:50` (`ON SCHEDULE EVERY 1 DAY STARTS (CURRENT_DATE + INTERVAL 1 DAY - INTERVAL 10 SECOND)`).
 * **Responsibility:**
-  * Identifies unserved, confirmed meal bookings (`STATUSID = 21` / `CRT`) whose service slot end times have passed.
-  * Transitions their status to No-Show (`STATUSID = 24` / `NOS`).
-  * Emits audit log entries into `CMS_BOOKHIST` recording the automated sweep.
-  * Ensures payroll reports and kitchen consumption reconciliation accurately record unused meal counts.
+  * Invokes `CALL CMSNOSHOWBOOK(CURDATE(), NULL, 1);`.
+  * Identifies unserved, active meal bookings (`STATUSID = 30` / `CRT`) for the current date and transitions them to No-Show (`STATUSID = 34` / `NOS`).
+  * Emits audit log entries into `CMS_BOOKHIST` and `CMS_BOOKITMHST` and clears `CMS_PBACTIVE` locks so payroll reports and kitchen reconciliation accurately record unused meals.
 

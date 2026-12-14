@@ -1,5 +1,17 @@
 import { logger } from "../utils/logger.js";
 
+/**
+ * Global Express error-handling middleware.
+ * Delegates to Express if headers were already sent, distinguishes operational errors
+ * (including MySQL `ER_SIGNAL_EXCEPTION`, `sqlState === '45000'`, and `ER_DUP_ENTRY`)
+ * from unexpected errors, logs structured context, and returns a JSON error payload.
+ *
+ * @param {Error & { statusCode?: number, isOperational?: boolean, code?: string, sqlState?: string }} err - Thrown or forwarded error.
+ * @param {import("express").Request} req - Express request object.
+ * @param {import("express").Response} res - Express response object.
+ * @param {import("express").NextFunction} next - Express next middleware callback.
+ * @returns {import("express").Response|void} JSON error response or delegation to `next(err)`.
+ */
 export const errorHandler = (err, req, res, next) => {
   if (res.headersSent) {
     return next(err);

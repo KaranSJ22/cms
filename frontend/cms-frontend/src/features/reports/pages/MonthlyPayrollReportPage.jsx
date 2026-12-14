@@ -135,10 +135,7 @@ export default function MonthlyPayrollReportPage() {
     <div className="space-y-6 font-inter print:p-0">
       {/* ── Space Blue ISRO Header ── */}
       <PageHeader
-        badge="ACCOUNTS & BILLING MODULE • SALARY RECOVERY"
-        badgeVariant="orange"
-        title="Monthly Payroll Deduction Report"
-        subtitle="Monthly meal bookings, canteen usage, and deduction amounts for Permanent & Other Centre Employees."
+        pageKey="reports/payroll"
         actions={
           <div className="flex flex-wrap items-center gap-2.5 print:hidden">
             <button

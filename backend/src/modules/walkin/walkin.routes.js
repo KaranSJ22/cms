@@ -1,3 +1,8 @@
+/**
+ * Walk-In Counter Routes
+ * Exposes employee/visitor lookup, quick visitor onboarding, active menu fetch, and direct-to-served walk-in ordering.
+ * Guards: All routes require `authenticate` and `authorizeAnyCanteenRole("CNTSTF", "CNTMGR", "CNTAST")`.
+ */
 import { Router } from "express";
 import { WalkinController } from "./walkin.controller.js";
 import { walkinValidation } from "./walkin.validation.js";

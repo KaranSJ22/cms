@@ -13,8 +13,7 @@ export default function PublishSummaryBanner({
   return (
     <>
       <PageHeader
-        badge="PLANNING & SCHEDULE"
-        badgeVariant="orange"
+        pageKey="bulk-menu"
         icon={
           <svg
             className="w-5 h-5 text-orange-400"
@@ -30,8 +29,6 @@ export default function PublishSummaryBanner({
             />
           </svg>
         }
-        title="Bulk Menu Creator (7-Day Horizon)"
-        subtitle="Configure items for Monday through Sunday (7 days). Any holidays in between are automatically skipped unless overridden. Set serving hours and menu items for the entire week."
         actions={
           results && (
             <button

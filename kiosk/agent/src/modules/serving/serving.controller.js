@@ -19,7 +19,14 @@ export const resolveServingController = async (req, res, next) => {
   try {
     const { identifier } = req.params;
     const { canteenId, kioskId, daySlotId } = req.query;
-    const result = await ServingService.resolveServingBooking(identifier, canteenId, kioskId, daySlotId);
+    const staffToken = req.headers.authorization;
+    const result = await ServingService.resolveServingBooking(
+      identifier,
+      canteenId,
+      kioskId,
+      daySlotId,
+      staffToken
+    );
     return sendSuccess(res, result, "Serving booking resolved successfully");
   } catch (err) {
     next(err);

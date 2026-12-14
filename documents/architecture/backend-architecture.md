@@ -32,7 +32,7 @@ All dependencies and version specifications are verified directly against `backe
 | **Authentication & Tokens** | `jsonwebtoken` | ^9.0.3 | Cryptographic signing (HMAC-SHA256) and verification of stateless Bearer JWTs. |
 | **Password Security** | `bcrypt` | ^6.0.0 | Adaptive one-way salt generation and password hashing for local authentication. |
 | **Schema Validation** | `zod` | ^4.4.3 | Type-safe declarative schema validation for HTTP request payloads, query strings, and path parameters. |
-| **Structured Logging** | `pino` & `pino-http` | ^10.3.1 / ^11.0.0 | High-throughput JSON logger with automatic HTTP request tracing, custom log levels, and PII redaction. |
+| **Structured Logging** | `pino`, `pino-http`, `rotating-file-stream` | ^10.3.1 / ^11.0.0 / ^3.2.10 | High-throughput JSON logger with HTTP request tracing, PII redaction, and daily gzip log rotation (`LOG_DIR`). |
 | **Development Log Formatter** | `pino-pretty` | ^13.1.3 | Human-readable colorized terminal output for local development environments. |
 | **Security Header Hardening** | `helmet` | ^8.2.0 | Security header injection (Content Security Policy, Cross-Origin Embedder, HSTS, X-Frame-Options). |
 | **Cross-Origin Resource Sharing**| `cors` | ^2.8.6 | Strict dynamic origin validation supporting local development, containerized DNS, and authorized frontend domains. |
@@ -147,7 +147,7 @@ flowchart TB
 
     subgraph GatewayTier["Database Gateway"]
         SPGateway["Stored Procedure Wrapper (callSP / withTransaction)"]
-        ConnPool["mysql2 Connection Pool (10 Connections)"]
+        ConnPool["mysql2 Connection Pool (Default 25 Connections)"]
     end
 
     subgraph DBTier["Database Engine"]
@@ -242,8 +242,9 @@ backend/
     │   └── index.routes.js         # Central API route index mounting all module routers
     └── modules/
         ├── auth/                   # Local authentication and ISRO SSO callback
-        ├── booking/                # Advance meal pre-booking, batching, serving, cancellation
+        ├── booking/                # Advance meal pre-booking, batching, serving, print reports
         ├── canteen/                # Centers and Canteens master facility governance
+        ├── charts/                 # 12 analytical chart endpoints for the Analytics dashboard
         ├── common/                 # Reference lookup tables (status, custtypes, autonumbers)
         ├── daymenu/                # Day menu planning, assistant drafts, manager approval
         ├── dayslot/                # Operational meal time slots, cutoffs, serving windows
@@ -332,21 +333,23 @@ Enforces a two-tier access control model:
 
 ## 7. Module-by-Module Technical Inventory
 
-The application mounts 17 functional domain routers under the `/api` prefix in `src/routes/index.routes.js`:
+The application mounts **18 functional domain routers** under the `/api` prefix in `src/routes/index.routes.js` (see [api-reference.md](../api/api-reference.md) for the complete endpoint inventory):
 
 ### 7.1 Auth Module (`/api/auth`)
 - **Controller & Service:** `auth.controller.js`, `auth.service.js`, `auth.repository.js`
 - **Key Endpoints:**
   - `POST /login`: Validates credentials, executes stored procedure `CMSLOGININFO`, verifies bcrypt hash, and emits signed JWT.
   - `POST /sso`: Validates external organizational SSO token against `env.SSO_SECRET_KEY`, resolves employee profile, and issues CMS session token.
-- **Stored Procedures Called:** `CMSLOGININFO`
+  - `POST /rfid`: Authenticates and resolves user login via RFID access key (`CMSVALIDATEACCKEY` + `CMSLOGININFO`).
+  - `PUT /default-canteen`: Updates the authenticated user's `CMS_USER.DEFAULTCANTEENID` (`CMSUPDUSERDEFAULTCANTEEN`).
+- **Stored Procedures Called:** `CMSLOGININFO`, `CMSVALIDATEACCKEY`, `CMSUPDUSERDEFAULTCANTEEN`
 
 ### 7.2 Identity Module (`/api/identity`)
 - **Controller & Service:** `identity.controller.js`, `identity.service.js`, `identity.repository.js`
 - **Key Endpoints:**
   - `GET /users`, `POST /users`: User account lifecycle management.
-  - `GET /roles`, `POST /user-roles`: System role assignments (`CMSASSIGNUSERROLE`, `CMSREVOKEUSERROLE`).
-  - `GET /canteen-roles`, `POST /canteen-roles`: Facility-scoped operational role assignments (`CMSASSIGNCANTEENROLE`).
+  - `GET /roles`, `POST /user-roles`: System role assignments (`CMSASSIGNUSERROLE`, `CMSREMOVEUSERROLE`).
+  - `GET /canteen-roles`, `POST /canteen-roles`: Facility-scoped operational role assignments (`CMSASSIGNCANROL`, `CMSREMOVECANROL`).
   - `GET /customers`, `POST /customers`: Base customer identity creation.
   - `POST /profiles/permanent`, `POST /profiles/contract`, `POST /profiles/visitor`, `POST /profiles/oce`: Domain employee profiles.
   - `POST /access-keys`: RFID card serial UID and barcode key registration (`CMSADDACCKEY`, `CMSDEACTACCKEY`).
@@ -372,33 +375,36 @@ The application mounts 17 functional domain routers under the `/api` prefix in `
 - **Key Endpoints:**
   - `GET /`: Retrieves global food catalog with dietary markers, category filters, and base dish flags.
   - `POST /`, `PUT /:id`: Creates and edits menu items (`CMSADDMENUITEM`, `CMSUPDMENUITEM`).
-- **Permissions:** Accessible for reading by authenticated users; modifications restricted to `CNTMGR` and `CNTAST`.
+- **Permissions:** Accessible for reading and modifications by `CNTMGR` and `CNTAST` (`authorizeAnyCanteenRole("CNTMGR", "CNTAST")`).
 
 ### 7.6 Dynamic Pricing Module (`/api/pricing`)
 - **Controller & Service:** `pricing.controller.js`, `pricing.service.js`, `pricing.repository.js`
 - **Key Endpoints:**
-  - `GET /`: Retrieves effective pricing matrix for dishes.
-  - `POST /`: Creates new effective-dated Type-2 SCD price bands (`CMS_ITEMPRICE` and `CMS_ITMPRICDT`).
-  - `GET /history/:menuItemId`: Historical audit trail of tariff changes.
+  - `GET /menu-items/:menuItemId/effective` and `/effective/:customerTypeCode`: Retrieves effective pricing matrix for dishes.
+  - `POST /menu-items/:menuItemId`: Creates new effective-dated Type-2 SCD price bands (`CMS_ITEMPRICE` and `CMS_ITMPRICDT`).
+  - `GET /menu-items/:menuItemId`: Historical audit trail of tariff changes.
+  - `PATCH /item-prices/:itemPriceId/deactivate`: Deactivates a price band.
 - **Business Rules:** Resolves prices using the *serving date* rather than the booking creation date. Supports customer-type tiers (`PRM`, `CNT`, `VIS`, `OCE`).
-- **Permissions:** Restricted to `CNTMGR` via `canApproveDayMenu` permission check.
+- **Permissions:** Effective lookups available to all authenticated users; mutations and history restricted to `CNTMGR` and `CNTAST`.
 
 ### 7.7 Day Slot Module (`/api/day-slots`)
 - **Controller & Service:** `dayslot.controller.js`, `dayslot.service.js`, `dayslot.repository.js`
 - **Key Endpoints:**
-  - `GET /`: Lists scheduled meal slots for specific dates and canteens.
-  - `POST /`: Creates daily meal windows defining start time, end time, and booking cutoff time (`CMSADDDAYSLOT`).
-  - `POST /bulk`: Generates operational slots across multiple future calendar dates.
-- **Permissions:** Canteen-scoped authorization (`authorizeCanteenRoles(["CNTMGR", "CNTAST"])`).
+  - `GET /`: Lists scheduled meal slots for specific dates and canteens (`CMSLISTSLOT`).
+  - `POST /`: Creates daily meal windows defining start time, end time, and booking cutoff time (`CMSADDSLOT`).
+  - `PUT /:id`: Updates meal slot timings/status (`CMSUPDSLOT`).
+- **Permissions:** Canteen-scoped authorization (`authorizeAnyCanteenRole("CNTMGR", "CNTAST")` for writes).
 
 ### 7.8 Day Menu Module (`/api/day-menus`)
 - **Controller & Service:** `daymenu.controller.js`, `daymenu.service.js`, `daymenu.repository.js`
 - **Key Endpoints:**
-  - `GET /`: Retrieves published daily menus.
-  - `POST /`: Submits dish selections for a day slot. Assistant creations enter `PENDING` state; Manager creations are immediately `APPROVED` / `PUBLISHED`.
-  - `GET /pending`: Lists unapproved draft menus awaiting manager review.
-  - `POST /:id/approve`: Canteen Manager approval transition (`CMSAPPRDAYMENU`).
-  - `POST /bulk`: Multi-date bulk menu creator.
+  - `GET /published`: Retrieves published daily menus (`CMSVIEWMENU`).
+  - `PUT /slots/:daySlotId`: Replaces/drafts dish selections for a day slot (`CMSREPLACEDMENUITEMS`).
+  - `POST /slots/:daySlotId/submit`: Submits a day menu for approval (`CMSSUBMITDMENU`).
+  - `GET /pending`: Lists unapproved draft menus awaiting manager review (`CMSLISTPENDINGDMENUS`).
+  - `POST /slots/:daySlotId/approve`: Canteen Manager approval transition (`CMSAPPROVEDMENU`).
+  - `POST /slots/:daySlotId/reject`: Canteen Manager rejection (`CMSREJECTDMENU`).
+  - `POST /bulk`: Multi-date bulk menu creator (`CMSBULKCREATEMENUFORWEEK`).
 - **Permissions:** Operational drafting by `CNTAST`; approval restricted to `CNTMGR`.
 
 ### 7.9 Pre-Booking Engine Module (`/api/bookings`)
@@ -411,15 +417,16 @@ The application mounts 17 functional domain routers under the `/api` prefix in `
   - `PUT /:id/items`: Batch replacement of items in an existing booking with atomic wallet adjustments.
   - `PATCH /:id/cancel`: Booking cancellation before cutoff, issuing automatic wallet refund where applicable (`CMSCANCELBOOK`).
   - `PATCH /:id/serve`: Serving confirmation marking booking as served (`CMSSERVEBOOK`).
-  - `PATCH /:id/no-show`: Marks uncollected booking as no-show (`CMSNOSHOWBOOK`).
-  - `GET /kitchen-prep`: Aggregated dish preparation quantities for kitchen staff (`CMSRPTPREPSHEET`).
+  - `PATCH /:id/no-show`: Marks uncollected booking as no-show (`CMSNOSHOWSINGLEBOOK`).
+  - `GET /kitchen-prep`: Aggregated dish preparation quantities for kitchen staff (`CMSLISTKITCHENPREP`).
+  - `GET /print-report`: Printable booking report filtered by canteen, service, date range, and status codes (`CMSPRINTBOOKINGREPORT`).
 - **Concurrency & Integrity:** Guaranteed via `CMS_PBACTIVE` unique constraint and transaction locking.
 
 ### 7.10 Wallet Module (`/api/wallets`)
 - **Controller & Service:** `wallet.controller.js`, `wallet.service.js`, `wallet.repository.js`
 - **Key Endpoints:**
   - `GET /customer-lookup/:identifier`: Resolves customer profile and wallet by Employee ID, Login ID, or Customer ID.
-  - `POST /topup`: Cash top-up executed by Canteen Manager (`CMSTOPUPWALLET`).
+  - `POST /topup`: Cash top-up executed by Canteen Manager (`CMSADDWALLETAMT`).
   - `GET /customer/:customerId`: Balance and status retrieval.
   - `GET /customer/:customerId/transactions`: Immutable double-entry ledger history (`CMS_WALLETTRAN`).
   - `POST /withdraw/request`: User-submitted balance refund claim (`CMS_WALLETWD`).
@@ -438,7 +445,7 @@ The application mounts 17 functional domain routers under the `/api` prefix in `
 - **Key Endpoints:**
   - `GET /`: Lists facility holiday dates.
   - `POST /`, `DELETE /:id`: Configures facility closed dates preventing menu scheduling.
-- **Permissions:** `SYSADM` and `CNTMGR`.
+- **Permissions:** Creation, update, and deactivation restricted to `SYSADM`; listing (`GET /`) available to all authenticated users.
 
 ### 7.13 Reports Module (`/api/reports`)
 - **Controller & Service:** `report.controller.js`, `report.service.js`, `report.repository.js`
@@ -494,7 +501,12 @@ The application mounts 17 functional domain routers under the `/api` prefix in `
 
 ### 7.17 Common Reference Module (`/api/common`)
 - **Controller & Service:** `common.controller.js`, `common.service.js`, `common.repository.js`
-- **Key Endpoints:** Read-only lookup APIs for system status groups (`CMS_STATUS`), customer types (`CMS_CUSTTYPE`), screen definitions (`CMS_SCREEN`), and auto-number sequences (`CMS_AUTONOS`).
+- **Key Endpoints:** Read-only lookup APIs for system status groups (`CMS_STATUS`), customer types (`CMS_CUSTTYPE`), and auto-number sequences (`CMS_AUTONOS`). (`/screens` is currently commented out in `common.routes.js`.)
+
+### 7.18 Charts / Analytics Module (`/api/charts`)
+- **Controller & Service:** `charts.controller.js`, `charts.service.js`, `charts.repository.js`
+- **Key Endpoints:** 12 authenticated `GET` endpoints (`/booking-trend`, `/channel-mix`, `/fulfillment-funnel`, `/customer-type-split`, `/wallet-flow`, `/withdrawal-status`, `/top-items`, `/service-demand`, `/peak-hours`, `/capacity-utilization`, `/official-pipeline`, `/kiosk-usage`) accepting `startDate`, `endDate`, and optional `canteenId` (plus `limit` on `/top-items`).
+- **Stored Procedures Called:** 12 read-only `CMSCHART*` procedures in `database/procedures/charts/read/`.
 
 ---
 
@@ -511,7 +523,7 @@ export const pool = mysql.createPool({
   password: env.DB_PASSWORD,
   database: env.DB_NAME,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: env.DB_CONNECTION_LIMIT || 25,
   queueLimit: 0,
   dateStrings: true,
   timezone: "+05:30",
@@ -520,7 +532,8 @@ export const pool = mysql.createPool({
 });
 ```
 
-- **`connectionLimit: 10`:** Restricts concurrent active database connections per backend instance to prevent connection exhaustion.
+- **`connectionLimit: env.DB_CONNECTION_LIMIT || 25`:** Restricts concurrent active database connections per backend instance (default `25`, configurable via `.env`) to prevent connection exhaustion.
+- **`testDbConnection()`:** Acquires a pooled connection and runs `conn.ping()` (falling back to `CALL CMSPING()` if `ping` is unavailable).
 - **`dateStrings: true`:** Prevents the Node.js driver from converting MySQL date/datetime columns into JavaScript `Date` objects in the local machine timezone, ensuring timestamps preserve exact IST values.
 - **`timezone: "+05:30"`:** Aligns the MySQL session timezone strictly with Indian Standard Time.
 - **`charset: "utf8mb4"`:** Supports full multi-byte Unicode storage.
@@ -617,7 +630,8 @@ CMS enforces Indian Standard Time (`Asia/Kolkata`, UTC+05:30) across all operati
 ### 9.4 Logging and Redaction Engine (`src/utils/logger.js`)
 Pino logger instance configured with strict security redaction rules:
 - Censors sensitive fields across HTTP requests and logs: `req.headers.authorization`, `req.headers.cookie`, `body.PASSWORD`, `body.PASSWORDHASH`, `body.token`, and `body.accessToken` are replaced with `"[REDACTED]"`.
-- In development environments, formats logs using `pino-pretty` with standard timestamps and colorization. In production, writes asynchronous raw JSON lines to standard output.
+- In non-dev / production mode (`NODE_ENV === 'production'`, `npm start`, or when not running via `nodemon`), `rotating-file-stream` writes daily rotated gzip-compressed logs (`cms-app-YYYY-MM-DD.log` / `.gz`) to `env.LOG_DIR` with retention governed by `env.LOG_RETENTION_DAYS` (default `30` days).
+- In development (`npm run dev` / `nodemon`), formats logs to stdout using `pino-pretty` with standard timestamps and colorization.
 
 ### 9.5 Custom Exception Hierarchy (`src/common/errors/appError.js`)
 Domain errors inherit from a base `AppError` class that captures stack traces and flags errors as operational:
@@ -640,12 +654,15 @@ Configuration is managed centrally in `src/config/env.js`, sourced from environm
 | `PORT` | `8080` | TCP port on which the Express server listens. |
 | `FRONTEND_URL` | `http://localhost:3000` | Comma-separated list of allowed CORS client origins. |
 | `LOG_LEVEL` | `info` | Minimum logging threshold (`fatal`, `error`, `warn`, `info`, `debug`, `trace`). |
+| `LOG_DIR` | `../logs` (if CWD is `backend`) or `./logs` | Directory for daily rotating production log archives (`rotating-file-stream`). |
+| `LOG_RETENTION_DAYS` | `30` | Maximum number of daily log files/archives retained. |
 | `DB_HOST` | `localhost` | MySQL database hostname or Docker container service name (`db`). |
 | `DB_PORT` | `3306` | MySQL server port. |
 | `DB_USER` | `root` | Database username (`cms_app` in production Docker). |
 | `DB_PASSWORD` | `""` | Database password. |
 | `DB_NAME` | `CMS_DB` | Target database catalog name. |
 | `DB_SSL` | `false` | Enables SSL/TLS for database connections when set to `"true"`. |
+| `DB_CONNECTION_LIMIT` | `25` | Maximum concurrent connections in the `mysql2` pool. |
 | `JWT_SECRET` | `cms_default_jwt_secret_key_...` | Cryptographic secret key used to sign and verify session JWTs. |
 | `JWT_EXPIRES_IN`| `8h` | Lifetime of issued JWT tokens (e.g. `8h`, `1d`). |
 | `SSO_SECRET_KEY`| `0123456789abcdef` | Shared HMAC secret for verifying incoming ISRO SSO payload assertions. |
@@ -664,18 +681,22 @@ Automated migration runner executed by Docker during initialization (`cms_init_d
   - `--database=<name>`: Overrides target database name (used for isolated test suites, e.g. `cms_test_db`).
 - **Execution Order:**
   1. Strips hardcoded `USE db_name;` statements from scripts to allow dynamic database binding.
-  2. Executes schema definitions in dependency order (specified in `database/execution_order.txt`).
-  3. Executes backward compatibility views (`COMPATIBILITY_VIEWS.sql`).
-  4. Executes stored procedures in preferred module order (`common`, `identity`, `canteen`, `dayslot`, `menuitem`, `daymenu`, `menutemplate`, `booking`, `wallet`, `kiosk`, `officialrequest`, `reporting`). Parses custom MySQL `DELIMITER` commands (`$$` and `//`).
-  5. Executes scheduled events (`events/NOSHOW_EVENT.sql`).
-  6. Executes initial seed data (`seed/INITIAL_SEED.sql`).
+  2. Executes schema definitions in dependency order (skipping missing optional files like `SCRNROLE_SCHEMA.sql`).
+  3. Executes stored procedures in preferred module order (`common`, `identity`, `canteen`, `dayslot`, `menuitem`, `daymenu`, `menutemplate`, `booking`, `wallet`, `kiosk`, `officialrequest`, `reporting`, `charts`). Parses custom MySQL `DELIMITER` commands (`$$` and `//`).
+  4. Executes scheduled events (`events/NOSHOW_EVENT.sql`).
+  5. Executes initial seed data (`seed/*.sql`, 6 files).
 
 ### 11.2 NPM Script Commands
 ```bash
 npm run dev           # Starts backend with nodemon hot-reload
 npm start             # Starts backend with node in production
 npm run db:run-all    # Runs full schema, procedure, event, and seed migration
+npm run db:sync       # Syncs stored procedures (scripts/db-sync.js)
+npm run db:init       # Verifies database connectivity (scripts/db-init.js)
+npm run db:verify     # Verifies schema & constraints (scripts/db-verify.js)
 npm run db:drop       # Drops all tables, views, procedures, and events
 npm run db:init:test  # Rebuilds the cms_test_db test database
-npm test              # Executes test suite using Vitest
+npm run db:drop:test  # Drops all objects in cms_test_db
+npm test              # Executes test suite using Vitest (vitest run)
+npm run test:watch    # Runs Vitest in watch mode
 ```

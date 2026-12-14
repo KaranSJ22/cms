@@ -100,10 +100,22 @@ export async function toggleKiosk(dayMenuId, body) {
   return res.data.DATA
 }
 
-/** GET /api/bookings/resolve/:identifier (CTNMGR, CTNSTF) */
+/** GET /api/bookings/resolve/:identifier (CNTMGR, CNTAST, CNTSTF) */
 export async function resolveBooking(identifier, params = {}) {
   const res = await api.get(`/bookings/resolve/${identifier}`, { params })
   return res.data.DATA
+}
+
+/** GET /api/bookings/today-slots (CNTMGR, CNTAST, CNTSTF) */
+export async function getCounterTodaySlots(canteenId) {
+  const res = await api.get('/bookings/today-slots', { params: { canteenId } })
+  return res.data.DATA || []
+}
+
+/** GET /api/bookings/current-slot (CNTMGR, CNTAST, CNTSTF) */
+export async function getCounterCurrentSlot(canteenId) {
+  const res = await api.get('/bookings/current-slot', { params: { canteenId } })
+  return res.data.DATA || null
 }
 
 /** GET /api/bookings/weekly-menu (authenticated) */

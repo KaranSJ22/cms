@@ -7,7 +7,19 @@ const kioskCache = new Map();
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 /**
- * Extracts normalized client IP address using Express's trusted proxy configuration
+ * Clears the in-memory kiosk device cache (useful for cache invalidation and unit tests).
+ *
+ * @returns {void}
+ */
+export function clearKioskCache() {
+  kioskCache.clear();
+}
+
+/**
+ * Extracts a normalized client IP address from `X-Forwarded-For` or the request socket.
+ *
+ * @param {import("express").Request} req - Express request object.
+ * @returns {string} Normalized IPv4/IPv6 client address (or empty string if unavailable).
  */
 export function getClientIp(req) {
   const forwarded = req.headers["x-forwarded-for"];
@@ -25,7 +37,21 @@ export function getClientIp(req) {
 }
 
 /**
- * Resolves kiosk device from IP address using database or cache
+ * Resolves a registered kiosk device from an IP address using the in-memory cache or database.
+ * Loopback addresses always resolve to `null`.
+ *
+ * @param {string} ip - Normalized client IP address.
+ * @returns {Promise<{
+ *   kioskId: number,
+ *   deviceCode: string,
+ *   deviceName: string,
+ *   ipAddress: string,
+ *   canteenId: number,
+ *   canteenName: string,
+ *   canteenCode: string,
+ *   kioskType: string,
+ *   isActive: boolean
+ * }|null>} Kiosk metadata if registered, or `null` for non-kiosk/loopback IPs.
  */
 export async function resolveKioskFromIp(ip) {
   // Loopback / PC localhost IPs should never be identified as physical hardware kiosks
@@ -72,7 +98,13 @@ export async function resolveKioskFromIp(ip) {
 }
 
 /**
- * Optional middleware: attaches req.kiosk if detected, but does not reject if not
+ * Optional Express middleware that attaches `req.kiosk` if the client IP matches a registered kiosk.
+ * Never rejects requests when no kiosk is detected or on lookup errors.
+ *
+ * @param {import("express").Request} req - Express request object.
+ * @param {import("express").Response} res - Express response object.
+ * @param {import("express").NextFunction} next - Express next middleware callback.
+ * @returns {Promise<void>}
  */
 export const detectKiosk = async (req, res, next) => {
   try {
@@ -97,8 +129,11 @@ export const detectKiosk = async (req, res, next) => {
 };
 
 /**
- * Strict middleware: requires request to originate from a registered kiosk
- * @param {string[]} allowedTypes - optional array of allowed types: ['STAFF_COUNTER', 'EMP_SELF_SERVICE']
+ * Creates strict Express middleware requiring the request to originate from an active registered kiosk.
+ * Attaches `req.kiosk` on success or forwards a `ForbiddenError` to `next`.
+ *
+ * @param {string[]} [allowedTypes=[]] - Optional allowed kiosk types (e.g. `['STAFF_COUNTER', 'EMP_SELF_SERVICE']`).
+ * @returns {import("express").RequestHandler} Express middleware function.
  */
 export const requireKiosk = (allowedTypes = []) => {
   return async (req, res, next) => {

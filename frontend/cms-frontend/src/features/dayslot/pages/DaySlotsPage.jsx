@@ -42,10 +42,7 @@ export default function DaySlotsPage() {
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header aligned with ISRO Space Blue / Saffron design */}
       <PageHeader
-        badge="MENU PLANNING & CATALOG"
-        badgeVariant="orange"
-        title="Day Slots"
-        subtitle="Schedule services for specific canteens on specific dates."
+        pageKey="dayslots"
         actions={
           <button
             onClick={handleOpenAddForm}

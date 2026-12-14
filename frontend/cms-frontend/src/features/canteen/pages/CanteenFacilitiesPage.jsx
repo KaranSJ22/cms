@@ -188,11 +188,8 @@ export default function CanteenFacilitiesPage() {
     <div className="space-y-6 font-inter">
       {/* ── Page Header ── */}
       <PageHeader
+        pageKey="canteen-facilities"
         icon={BuildingOffice2Icon}
-        badge="CANTEEN FACILITIES"
-        badgeVariant="orange"
-        title="Canteen Infrastructure"
-        subtitle="Manage dining facilities, locations, and operational status."
         actions={
           <div className="flex items-center gap-3">
             <button

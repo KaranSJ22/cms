@@ -1,6 +1,7 @@
 import { getDb, withTransaction } from "../../db/sqlite.js";
 import { OUTBOX_STATUS, SYNC_CONFIG } from "../../config/constants.js";
 import { env } from "../../config/env.js";
+import { getTodayIST } from "../../utils/dateTime.js";
 import { SYNC_QUERIES } from "./sync.queries.js";
 
 /**
@@ -201,12 +202,24 @@ const ingestActivePrebookings = (db, activeBookings = []) => {
 };
 
 const ingestTodayManifest = (db, todayBookings = [], todayBookItems = []) => {
+  const today = getTodayIST();
+
+  // Always drop bookings from previous days so stale historical orders never surface on scan
+  db.prepare(SYNC_QUERIES.PRUNE_STALE_TODAY_BOOKINGS).run(today);
+
   if (todayBookings && todayBookings.length) {
     const insertToday = db.prepare(SYNC_QUERIES.UPSERT_TODAY_BOOKING);
+    const activeBookIds = [];
+
     for (const tb of todayBookings) {
+      const bookId = tb.bookId || tb.BOOKID;
+      const servDate = (tb.servDate || tb.SERVICEDATE || today).toString().slice(0, 10);
+      activeBookIds.push(bookId);
+
       insertToday.run(
-        tb.bookId || tb.BOOKID,
+        bookId,
         tb.bookNo || tb.BOOKNO,
+        servDate,
         tb.customerId || tb.CUSTOMERID,
         (tb.loginId || tb.LOGINID || "").toUpperCase(),
         (tb.rfidUid || tb.RFIDUID || "") ? (tb.rfidUid || tb.RFIDUID).toUpperCase() : null,
@@ -221,6 +234,14 @@ const ingestTodayManifest = (db, todayBookings = [], todayBookItems = []) => {
         Number(tb.totalAmount || tb.TOTALAMOUNT || 0)
       );
     }
+
+    const placeholders = activeBookIds.map(() => "?").join(",");
+    db.prepare(SYNC_QUERIES.BUILD_PRUNE_REMOVED_TODAY_BOOKINGS_SQL(placeholders)).run(
+      today,
+      ...activeBookIds
+    );
+  } else {
+    db.prepare(SYNC_QUERIES.CLEAR_TODAY_BOOKINGS_FOR_DATE).run(today);
   }
 
   if (todayBookItems && todayBookItems.length) {

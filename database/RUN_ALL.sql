@@ -28,7 +28,6 @@ SOURCE schema/BOOKING_SCHEMA.sql;
 SOURCE schema/ROLE_SCHEMA.sql;
 SOURCE schema/CANTEENROLE_SCHEMA.sql;
 SOURCE schema/USERROLE_SCHEMA.sql;
-SOURCE schema/SCRNROLE_SCHEMA.sql;
 SOURCE schema/EMPLOYEES_VISITOR_SCHEMA.sql;
 SOURCE schema/HOLIDAY_SCHEMA.sql;
 SOURCE schema/MENUTEMPLATE_SCHEMA.sql;
@@ -86,6 +85,13 @@ SOURCE procedures/officialrequest/read/OFFICIAL_READ_PROCEDURES.sql;
 -- 12. Reporting
 SOURCE procedures/reporting/write/REPORTING_WRITE_PROCEDURES.sql;
 SOURCE procedures/reporting/read/REPORTING_READ_PROCEDURES.sql;
+
+-- 13. Charts
+SOURCE procedures/charts/read/BOOKING_CHARTS_READ.sql;
+SOURCE procedures/charts/read/FINANCE_CUSTOMER_CHARTS_READ.sql;
+SOURCE procedures/charts/read/MENU_SERVICE_CHARTS_READ.sql;
+SOURCE procedures/charts/read/OPERATIONS_CHARTS_READ.sql;
+
 
 SELECT '--- PHASE 3: CREATING SCHEDULED EVENTS (1 FILE) ---' AS STATUS;
 SOURCE events/NOSHOW_EVENT.sql;

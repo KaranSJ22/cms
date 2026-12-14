@@ -64,6 +64,14 @@ const generateLoginResponse = (user, CONSUMERROLES, CANTEENROLES) => {
   };
 };
 
+/**
+ * Authenticates a user using login ID and password credentials and issues a JWT session payload.
+ *
+ * @param {object} credentials - Login credentials
+ * @param {string} credentials.LOGINID - User login identifier
+ * @param {string} credentials.PASSWORD - Plaintext password to verify against stored hash
+ * @returns {Promise<{TOKEN: string, USER: object, CUSTOMER: object|null}>} Signed JWT token, user profile, and optional customer summary
+ */
 export const loginUser = async ({ LOGINID, PASSWORD }) => {
   const {
     USER: user,
@@ -87,6 +95,14 @@ export const loginUser = async ({ LOGINID, PASSWORD }) => {
   return generateLoginResponse(user, CONSUMERROLES, CANTEENROLES);
 };
 
+/**
+ * Authenticates a user using an encrypted SSO token and issues a JWT session payload.
+ *
+ * @param {object} params - SSO payload
+ * @param {string} [params.token] - Encrypted SSO token
+ * @param {string} [params.SSO_TOKEN] - Alternate encrypted SSO token field
+ * @returns {Promise<{TOKEN: string, USER: object, CUSTOMER: object|null}>} Signed JWT token, user profile, and optional customer summary
+ */
 export const ssoLoginUser = async ({ token, SSO_TOKEN }) => {
   const effectiveToken = token || SSO_TOKEN;
   let rawToken;
@@ -121,6 +137,13 @@ export const ssoLoginUser = async ({ token, SSO_TOKEN }) => {
   return generateLoginResponse(user, CONSUMERROLES, CANTEENROLES);
 };
 
+/**
+ * Authenticates a user using a staff badge or RFID UID scan and issues a JWT session payload.
+ *
+ * @param {object} params - RFID login payload
+ * @param {string} params.rfidUid - Scanned RFID UID or badge identifier
+ * @returns {Promise<{TOKEN: string, USER: object, CUSTOMER: object|null}>} Signed JWT token, user profile, and optional customer summary
+ */
 export const rfidLoginUser = async ({ rfidUid }) => {
   if (!rfidUid || !rfidUid.trim()) {
     throw new UnauthorizedError("Staff badge or RFID card scan is required");
@@ -143,6 +166,14 @@ export const rfidLoginUser = async ({ rfidUid }) => {
   return generateLoginResponse(user, CONSUMERROLES, CANTEENROLES);
 };
 
+/**
+ * Updates a user's default canteen and returns a refreshed JWT session payload.
+ *
+ * @param {number} userId - Authenticated user ID
+ * @param {string} loginId - Authenticated user login ID
+ * @param {number} canteenId - New default canteen ID
+ * @returns {Promise<{TOKEN: string, USER: object, CUSTOMER: object|null}>} Refreshed JWT token, user profile, and optional customer summary
+ */
 export const changeUserDefaultCanteen = async (userId, loginId, canteenId) => {
   await updateUserDefaultCanteen(userId, canteenId);
 

@@ -1,7 +1,8 @@
 # Database Architecture — CMS (Canteen Management System)
 
-> **Source of Truth**: This document is derived exclusively from the normalized SQL files in `database/schema/`, `database/procedures/`, and `database/execution_order.txt`.  
-> **Schema Rules**: Tables start with `CMS_` followed by an uppercase suffix of 10 characters or fewer (no underscores). Columns are uppercase alphanumeric (no underscores).
+> **Source of Truth**: This document is derived directly from `database/schema/`, `database/procedures/`, `database/events/`, `database/migrations/`, and `database/execution_order.txt`.
+> **Schema Rules**: Tables start with `CMS_` followed by an uppercase suffix of 10 characters or fewer (except legacy/longer suffixes like `CMS_CANTEENROLE` and `CMS_OFFBOOKCTR`). Columns are uppercase alphanumeric (no underscores).
+> **Sybase Migration Note**: `database_sybase/` contains a partial SAP Sybase ASE 16 port (not yet production-ready; see `database_sybase/README.md`). Active runtime and Docker deployments use MySQL 8.0.
 
 ---
 
@@ -10,7 +11,7 @@
 | Property       | Value            |
 |---------------|------------------|
 | RDBMS         | MySQL 8.0+ (InnoDB)|
-| Database Name | `cms_db`         |
+| Database Name | `cms_db` (SQL scripts) / `CMS_DB` (Docker default) |
 | Character Set | utf8mb4          |
 | Collation     | utf8mb4_unicode_ci |
 
@@ -18,67 +19,60 @@
 
 ## 2. Schema Organisation
 
-The schema is organized into 22 domain-driven SQL files executed in dependency order (specified in `database/execution_order.txt`):
+The schema is organized into **20 SQL files** in `database/schema/` defining **47 tables**, executed in dependency order (see `database/execution_order.txt` and `database/RUN_ALL.sql`; note that step 16 `SCRNROLE_SCHEMA.sql` in `execution_order.txt` is omitted in the active schema directory):
 
-| # | File | Module/Domain | Primary Tables / Views |
-|---|------|---------------|------------------------|
-| 1 | `STATUS_SCHEMA.sql` | Master status reference | `CMS_STATUS` |
-| 2 | `AUTONO_SCHEMA.sql` | Auto-number generation | `CMS_AUTONOS` |
-| 3 | `CUSTTYPE_SCHEMA.sql` | Customer type catalog | `CMS_CUSTTYPE` |
-| 4 | `CENTER_SCHEMA.sql` | Centre facilities | `CMS_CENTER` |
-| 5 | `USER_SCHEMA.sql` | Login accounts & credentials | `CMS_USER` |
-| 6 | `ROLE_SCHEMA.sql` | Role master | `CMS_ROLE` |
-| 7 | `SCREEN_SCHEMA.sql` | Screen / route definitions | `CMS_SCREEN` |
-| 8 | `SCRNROLE_SCHEMA.sql` | Screen-to-Role RBAC permissions | `CMS_SCRNROLE` |
-| 9 | `CANTEEN_SCHEMA.sql` | Canteen master | `CMS_CANTEEN` |
-| 10 | `CANTEENROLE_SCHEMA.sql` | Canteen-scoped role assignments | `CMS_CANTEENROLE` |
-| 11 | `CUSTOMER_SCHEMA.sql` | Customer base identity | `CMS_CUSTOMER` |
-| 12 | `EMPLOYEES_VISITOR_SCHEMA.sql` | Profiles (Perm, Cont, OCE, Visitor) | `CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_OCEEMP`, `CMS_VISITOR` |
-| 13 | `ACCESSKEY_SCHEMA.sql` | RFID / QR / Kiosk access keys | `CMS_ACCKEY` |
-| 14 | `SERVICE_SCHEMA.sql` | Service catalog (Breakfast, Lunch, etc.) | `CMS_SERVICE`, `CMS_SERVHIST` |
+| # | File | Module/Domain | Tables Defined |
+|---|------|---------------|----------------|
+| 1 | `USER_SCHEMA.sql` | Login accounts & default canteen | `CMS_USER` |
+| 2 | `COMMON_SCHEMA.sql` | Status lookup & auto-number sequences | `CMS_STATUS`, `CMS_AUTONOS` |
+| 3 | `CUSTOMER_SCHEMA.sql` | Customer types & base identity | `CMS_CUSTTYPE`, `CMS_CUSTOMER` |
+| 4 | `ACCESSKEY_SCHEMA.sql` | RFID / QR / Kiosk access keys | `CMS_ACCKEY` |
+| 5 | `SERVICE_SCHEMA.sql` | Service catalog & audit | `CMS_SERVICE`, `CMS_SERVHIST` |
+| 6 | `CENTER_SCHEMA.sql` | Centre facilities | `CMS_CENTER` |
+| 7 | `CANTEEN_SCHEMA.sql` | Canteen master | `CMS_CANTEEN` |
+| 8 | `KIOSK_SCHEMA.sql` | Physical hardware kiosks | `CMS_KIOSK` |
+| 9 | `DAYSLOT_SCHEMA.sql` | Daily operational meal slots & audit | `CMS_DAYSLOT`, `CMS_SLOTHIST` |
+| 10 | `MENUITEM_PRICE_SCHEMA.sql` | Menu items, audit, & Type-2 pricing | `CMS_MENUITEM`, `CMS_MENUHIST`, `CMS_ITEMPRICE`, `CMS_ITMPRICDT` |
+| 11 | `DAYMENU_SCHEMA.sql` | Day-wise published menus & audit | `CMS_DAYMENU`, `CMS_DMENUHIST` |
+| 12 | `BOOKING_SCHEMA.sql` | Pre-booking, kiosk, walk-in orders | `CMS_BOOKTYPE`, `CMS_BOOKCTR`, `CMS_BOOKING`, `CMS_BOOKITEM`, `CMS_PBACTIVE`, `CMS_BOOKHIST`, `CMS_BOOKITMHST` |
+| 13 | `ROLE_SCHEMA.sql` | Role master | `CMS_ROLE` |
+| 14 | `CANTEENROLE_SCHEMA.sql` | Canteen-scoped role assignments | `CMS_CANTEENROLE` |
 | 15 | `USERROLE_SCHEMA.sql` | System-wide user role assignments | `CMS_USERROLE` |
-| 16 | `MENUITEM_PRICE_SCHEMA.sql` | Menu items & effective-date pricing | `CMS_MENUITEM`, `CMS_MENUHIST`, `CMS_ITEMPRICE`, `CMS_ITMPRICDT` |
-| 17 | `DAYSLOT_SCHEMA.sql` | Daily operational meal slots | `CMS_DAYSLOT`, `CMS_SLOTHIST` |
-| 18 | `DAYMENU_SCHEMA.sql` | Day-wise published menus | `CMS_DAYMENU`, `CMS_DMENUHIST` |
-| 19 | `MENUTEMPLATE_SCHEMA.sql` | Recurring menu templates | `CMS_MENUTPL`, `CMS_MENUTPLDT` |
-| 20 | `KIOSK_SCHEMA.sql` | Physical hardware kiosks | `CMS_KIOSK` |
-| 21 | `BOOKING_SCHEMA.sql` | Pre-booking, kiosk, walk-in orders | `CMS_BOOKTYPE`, `CMS_BOOKCTR`, `CMS_BOOKING`, `CMS_BOOKITEM`, `CMS_BOOKHIST`, `CMS_BOOKITMHST`, `CMS_PBACTIVE` |
-| 22 | `WALLET_SCHEMA.sql` | Customer wallet & transaction ledger | `CMS_WALLET`, `CMS_WALLETTRAN`, `CMS_WALLETWD` |
-| 23 | `OFFICIAL_REQUEST_SCHEMA.sql` | Official meeting catering & approvals | `CMS_OFFSERV`, `CMS_OFFCOMBO`, `CMS_OFFCOMBDT`, `CMS_OFFBOOK`, `CMS_OFFAPPR`, `CMS_OFFBOOKCTR`, `CMS_LVLMAP` |
-| 24 | `HOLIDAY_SCHEMA.sql` | Facility holiday calendar | `CMS_HOLIDAY` |
-| 25 | `COMPATIBILITY_VIEWS.sql` | Zero-downtime backward-compatibility views | `CMS_CONSUMERROLE`, `CMS_KIOSK_DEVICE`, `CMS_ITEMPRICEDT`, `CMS_OFFCOMBO_ITEM`, `CMS_BOOKITMHS`, `CMS_ROLESCN` |
+| 16 | `EMPLOYEES_VISITOR_SCHEMA.sql` | Profiles (Perm, Cont, OCE, Visitor) | `CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_OCEEMP`, `CMS_VISITOR` |
+| 17 | `HOLIDAY_SCHEMA.sql` | Facility holiday calendar | `CMS_HOLIDAY` |
+| 18 | `MENUTEMPLATE_SCHEMA.sql` | Recurring menu templates | `CMS_MENUTPL`, `CMS_MENUTPLDT` |
+| 19 | `WALLET_SCHEMA.sql` | Customer wallet & transaction ledger | `CMS_WALLET`, `CMS_WALLETTRAN`, `CMS_WALLETWD` |
+| 20 | `OFFICIAL_REQUEST.sql` | Official meeting catering, approvals & prep | `CMS_LVLMAP`, `CMS_OFFSERV`, `CMS_OFFCOMBO`, `CMS_OFFCOMBDT`, `CMS_OFFBOOKCTR`, `CMS_OFFBOOK`, `CMS_OFFAPPR`, `CMS_OFFPREP` |
 
 ---
 
-## 3. Complete Table & View Inventory
+## 3. Complete Table Inventory (47 Tables)
 
 ### Common & Master Config
 - **`CMS_STATUS`**: System-wide status lookup table (partitioned by `STATUSGRP`).
 - **`CMS_AUTONOS`**: Auto-number sequencing table with audit metadata.
 - **`CMS_CUSTTYPE`**: Customer types (`PRM`, `CNT`, `OCE`, `VIS`, `OFF`).
-- **`CMS_SCREEN`**: Screen/view path definitions for UI navigation and RBAC.
-- **`CMS_SCRNROLE`**: Role-to-Screen permission map (with `CMS_ROLESCN` compatibility view).
 - **`CMS_HOLIDAY`**: System-wide facility holidays.
 
 ### Identity & Facilities
 - **`CMS_CENTER`**: Centre facility master.
 - **`CMS_CANTEEN`**: Canteen master scoped under a Centre.
-- **`CMS_USER`**: Authentication login identity (local/SSO).
+- **`CMS_USER`**: Authentication login identity (local/SSO) and `DEFAULTCANTEENID` preference.
 - **`CMS_ROLE`**: System roles (`SYSADM`, `CNTMGR`, `CNTAST`, `CNTSTF`, etc.).
-- **`CMS_USERROLE`**: System-wide user role assignments (with `CMS_CONSUMERROLE` compatibility view).
+- **`CMS_USERROLE`**: System-wide user role assignments.
 - **`CMS_CANTEENROLE`**: Canteen-scoped operational role assignments.
 - **`CMS_CUSTOMER`**: Canteen customer identity linked to `CMS_USER`.
-- **`CMS_PERMEMP`**: Permanent employee profile (`EMPLEVEL`, `DEPT`, `DESIG`).
-- **`CMS_CONTEMP`**: Contract worker profile with vendor and validity dates.
+- **`CMS_PERMEMP`**: Permanent employee profile (`EMPLEVEL` `VARCHAR(4)` e.g. `SB01`/`SC`–`SG`, `DEPT`, `DESIG`).
+- **`CMS_CONTEMP`**: Contract worker profile with vendor, default canteen, and validity dates.
 - **`CMS_OCEEMP`**: Other centre employee profile.
 - **`CMS_VISITOR`**: Visitor profile (`MOBILENO`, `VISORG`, `VISPURPOSE`).
-- **`CMS_ACCKEY`**: Hardware credentials (RFID UID, QR tokens).
-- **`CMS_KIOSK`**: Physical kiosk terminal registry (with `CMS_KIOSK_DEVICE` compatibility view).
+- **`CMS_ACCKEY`**: Hardware credentials (RFID UID, QR tokens, `EMPCARD`, `VISPASS`, `TEMPTOKEN`).
+- **`CMS_KIOSK`**: Physical kiosk terminal registry (`STAFF_COUNTER` vs `EMP_SELF_SERVICE`).
 
 ### Menu, Pricing & Templates
 - **`CMS_SERVICE`**, **`CMS_SERVHIST`**: Canteen meal service catalogue and audit log.
 - **`CMS_MENUITEM`**, **`CMS_MENUHIST`**: Menu item master (`DESCR`, `ISOFFSER`) and audit log.
-- **`CMS_ITEMPRICE`**, **`CMS_ITMPRICDT`**: Type-2 SCD effective-date price bands and per-customer-type rates (with `CMS_ITEMPRICEDT` compatibility view).
+- **`CMS_ITEMPRICE`**, **`CMS_ITMPRICDT`**: Type-2 SCD effective-date price bands and per-customer-type rates.
 - **`CMS_DAYSLOT`**, **`CMS_SLOTHIST`**: Daily meal window instances (`SERVICEDATE`, `STARTTIME`, `ENDTIME`) and audit.
 - **`CMS_DAYMENU`**, **`CMS_DMENUHIST`**: Published menu items for a day-slot and audit log.
 - **`CMS_MENUTPL`**, **`CMS_MENUTPLDT`**: Recurring menu template headers and component dishes.
@@ -87,8 +81,8 @@ The schema is organized into 22 domain-driven SQL files executed in dependency o
 - **`CMS_BOOKTYPE`**: Booking channels (`PB` = Pre-Booking, `KS` = Kiosk, `WI` = Walk-in).
 - **`CMS_BOOKCTR`**: High-performance booking number sequence generator.
 - **`CMS_BOOKING`**, **`CMS_BOOKHIST`**: Header and transition audit log (`BOOKEDAT`, `SERVEDAT`, `CANCELLEDAT`, `NOSHOWAT`).
-- **`CMS_BOOKITEM`**, **`CMS_BOOKITMHST`**: Line items and line audit log (with `CMS_BOOKITMHS` compatibility view).
-- **`CMS_PBACTIVE`**: Concurrency guard enforcing one active booking per customer/service/date.
+- **`CMS_BOOKITEM`**, **`CMS_BOOKITMHST`**: Line items and line audit log.
+- **`CMS_PBACTIVE`**: Concurrency guard (`PRIMARY KEY (CUSTOMERID, SERVICEID, SERVICEDATE)`, `UNIQUE (BOOKID)`) enforcing one active booking per customer/service/date.
 
 ### Wallet Ledger
 - **`CMS_WALLET`**: Account balance header for contract workers and visitors.
@@ -98,59 +92,54 @@ The schema is organized into 22 domain-driven SQL files executed in dependency o
 ### Official Meeting Catering & Workflow
 - **`CMS_OFFSERV`**: Specialized official service catalog (Meeting Tea, High Tea, VIP Lunch).
 - **`CMS_OFFCOMBO`**: Packaged meal combo definition (`COMBOPRICE = GROSSPRICE + HANDLINGCHARGE`).
-- **`CMS_OFFCOMBDT`**: Dishes bundled inside an official combo (with `CMS_OFFCOMBO_ITEM` compatibility view).
+- **`CMS_OFFCOMBDT`**: Dishes bundled inside an official combo.
 - **`CMS_OFFBOOK`**, **`CMS_OFFBOOKCTR`**: Official booking requests and sequence counter.
 - **`CMS_OFFAPPR`**: Multi-tiered approval log (`ACTIONCODE`, `REMARKS`, `ACTIONAT`).
-- **`CMS_LVLMAP`**: Employee level to approval tier mapping (`EMPLEVEL` -> `APPRLVL`).
+- **`CMS_LVLMAP`**: Employee level to approval tier mapping (`EMPLEVEL` `VARCHAR(4)` -> `APPRLVL` `L1`/`L2`).
+- **`CMS_OFFPREP`**: Kitchen preparation status tracker (`PENDING`, `COOKING`, `READY`) keyed by `(CANTEENID, PREPDATE, MENUITEMID)`.
 
 ---
 
 ## 4. Key Design Patterns & Normalized Rules
 
 ### 4.1 Schema Normalization Compliance
-- **Table Name Length**: All tables strictly use the `CMS_` prefix followed by 10 characters or fewer without underscores (`CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_KIOSK`, `CMS_OFFCOMBDT`, `CMS_BOOKITMHST`, `CMS_SCRNROLE`).
+- **Table Naming**: Tables begin with `CMS_` followed by uppercase identifiers (most 10 chars or fewer without underscores, e.g., `CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_KIOSK`, `CMS_OFFCOMBDT`, `CMS_BOOKITMHST`; exceptions include `CMS_CANTEENROLE`, `CMS_OFFBOOKCTR`).
 - **No Keyword Collisions**: Columns avoid reserved MySQL keywords (e.g. `EMPLEVEL` instead of `LEVEL`, `ACTIONCODE` instead of `ACTION`).
 - **Uniform Timestamps & Audit**:
   - Timestamp columns consistently use the `...AT` suffix (`CREATEDAT`, `UPDATEDAT`, `BOOKEDAT`, `SERVEDAT`, `CANCELLEDAT`, `NOSHOWAT`).
-  - Standard audit columns (`CREATEDBY`, `CREATEDAT`, `UPDATEDBY`, `UPDATEDAT`) are present on all core tables.
+  - Standard audit columns (`CREATEDBY`, `CREATEDAT`, `UPDATEDBY`, `UPDATEDAT`) are present across core tables (some tables omit `UPDATEDBY`).
 - **Consistent Field Naming**:
-  - `SERVICEDATE` is used uniformly across `CMS_DAYSLOT`, `CMS_BOOKING`, `CMS_PBACTIVE`, and `CMS_OFFBOOK`.
+  - `SERVICEDATE` is used uniformly across `CMS_DAYSLOT`, `CMS_BOOKING`, and `CMS_PBACTIVE`.
   - `BOOKID` is used consistently as the foreign key in `CMS_BOOKITEM`, `CMS_BOOKHIST`, `CMS_WALLETTRAN`, and `CMS_PBACTIVE`.
   - `MOBILENO` is used across both `CMS_USER` and `CMS_VISITOR`.
   - `DESCR` is standard for descriptions across `CMS_MENUITEM`, `CMS_ROLE`, `CMS_OFFCOMBO`, and `CMS_STATUS`.
 
-### 4.2 Zero-Downtime Compatibility Layer (`COMPATIBILITY_VIEWS.sql`)
-To ensure complete backward compatibility with external scripts, legacy reporting queries, and client tools, compatibility SQL views are maintained:
-- `CMS_CONSUMERROLE` → mapped to `CMS_USERROLE`
-- `CMS_KIOSK_DEVICE` → mapped to `CMS_KIOSK`
-- `CMS_ITEMPRICEDT` → mapped to `CMS_ITMPRICDT`
-- `CMS_OFFCOMBO_ITEM` → mapped to `CMS_OFFCOMBDT`
-- `CMS_BOOKITMHS` → mapped to `CMS_BOOKITMHST`
-- `CMS_ROLESCN` → mapped to `CMS_SCRNROLE`
-
-### 4.3 Dual-Aliased Stored Procedures & API Layer
-All stored procedures in `database/procedures/` and backend query mappers provide dual aliasing on output result sets:
+### 4.2 Dual-Aliased Stored Procedures & API Layer
+Stored procedures in `database/procedures/` and backend query mappers provide dual aliasing on several output result sets for compatibility:
 - Timestamps: Returns both `BOOKEDAT` and `BOOKEDON`, `SERVEDAT` and `SERVEDON`, `CANCELLEDAT` and `CANCELLEDON`.
 - Primary keys: Returns both `ITMPRICDTID` and `ITEMPRICEDTID`, `OFFCOMBDTID` and `COMBOITEMID`.
 - Columns: Returns both `DESCR` and `ITEMDESCR`, `ISOFFSER` and `OFFSER`, `SERVICEDATE` and `SERVDATE`.
 
 ---
 
-## 5. Stored Procedure Organization
+## 5. Stored Procedure, Event, Migration & Seed Organization
 
-Stored procedures are modularized in `database/procedures/` by domain:
-- `accesskey/`: Access key generation, validation, and deactivation.
-- `booking/`: Pre-booking, kiosk, cancellations, serving, no-show sweeps.
-- `canteen/`: Centre and canteen management.
-- `canteenrole/`: Canteen manager and staff role mappings.
-- `common/`: Master status, auto-numbers, customer types.
-- `customer/`: Customer lifecycle and profiles (Perm, Cont, OCE, Visitor).
-- `daymenu/`: Day menu publishing, locking, and approval workflow.
-- `dayslot/`: Day slot scheduling and capacity enforcement.
-- `identity/`: User authentication, roles (`CMSASSIGNUSERROLE`, `CMSLISTUSERROL`).
-- `kiosk/`: Kiosk device registration, heartbeat, scanning, offline sync.
-- `menuitem/`: Menu item catalog and SCD Type-2 effective pricing.
-- `menutemplate/`: Recurring weekly menu templates.
-- `officialrequest/`: Official catering, combos, multi-tier approvals.
-- `reporting/`: Serving manifests, kitchen prep sheets, consumption logs.
-- `wallet/`: Ledger top-ups, debits, holds, refunds, and withdrawals.
+Stored procedures (**256 procedures across 30 `.sql` files** in `database/procedures/`) are modularized by domain (see [stored-procedures.md](database/stored-procedures.md) for the full parameter inventory):
+- `booking/`: Pre-booking, weekly batch, kiosk/counter serve, cancellations, walk-in POS, no-show sweeps (`read/`, `write/`).
+- `canteen/`: Centre, canteen, meal service, holiday, and resource-canteen resolution (`read/`, `write/`).
+- `charts/`: 12 read-only analytics procedures across 4 files (`BOOKING_CHARTS_READ.sql`, `FINANCE_CUSTOMER_CHARTS_READ.sql`, `MENU_SERVICE_CHARTS_READ.sql`, `OPERATIONS_CHARTS_READ.sql`).
+- `common/`: Health ping (`CMSPING`), status, customer types, auto-numbers (`CMSGENAUTO`), legacy screen/role-screen helpers (`read/`, `write/`).
+- `daymenu/`: Day menu workspace, publishing, approval/rejection, bulk week creation, walk-in menu (`read/`, `write/`).
+- `dayslot/`: Day slot scheduling and listing (`read/`, `write/`).
+- `identity/`: User authentication (`CMSLOGININFO`), profiles, roles (`CMSASSIGNUSERROLE`, `CMSASSIGNCANROL`), access keys, default canteen (`read/`, `write/`).
+- `kiosk/`: Kiosk device registration, heartbeat, self-service scan, counter resolution, offline bootstrap (`read/`, `write/`).
+- `menuitem/`: Menu item catalog and SCD Type-2 effective pricing (`read/`, `write/`).
+- `menutemplate/`: Recurring weekly menu templates (`read/`, `write/`).
+- `officialrequest/`: Official catering, combos, grade-level mappings, multi-tier approvals, kitchen prep (`read/`, `write/`).
+- `reporting/`: Serving manifests, kitchen summaries, monthly payroll reports, bulk bookings (`read/`, `write/`).
+- `wallet/`: Ledger top-ups, debits, holds, refunds, and withdrawals (`read/`, `write/`).
+
+Additional database directories:
+- `database/events/`: `NOSHOW_EVENT.sql` (`EVT_CMS_DAILY_NOSHOW` at `23:59:50` daily).
+- `database/migrations/`: Incremental schema/data migrations (e.g., `2026_12_10_observations.sql`).
+- `database/seed/`: 6 seed scripts (`SEED_STATUS.sql`, `SEED_AUTONO.sql`, `SEED_DATA.sql`, `SEED_HOLIDAYS.sql`, `SEED_SERVICE.sql`, `SEED_MENUITEM.sql`).

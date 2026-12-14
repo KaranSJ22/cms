@@ -24,7 +24,6 @@ const MenuMonitorPage   = lazy(() => import('../features/daymenu/pages/MenuMonit
 const BookingsMonitorPage = lazy(() => import('../features/booking/pages/BookingsMonitorPage'))
 const PricingPage       = lazy(() => import('../features/pricing/pages/PricingPage'))
 const WalletPage        = lazy(() => import('../features/wallet/pages/WalletPage'))
-// const MenuTemplatesPage = lazy(() => import('../features/menutemplates/pages/MenuTemplatesPage'))
 const MonthlyPayrollReportPage = lazy(() => import('../features/reports/pages/MonthlyPayrollReportPage'))
 const AnalyticsPage            = lazy(() => import('../features/analytics/pages/AnalyticsPage'))
 

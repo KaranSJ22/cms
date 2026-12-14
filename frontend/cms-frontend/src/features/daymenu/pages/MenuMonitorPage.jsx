@@ -201,10 +201,7 @@ export default function MenuMonitorPage() {
     <div className="space-y-6 animate-in fade-in duration-500 w-full pb-12">
       {/* ── ISRO Space Blue Hero Banner ─────────────────────────────────── */}
       <PageHeader
-        badge="MENU PLANNING & CATALOG"
-        badgeVariant="orange"
-        title="Weekly Menu Monitor"
-        subtitle="Live inspection of scheduled dishes, serving hours, pricing, and availability across all services for the week."
+        pageKey="menu-monitor"
         actions={
           <div className="flex items-center gap-3 shrink-0">
             <button

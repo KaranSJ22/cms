@@ -30,19 +30,47 @@ import {
   ConflictError,
   DatabaseError,
 } from "../../common/errors/appError.js";
+import { toMySQLDateTime } from "../../utils/dateTime.js";
 
+const normalizeOptionalDateTime = (value, fieldName) => {
+  if (!value) return null;
+  const formatted = toMySQLDateTime(value);
+  if (!formatted || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(formatted)) {
+    throw new BadRequestError(`Invalid datetime value for ${fieldName}`);
+  }
+  return formatted;
+};
+
+/**
+ * Fetches all users, optionally filtered by active flag.
+ * @param {number|null} [ISACTIVE=null] - Optional active flag filter.
+ * @returns {Promise<Array<Object>>} List of user records.
+ */
 export const fetchUsers = async (ISACTIVE = null) => {
   return await getAllUsers(ISACTIVE);
 };
 
+/**
+ * Fetches all defined roles.
+ * @returns {Promise<Array<Object>>} List of role records.
+ */
 export const fetchRoles = async () => {
   return await getAllRoles();
 };
 
+/**
+ * Fetches all customers.
+ * @returns {Promise<Array<Object>>} List of customer records.
+ */
 export const fetchCustomers = async () => {
   return await getAllCustomers();
 };
 
+/**
+ * Creates a new local or external user account with a bcrypt-hashed password.
+ * @param {Object} userData - User input payload.
+ * @returns {Promise<Object>} Newly created user record.
+ */
 export const createUser = async (userData) => {
   const existingUser = await findUserByLoginId(userData.LOGINID);
 
@@ -69,6 +97,12 @@ export const createUser = async (userData) => {
   return await getUserById(created.USERID);
 };
 
+/**
+ * Assigns an active system role to an active user.
+ * @param {Object} roleData - Role assignment payload (`USERID`, `ROLEID`, optional `VALIDFROM`/`VALIDUNTIL`).
+ * @param {number|string} assignedByUserId - Acting administrator user ID.
+ * @returns {Promise<Array<Object>>} Updated list of system roles for the user.
+ */
 export const assignUserRole = async (roleData, assignedByUserId) => {
   const user = await findUserById(roleData.USERID);
 
@@ -94,13 +128,18 @@ export const assignUserRole = async (roleData, assignedByUserId) => {
     USERID: roleData.USERID,
     ROLEID: roleData.ROLEID,
     ASSIGNEDBY: assignedByUserId,
-    VALIDFROM: roleData.VALIDFROM || null,
-    VALIDUNTIL: roleData.VALIDUNTIL || null,
+    VALIDFROM: normalizeOptionalDateTime(roleData.VALIDFROM, "VALIDFROM"),
+    VALIDUNTIL: normalizeOptionalDateTime(roleData.VALIDUNTIL, "VALIDUNTIL"),
   });
 
   return await getUserRolesByUserId(roleData.USERID);
 };
 
+/**
+ * Creates a customer profile, validating linked user state when `USERID` is provided.
+ * @param {Object} customerData - Customer creation payload.
+ * @returns {Promise<Object>} Newly created customer record.
+ */
 export const createCustomer = async (customerData) => {
   if (customerData.USERID) {
     const user = await findUserById(customerData.USERID);
@@ -125,8 +164,8 @@ export const createCustomer = async (customerData) => {
     CTYPECODE: customerData.CTYPECODE,
     DISPNAME: customerData.DISPNAME,
     STATUS: customerData.STATUS || "ACT",
-    VALIDFROM: customerData.VALIDFROM || null,
-    VALIDUNTIL: customerData.VALIDUNTIL || null,
+    VALIDFROM: normalizeOptionalDateTime(customerData.VALIDFROM, "VALIDFROM"),
+    VALIDUNTIL: normalizeOptionalDateTime(customerData.VALIDUNTIL, "VALIDUNTIL"),
   });
 
   if (!created?.CUSTOMERID) {
@@ -138,6 +177,11 @@ export const createCustomer = async (customerData) => {
 
 
 
+/**
+ * Creates a permanent employee profile for an active `PRM` customer.
+ * @param {Object} employeeData - Permanent employee payload (`CUSTOMERID`, `EMPCODE`, `DEPT`, `DESIG`).
+ * @returns {Promise<Object>} Full joined permanent employee profile.
+ */
 export const createPermanentEmployee = async (employeeData) => {
   const customer = await findCustomerById(employeeData.CUSTOMERID);
 
@@ -179,6 +223,12 @@ export const createPermanentEmployee = async (employeeData) => {
   return await findPermanentEmployeeByCustomerId(employeeData.CUSTOMERID);
 };
 
+/**
+ * Assigns a role to a user across one or more canteens, with optional default canteen flag.
+ * @param {Object} canteenRoleData - Canteen role assignment payload.
+ * @param {number|string} assignedByUserId - Acting administrator user ID.
+ * @returns {Promise<Array<Object>>} Updated list of canteen roles for the user.
+ */
 export const assignCanteenRole = async (canteenRoleData, assignedByUserId) => {
   const user = await findUserById(canteenRoleData.USERID);
   if (!user) {
@@ -209,6 +259,9 @@ export const assignCanteenRole = async (canteenRoleData, assignedByUserId) => {
     ? Number(canteenRoleData.DEFAULTCANTEENID)
     : null;
 
+  const validFrom = normalizeOptionalDateTime(canteenRoleData.VALIDFROM, "VALIDFROM");
+  const validUntil = normalizeOptionalDateTime(canteenRoleData.VALIDUNTIL, "VALIDUNTIL");
+
   for (const cid of canteenIds) {
     await assignCanteenRoleUsingProcedure({
       USERID: canteenRoleData.USERID,
@@ -219,8 +272,8 @@ export const assignCanteenRole = async (canteenRoleData, assignedByUserId) => {
           ? 1
           : 0
         : canteenRoleData.ISDEFAULT || 0,
-      VALIDFROM: canteenRoleData.VALIDFROM || null,
-      VALIDUNTIL: canteenRoleData.VALIDUNTIL || null,
+      VALIDFROM: validFrom,
+      VALIDUNTIL: validUntil,
       ASSIGNEDBY: assignedByUserId,
     });
   }
@@ -228,20 +281,45 @@ export const assignCanteenRole = async (canteenRoleData, assignedByUserId) => {
   return await getCanteenRolesByUserId(canteenRoleData.USERID);
 };
 
+/**
+ * Removes a canteen role assignment from a user.
+ * @param {Object} params - Removal parameters.
+ * @param {number|string} params.USERID - Target user ID.
+ * @param {number|string} params.ROLEID - Role ID to remove.
+ * @param {number|string} params.CANTEENID - Canteen ID.
+ * @returns {Promise<Array<Object>>} Remaining canteen roles for the user.
+ */
 export const removeCanteenRole = async ({ USERID, ROLEID, CANTEENID }) => {
   await removeCanteenRoleUsingProcedure({ USERID, ROLEID, CANTEENID });
   return await getCanteenRolesByUserId(USERID);
 };
 
+/**
+ * Fetches canteen role assignments for a user.
+ * @param {number|string} userId - Target user ID.
+ * @returns {Promise<Array<Object>>} List of canteen role records.
+ */
 export const fetchCanteenRoles = async (userId) => {
   return await getCanteenRolesByUserId(userId);
 };
 
+/**
+ * Removes a system role assignment from a user.
+ * @param {Object} params - Removal parameters.
+ * @param {number|string} params.USERID - Target user ID.
+ * @param {number|string} params.ROLEID - Role ID to remove.
+ * @returns {Promise<{SYSTEMROLES: Array<Object>, CANTEENROLES: Array<Object>}>} Updated role assignment summary.
+ */
 export const removeUserRole = async ({ USERID, ROLEID }) => {
   await removeUserRoleUsingProcedure({ USERID, ROLEID });
   return await getUserRolesSummary(USERID);
 };
 
+/**
+ * Fetches both system and canteen role assignments for an existing user.
+ * @param {number|string} userId - Target user ID.
+ * @returns {Promise<{SYSTEMROLES: Array<Object>, CANTEENROLES: Array<Object>}>} User role assignment summary.
+ */
 export const fetchUserRolesSummary = async (userId) => {
   const user = await findUserById(userId);
   if (!user) {
@@ -251,7 +329,9 @@ export const fetchUserRolesSummary = async (userId) => {
 };
 
 /**
- * Look up a customer profile by Employee ID (CONTCODE / EMPCODE), Login ID (LOGINID), or Customer ID.
+ * Looks up a customer profile by Employee ID (`CONTCODE` / `EMPCODE`), Login ID (`LOGINID`), RFID key, or Customer ID.
+ * @param {string|number} identifier - Customer lookup identifier.
+ * @returns {Promise<Object|null>} Matching customer record or `null` when identifier is empty.
  */
 export const findCustomerByIdentifier = async (identifier) => {
   if (!identifier) return null;

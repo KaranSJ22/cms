@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import VirtualKeyboard from "./common/VirtualKeyboard";
 import KioskHeader from "./common/KioskHeader";
+import { KIOSK_CONTENT } from "../config/kioskContent";
 
 export default function KioskScanHero({
   inputRef,
@@ -66,16 +67,16 @@ export default function KioskScanHero({
   };
 
   return (
-    <div className="h-screen w-screen bg-[#070e24] flex flex-col justify-between p-2.5 sm:p-3 select-none overflow-hidden text-white font-sans">
+    <div className="kiosk-screen p-2.5 sm:p-3">
       {/* ---------------- Top Header Bar ---------------- */}
       <KioskHeader
-        subtitle="Self-Service Pre-Booking Kiosk"
+        subtitle={KIOSK_CONTENT.selfService.subtitle}
         leftContent={
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0d1a38] border border-blue-800/60 shadow-sm">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-kiosk-pill border border-blue-800/60 shadow-sm">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span className="text-[11px] font-bold text-slate-300 font-mono tracking-wider">
-                KIOSK K1
+                {KIOSK_CONTENT.selfService.deviceBadge}
               </span>
             </div>
 
@@ -83,11 +84,11 @@ export default function KioskScanHero({
               <button
                 type="button"
                 onClick={onSwitchToStaff}
-                className="px-2.5 py-1 bg-[#101e42] hover:bg-[#192f66] text-slate-300 hover:text-cyan-300 text-xs font-bold rounded-xl border border-blue-900/60 transition-all cursor-pointer active:scale-95 flex items-center gap-1 shadow-sm"
-                title="Switch to Canteen Staff Counter Login"
+                className="kiosk-pill-btn rounded-xl"
+                title={KIOSK_CONTENT.selfService.switchToStaffTooltip}
               >
                 <span>🛡️</span>
-                <span>Staff Counter</span>
+                <span>{KIOSK_CONTENT.selfService.switchToStaffLabel}</span>
               </button>
             )}
           </div>

@@ -90,12 +90,7 @@ export default function AssignedApprovalsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        badge="GOVERNANCE & AUDIT"
-        badgeVariant="orange"
-        title="Assigned Official Approvals"
-        subtitle="Review and approve official catering requests assigned to you by permanent employees."
-      />
+      <PageHeader pageKey="official-approvals" />
 
       {feedback && (
         <div

@@ -78,6 +78,25 @@ describe("Menu Item Module: Input Validation", () => {
     expect(res.status).toBe(400);
     expect(res.body.SUCCESS).toBe(false);
   });
+
+  it("should reject POST /api/menu-items when initial PRICING contains a zero price with HTTP 400", async () => {
+    const managerAuth = await getAuthHeader("mgr1");
+
+    const res = await request(app)
+      .post("/api/menu-items")
+      .set(managerAuth)
+      .send({
+        SHORTNAME: "ZERO",
+        ITEMNAME: "Zero Price Item",
+        PRICING: {
+          EFFFROM: "2025-01-01",
+          PRICES: [{ CTYPECODE: "PRM", PRICE: 0 }],
+        },
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.SUCCESS).toBe(false);
+  });
 });
 
 describe("Menu Item Module: Multi-Service Dynamic CRUD Lifecycle", () => {

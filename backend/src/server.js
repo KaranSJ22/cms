@@ -2,11 +2,12 @@ import readline from "readline";
 import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger, logStream } from "./utils/logger.js";
-import { pool, testDbConnection } from "./db/connection.js";
+import { initDbPool, testDbConnection, closePool } from "./db/connection.js";
 
 const server = app.listen(env.PORT, "0.0.0.0", async () => {
   logger.info(`CMS backend server running on port ${env.PORT}`);
   try {
+    await initDbPool();
     await testDbConnection();
   } catch (err) {
     logger.warn({ err }, "Initial DB connection verification warning");
@@ -42,7 +43,7 @@ const gracefulShutdown = async (signal) => {
   const emergencyExitTimeout = setTimeout(async () => {
     logger.warn("Shutdown grace period exceeded. Forcing clean exit.");
     try {
-      await pool.end();
+      await closePool();
     } catch {
       // Ignore pool closing error on emergency exit
     }
@@ -61,7 +62,7 @@ const gracefulShutdown = async (signal) => {
     }
 
     try {
-      await pool.end();
+      await closePool();
       logger.info("Database pool closed successfully");
     } catch (poolErr) {
       logger.error({ err: poolErr }, "Error closing database pool");

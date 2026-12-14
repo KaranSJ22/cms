@@ -1,12 +1,30 @@
 import { Router } from "express";
 import { validate } from "../../middlewares/validate.middleware.js";
-import { detectKiosk, requireKiosk } from "../../middlewares/kioskDevice.middleware.js";
-import { authenticate, optionalAuthenticate } from "../../middlewares/auth.middleware.js";
-import { authorizeSystemRoles } from "../../middlewares/role.middleware.js";
+import { requireKiosk } from "../../middlewares/kioskDevice.middleware.js";
+import { authenticate } from "../../middlewares/auth.middleware.js";
+import {
+  authorizeSystemRoles,
+  authorizeAnyCanteenRole,
+} from "../../middlewares/role.middleware.js";
 import * as KioskController from "./kiosk.controller.js";
 import * as validation from "./kiosk.validation.js";
 
 const router = Router();
+
+// ============================================================
+// Kiosk Subsystem Routes
+// Guards:
+//   - /devices/*: authenticate + SYSADM system role
+//   - /config, /system/health: IP-detected or open diagnostics
+//   - /self-service/*, /scan-self: EMP_SELF_SERVICE registered kiosk
+//   - /counter/*: STAFF_COUNTER registered kiosk (+ authenticate & CNTMGR/CNTAST/CNTSTF on serving/walk-in/cancel)
+//   - /heartbeat, /canteens, /today-slots, /bootstrap-package, /sync-*: any registered kiosk
+// ============================================================
+
+const requireSelfServiceKiosk = requireKiosk(["EMP_SELF_SERVICE"]);
+const requireStaffCounterKiosk = requireKiosk(["STAFF_COUNTER"]);
+const requireAnyRegisteredKiosk = requireKiosk();
+const authorizeCounterOperator = authorizeAnyCanteenRole("CNTMGR", "CNTAST", "CNTSTF");
 
 // ------------------------------------------------------------
 // 0. Hardware Kiosk Fleet Management (SYSADM only)
@@ -53,13 +71,13 @@ router.put(
 // ------------------------------------------------------------
 // 1. Device Handshake & Telemetry
 // ------------------------------------------------------------
-// Handshake called on kiosk boot to identify terminal from IP
-router.get("/config", detectKiosk, KioskController.getKioskConfigController);
+// Handshake called on kiosk boot to identify terminal from IP (detectKiosk runs globally in app.js)
+router.get("/config", KioskController.getKioskConfigController);
 
 // Heartbeat ping from Raspberry Pi background service
 router.post(
   "/heartbeat",
-  detectKiosk,
+  requireAnyRegisteredKiosk,
   validate(validation.kioskHeartbeatSchema),
   KioskController.heartbeatController
 );
@@ -70,7 +88,7 @@ router.post(
 // RFID scan / tap at kiosk
 router.post(
   "/self-service/scan",
-  detectKiosk,
+  requireSelfServiceKiosk,
   validate(validation.scanSelfServiceSchema),
   KioskController.scanSelfServiceController
 );
@@ -78,7 +96,7 @@ router.post(
 // Fetch tomorrow's available meal services
 router.get(
   "/self-service/services",
-  detectKiosk,
+  requireSelfServiceKiosk,
   validate(validation.kioskNextDayServicesSchema),
   KioskController.getNextDayServicesController
 );
@@ -86,7 +104,7 @@ router.get(
 // Fetch tomorrow's published kiosk menu
 router.get(
   "/self-service/menu",
-  detectKiosk,
+  requireSelfServiceKiosk,
   validate(validation.kioskNextDayMenuSchema),
   KioskController.getNextDayMenuController
 );
@@ -94,7 +112,7 @@ router.get(
 // Create next-day pre-booking
 router.post(
   "/self-service/book",
-  detectKiosk,
+  requireSelfServiceKiosk,
   validate(validation.kioskBookSchema),
   KioskController.bookNextDayController
 );
@@ -102,14 +120,14 @@ router.post(
 // Get booking details and items for editing
 router.get(
   "/self-service/booking/:bookingId",
-  detectKiosk,
+  requireSelfServiceKiosk,
   KioskController.getKioskBookingDetailsController
 );
 
 // Update active booking from kiosk
 router.post(
   "/self-service/update-booking",
-  detectKiosk,
+  requireSelfServiceKiosk,
   validate(validation.kioskUpdateBookingSchema),
   KioskController.updateKioskBookingController
 );
@@ -117,7 +135,7 @@ router.post(
 // Cancel active booking from kiosk
 router.post(
   "/self-service/cancel",
-  detectKiosk,
+  requireSelfServiceKiosk,
   validate(validation.kioskCancelSchema),
   KioskController.cancelKioskBookingController
 );
@@ -125,7 +143,7 @@ router.post(
 // Backwards compatibility alias for scan
 router.post(
   "/scan-self",
-  detectKiosk,
+  requireSelfServiceKiosk,
   (req, res, next) => {
     // map PLOGINID -> PIDENTIFIER if necessary
     if (req.body?.PLOGINID && !req.body?.PIDENTIFIER) {
@@ -143,47 +161,70 @@ router.post(
 // Get active or upcoming meal slot for serving counter
 router.get(
   "/counter/current-slot",
-  detectKiosk,
+  requireStaffCounterKiosk,
   KioskController.getCurrentSlotController
 );
 
 // Dedicated slot-aware booking resolution
 router.get(
   "/counter/resolve/:identifier",
-  detectKiosk,
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
   KioskController.resolveServingBookingController
 );
 
 // Mark booking served at kiosk with staff operator attribution
 router.post(
   "/counter/serve",
-  detectKiosk,
-  optionalAuthenticate,
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
   KioskController.serveBookingController
 );
 
 // Cancel booking at serving counter with staff attribution & wallet refund
 router.post(
   "/counter/cancel",
-  detectKiosk,
-  optionalAuthenticate,
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
   KioskController.cancelCounterBookingController
 );
 
 // Staff Shift Login for Serving Counter
 router.post(
   "/counter/login",
+  requireStaffCounterKiosk,
   KioskController.counterLoginController
 );
 
 // Counter facility & slot discovery aliases
-router.get("/counter/canteens", detectKiosk, KioskController.getActiveCanteensController);
-router.get("/counter/today-slots", detectKiosk, KioskController.getTodaySlotsController);
+router.get("/counter/canteens", requireStaffCounterKiosk, KioskController.getActiveCanteensController);
+router.get("/counter/today-slots", requireStaffCounterKiosk, KioskController.getTodaySlotsController);
 
 // Surplus Walk-in dispensing
-router.get("/counter/walkin/customer", optionalAuthenticate, KioskController.counterWalkinCustomerController);
-router.get("/counter/walkin/menu", optionalAuthenticate, KioskController.counterWalkinMenuController);
-router.post("/counter/walkin/serve", optionalAuthenticate, KioskController.counterWalkinServeController);
+router.get(
+  "/counter/walkin/customer",
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
+  KioskController.counterWalkinCustomerController
+);
+router.get(
+  "/counter/walkin/menu",
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
+  KioskController.counterWalkinMenuController
+);
+router.post(
+  "/counter/walkin/serve",
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
+  KioskController.counterWalkinServeController
+);
 
 // Diagnostics & Heartbeat
 router.get("/system/health", (req, res) =>
@@ -191,9 +232,21 @@ router.get("/system/health", (req, res) =>
 );
 
 // Backwards-compatible aliases for legacy callers
-router.get("/current-slot", detectKiosk, KioskController.getCurrentSlotController);
-router.get("/resolve/:identifier", detectKiosk, KioskController.resolveServingBookingController);
-router.post("/serve", detectKiosk, optionalAuthenticate, KioskController.serveBookingController);
+router.get("/current-slot", requireStaffCounterKiosk, KioskController.getCurrentSlotController);
+router.get(
+  "/resolve/:identifier",
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
+  KioskController.resolveServingBookingController
+);
+router.post(
+  "/serve",
+  requireStaffCounterKiosk,
+  authenticate,
+  authorizeCounterOperator,
+  KioskController.serveBookingController
+);
 
 
 // ------------------------------------------------------------
@@ -202,14 +255,14 @@ router.post("/serve", detectKiosk, optionalAuthenticate, KioskController.serveBo
 // List all operational canteens for terminal selection
 router.get(
   "/canteens",
-  detectKiosk,
+  requireAnyRegisteredKiosk,
   KioskController.getActiveCanteensController
 );
 
 // List all scheduled meal slots for today at a canteen
 router.get(
   "/today-slots",
-  detectKiosk,
+  requireAnyRegisteredKiosk,
   KioskController.getTodaySlotsController
 );
 
@@ -219,21 +272,21 @@ router.get(
 // Master data bootstrap pull for offline kiosk local cache
 router.get(
   "/bootstrap-package",
-  detectKiosk,
+  requireAnyRegisteredKiosk,
   KioskController.bootstrapPackageController
 );
 
 // Ingest offline pre-bookings outbox batch
 router.post(
   "/sync-offline",
-  detectKiosk,
+  requireAnyRegisteredKiosk,
   KioskController.syncOfflineController
 );
 
 // Ingest offline counter serving events batch
 router.post(
   "/sync-serving",
-  detectKiosk,
+  requireAnyRegisteredKiosk,
   KioskController.syncServingEventsController
 );
 

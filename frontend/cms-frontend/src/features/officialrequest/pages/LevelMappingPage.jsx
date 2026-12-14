@@ -97,11 +97,8 @@ export default function LevelMappingPage() {
     <div className="space-y-6 font-inter">
       {/* ── Top Header ── */}
       <PageHeader
+        pageKey="level-mappings"
         icon={ShieldCheckIcon}
-        badge="ADMINISTRATION"
-        badgeVariant="orange"
-        title="Official Approver Level Configuration"
-        subtitle="Map employee grade levels to L1 and L2 approver tiers for official VIP & meeting requests."
         actions={
           <div className="flex items-center gap-3">
             <button

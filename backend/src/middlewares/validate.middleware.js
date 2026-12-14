@@ -1,5 +1,12 @@
 import { logger } from "../utils/logger.js";
 
+/**
+ * Creates Express middleware that validates `{ body, params, query }` against a Zod schema.
+ * Assigns parsed output to `req.validated` on success, or returns HTTP 400 with field issues.
+ *
+ * @param {import("zod").ZodTypeAny} schema - Zod schema defining `body`, `params`, and/or `query`.
+ * @returns {import("express").RequestHandler} Express validation middleware.
+ */
 export const validate = (schema) => {
   return (req, res, next) => {
     const result = schema.safeParse({

@@ -22,6 +22,8 @@ import {
 
 const router = express.Router();
 
+// All routes require `authenticate`; write operations require `SYSADM`.
+
 // ------------------------------------------------------------
 // Campus Centers (Read: All users / Write: SYSADM)
 // ------------------------------------------------------------

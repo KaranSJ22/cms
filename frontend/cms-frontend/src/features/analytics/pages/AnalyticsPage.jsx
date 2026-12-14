@@ -106,10 +106,7 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6 font-inter print:p-0">
       <PageHeader
-        badge="CAMPUS ANALYTICS • REAL-TIME INSIGHTS"
-        badgeVariant="orange"
-        title="Analytics & Performance Charts"
-        subtitle="Explore booking trends, meal demand, wallet cashflow, capacity utilization, and kiosk throughput across campus canteens."
+        pageKey="analytics"
         icon={ChartBarSquareIcon}
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">

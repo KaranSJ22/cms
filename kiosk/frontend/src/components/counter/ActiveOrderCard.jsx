@@ -135,13 +135,15 @@ export default function ActiveOrderCard({
             >
               Clear [Esc]
             </button>
-            <button
-              type="button"
-              onClick={onCancelClick}
-              className="py-1.5 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 rounded-xl text-xs font-bold text-rose-300 transition-all cursor-pointer active:scale-95 text-center"
-            >
-              Cancel Order
-            </button>
+            {isReady && (
+              <button
+                type="button"
+                onClick={onCancelClick}
+                className="py-1.5 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 rounded-xl text-xs font-bold text-rose-300 transition-all cursor-pointer active:scale-95 text-center"
+              >
+                Cancel Order
+              </button>
+            )}
           </div>
         </div>
       </div>

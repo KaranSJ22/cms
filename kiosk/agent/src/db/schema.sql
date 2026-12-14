@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS system_meta (
 CREATE TABLE IF NOT EXISTS cached_today_bookings (
     book_id INTEGER PRIMARY KEY,
     book_no TEXT NOT NULL COLLATE NOCASE,
+    serv_date TEXT NOT NULL DEFAULT '',
     customer_id INTEGER NOT NULL,
     login_id TEXT NOT NULL COLLATE NOCASE,
     rfid_uid TEXT COLLATE NOCASE,
@@ -117,6 +118,7 @@ CREATE TABLE IF NOT EXISTS cached_today_bookings (
     served_on TEXT,
     total_amount REAL DEFAULT 0.00
 );
+CREATE INDEX IF NOT EXISTS ix_srv_date ON cached_today_bookings(serv_date);
 CREATE INDEX IF NOT EXISTS ix_srv_rfid ON cached_today_bookings(rfid_uid COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS ix_srv_login ON cached_today_bookings(login_id COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS ix_srv_bookno ON cached_today_bookings(book_no COLLATE NOCASE);

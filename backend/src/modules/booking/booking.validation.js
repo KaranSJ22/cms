@@ -206,3 +206,9 @@ export const getBookingPrintReportSchema = z.object({
       .optional(),
   }),
 });
+
+export const getCounterSlotsSchema = z.object({
+  query: z.object({
+    canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer").optional(),
+  }),
+});

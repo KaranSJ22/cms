@@ -50,7 +50,7 @@ export function makeDefaultItemConfig(menuItemId, servDate, startTime) {
     ISSPECIAL: 0,
     ISPREBOOK: 1,
     ISKIOSK: 1,
-    MAXQTY: 1,
+    MAXQTY: 10,
     AVAILQTY: null,
     BOOKUNTIL:
       servDate && startTime ? defaultBookUntil(servDate, startTime) : '',
@@ -235,7 +235,7 @@ export function useBulkMenuPlanner() {
                       ISSPECIAL: item.ISSPECIAL ?? 0,
                       ISPREBOOK: item.ISPREBOOK ?? 1,
                       ISKIOSK: item.ISKIOSK ?? 1,
-                      MAXQTY: item.MAXQTY ?? 1,
+                      MAXQTY: item.MAXQTY ?? 10,
                       AVAILQTY: item.AVAILQTY ?? null,
                       BOOKUNTIL: item.BOOKUNTIL ?? '',
                       CANCELUNTIL: item.CANCELUNTIL ?? '',

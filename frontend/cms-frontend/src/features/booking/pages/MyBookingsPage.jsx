@@ -46,11 +46,8 @@ export default function MyBookingsPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-6xl mx-auto">
       <PageHeader
-        badge="EMPLOYEE SERVICES"
-        badgeVariant="orange"
+        pageKey="mybookings"
         badgeExtra={user?.EMPCODE ? `ID: ${user.EMPCODE}` : undefined}
-        title="Booking History"
-        subtitle="Comprehensive log of your meal reservations, monthly expenditure, and service records."
         actions={
           <div className="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/80 shrink-0">
             <button

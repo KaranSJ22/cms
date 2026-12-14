@@ -149,12 +149,7 @@ export default function EmployeeWalletPage() {
   if (!loading && !wallet) {
     return (
       <div className="space-y-8 font-inter">
-        <PageHeader
-          badge="PREPAID CANTEEN ACCOUNT"
-          badgeVariant="emerald"
-          title="My Wallet & Statement"
-          subtitle="Check your available meal credits, audit recent transactions, or submit cash withdrawal requests."
-        />
+        <PageHeader pageKey="my-wallet" />
 
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 md:p-12 max-w-xl mx-auto text-center space-y-4">
           <div className="w-20 h-20 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-3xl">
@@ -178,10 +173,7 @@ export default function EmployeeWalletPage() {
     <div className="space-y-8 font-inter">
       {/* ── Header ── */}
       <PageHeader
-        badge="PREPAID CANTEEN ACCOUNT"
-        badgeVariant="emerald"
-        title="My Wallet & Statement"
-        subtitle="Check your available meal credits, audit recent transactions, or submit cash withdrawal requests."
+        pageKey="my-wallet"
         actions={
           <button
             onClick={() => {

@@ -45,7 +45,7 @@ export const createMenuSchema = z.object({
             .array(
               z.object({
                 CTYPECODE: z.string().min(1),
-                PRICE: z.coerce.number().nonnegative(),
+                PRICE: z.coerce.number().positive("Price must be greater than 0"),
               })
             )
             .min(1),

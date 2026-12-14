@@ -167,14 +167,31 @@ export const SYNC_QUERIES = {
 
   UPSERT_TODAY_BOOKING: `
     INSERT INTO cached_today_bookings (
-      book_id, book_no, customer_id, login_id, rfid_uid, disp_name, ctype_code,
+      book_id, book_no, serv_date, customer_id, login_id, rfid_uid, disp_name, ctype_code,
       service_id, day_slot_id, slot_name, status_code, served_by, served_on, total_amount
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(book_id) DO UPDATE SET
+      serv_date = excluded.serv_date,
       status_code = excluded.status_code,
       served_by = excluded.served_by,
       served_on = excluded.served_on,
       total_amount = excluded.total_amount
+  `,
+
+  PRUNE_STALE_TODAY_BOOKINGS: `
+    DELETE FROM cached_today_bookings
+    WHERE serv_date != ?
+  `,
+
+  BUILD_PRUNE_REMOVED_TODAY_BOOKINGS_SQL: (placeholders) => `
+    DELETE FROM cached_today_bookings
+    WHERE serv_date = ?
+      AND book_id NOT IN (${placeholders})
+  `,
+
+  CLEAR_TODAY_BOOKINGS_FOR_DATE: `
+    DELETE FROM cached_today_bookings
+    WHERE serv_date = ?
   `,
 
   CHECK_TODAY_BOOKING_EXISTS: `

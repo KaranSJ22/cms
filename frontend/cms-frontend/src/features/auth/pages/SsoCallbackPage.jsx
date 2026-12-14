@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
+import { ORG_BRANDING } from '../../../config/siteContent';
 
 export default function SsoCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -52,7 +53,7 @@ export default function SsoCallbackPage() {
       <div className="bg-slate-900/90 border border-slate-800 backdrop-blur-md rounded-3xl p-8 md:p-10 max-w-md w-full text-center shadow-2xl space-y-6 z-10">
         {/* ISRO Badge */}
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[0.7rem] font-bold text-orange-400">
-          <span>🇮🇳</span> ISRO - HSFC CENTRAL SSO
+          <span>🇮🇳</span> {ORG_BRANDING.ssoBadge}
         </div>
 
         {status === 'processing' && (
@@ -84,7 +85,7 @@ export default function SsoCallbackPage() {
                 Authentication Successful
               </h2>
               <p className="text-xs text-slate-400 mt-1.5">
-                Launching Canteen Mitra ...
+                Launching {ORG_BRANDING.appName} ...
               </p>
             </div>
           </div>
@@ -109,7 +110,7 @@ export default function SsoCallbackPage() {
                 href={ssoPortalUrl}
                 className="w-full py-3 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white transition-all shadow-lg shadow-orange-600/20 block"
               >
-                Return to ISRO SSO Portal
+                {ORG_BRANDING.ssoReturnLabel}
               </a>
               <button
                 onClick={() => navigate('/login', { replace: true })}

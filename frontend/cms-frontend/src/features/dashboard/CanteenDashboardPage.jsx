@@ -7,6 +7,7 @@ import { getPendingDayMenus } from "../daymenu/api/daymenuApi";
 import { fetchWithdrawals } from "../wallet/api/walletApi";
 import { today } from "../../utils/date";
 import PageHeader from "../../components/common/PageHeader";
+import { ORG_BRANDING } from "../../config/siteContent";
 import {
   ArrowPathIcon,
   PrinterIcon,
@@ -110,15 +111,13 @@ export default function CanteenDashboardPage() {
       
       {/* ── Space Blue Operations Banner ── */}
       <PageHeader
-        badge="OPERATIONAL DASHBOARD"
-        badgeVariant="orange"
+        pageKey="dashboard"
         badgeExtra={
           <span className="text-[0.68rem] text-slate-400 font-mono">
-            ISRO-HSFC CMS
+            {ORG_BRANDING.centreCompactCode}
           </span>
         }
         title={canteenName}
-        subtitle="Live preparation metrics, meal counter fulfillment status, and pending approvals."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {/* Date Selector */}

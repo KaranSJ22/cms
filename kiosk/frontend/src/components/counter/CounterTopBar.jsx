@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { kioskApi } from "../../api/kioskApi";
+import { KIOSK_CONTENT } from "../../config/kioskContent";
 
 export default function CounterTopBar({
   staffSession,
@@ -11,8 +12,8 @@ export default function CounterTopBar({
   onSwitchCanteen,
   onLogout,
 }) {
-  const staffName = staffSession?.user?.fullName || "Counter Staff";
-  const staffRole = staffSession?.user?.canteenRoles?.[0]?.roleName || "Staff";
+  const staffName = staffSession?.user?.fullName || KIOSK_CONTENT.counter.defaultStaffName;
+  const staffRole = staffSession?.user?.canteenRoles?.[0]?.roleName || KIOSK_CONTENT.counter.defaultRoleName;
 
   const [healthStatus, setHealthStatus] = useState({ online: true, pendingOutbox: 0 });
 
@@ -43,15 +44,15 @@ export default function CounterTopBar({
   }, []);
 
   return (
-    <header className="py-1.5 px-3 border-b border-blue-900/40 bg-[#060c1d] select-none shrink-0">
+    <header className="kiosk-topbar">
       <div className="flex items-center justify-between gap-2 w-full">
         {/* Left: Terminal Scope, Canteen & Slot */}
         <div className="flex items-center gap-2 min-w-0">
           {/* Serving Counter Status Badge */}
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0d1a38] border border-blue-800/60 shadow-sm shrink-0">
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-kiosk-pill border border-blue-800/60 shadow-sm shrink-0">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-[11px] font-bold text-slate-300 font-mono tracking-wider">
-              COUNTER
+              {KIOSK_CONTENT.counter.badge}
             </span>
           </div>
 
@@ -59,12 +60,12 @@ export default function CounterTopBar({
           {healthStatus.pendingOutbox > 0 ? (
             <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center gap-1 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              OFFLINE ({healthStatus.pendingOutbox})
+              {KIOSK_CONTENT.counter.offlinePrefix} ({healthStatus.pendingOutbox})
             </span>
           ) : (
             <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {healthStatus.online ? "ONLINE" : "LOCAL"}
+              {healthStatus.online ? KIOSK_CONTENT.counter.onlineLabel : KIOSK_CONTENT.counter.localLabel}
             </span>
           )}
 
@@ -90,7 +91,7 @@ export default function CounterTopBar({
               </span>
             </div>
           ) : (
-            <div className="text-[10px] text-slate-500 italic font-mono shrink-0">No slot active</div>
+            <div className="text-[10px] text-slate-500 italic font-mono shrink-0">{KIOSK_CONTENT.counter.noSlotLabel}</div>
           )}
         </div>
 

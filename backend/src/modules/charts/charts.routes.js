@@ -6,6 +6,10 @@ import { baseChartQuerySchema, topItemsQuerySchema } from "./charts.validation.j
 
 const router = Router();
 
+// ------------------------------------------------------------
+// Analytics & Dashboard Chart Routes
+// Guard: All chart endpoints require `authenticate` + Zod query validation
+// ------------------------------------------------------------
 router.use(authenticate);
 
 const CHART_ROUTES = [

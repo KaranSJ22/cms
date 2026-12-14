@@ -20,7 +20,7 @@ export default function StatCard({
   const iconClasses = colorMap[color] || colorMap.orange;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+    <div className="cms-stat-card">
       <div className="flex items-center justify-between">
         <div className="flex-1 min-w-0">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">

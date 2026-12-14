@@ -42,6 +42,12 @@ if (isProduction) {
   });
 }
 
+/**
+ * Application Pino logger instance with sensitive header/body redaction.
+ * Uses `pino-pretty` in development and daily gzip-rotated file streams in production.
+ *
+ * @type {import("pino").Logger}
+ */
 export const logger = pino(
   {
     level: env.LOG_LEVEL || "info",
@@ -72,4 +78,9 @@ export const logger = pino(
   isProduction ? logStream : undefined
 );
 
+/**
+ * Rotating file stream used by {@link logger} in production, or `null` in development.
+ *
+ * @type {import("rotating-file-stream").RotatingFileStream|null}
+ */
 export { logStream };

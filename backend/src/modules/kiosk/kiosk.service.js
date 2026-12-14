@@ -7,7 +7,9 @@ import { getTodayIST, getTomorrowIST, toMySQLDate } from "../../utils/dateTime.j
 import { logger } from "../../utils/logger.js";
 
 /**
- * Boot handshake: Resolves kiosk identity from client IP
+ * Resolves kiosk registration and config from the terminal's client IP.
+ * @param {string} clientIp - Raw request client IP address.
+ * @returns {Promise<Object>} Terminal registration metadata (`registered`, `kioskId`, `canteenId`, `kioskType`, etc.).
  */
 export const getKioskConfig = async (clientIp) => {
   const normalizedIp = clientIp?.startsWith("::ffff:") ? clientIp.substring(7) : clientIp;
@@ -50,8 +52,11 @@ export const getKioskConfig = async (clientIp) => {
 };
 
 /**
- * Scan RFID at Employee Self-Service Kiosk
- * Returns employee profile, active bookings, and wallet ONLY if contract worker or visitor
+ * Scans an RFID or employee identifier at an Employee Self-Service Kiosk.
+ * Returns customer profile, sorted bookings, and wallet (only for contract employees or visitors).
+ * @param {Object} data - Scan payload containing `PIDENTIFIER`.
+ * @param {string} data.PIDENTIFIER - Employee code, login ID, or RFID badge UID.
+ * @returns {Promise<{customer: Object, wallet: Object|null, upcomingBookings: Array<Object>}>} Self-service kiosk session payload.
  */
 export const scanSelfService = async (data) => {
   const loginInfo = await KioskRepository.getLoginInfo(data.PIDENTIFIER);
@@ -117,7 +122,9 @@ export const scanSelfService = async (data) => {
 };
 
 /**
- * Gets tomorrow's available meal services for self-service kiosk (Breakfast, Lunch, etc.)
+ * Gets tomorrow's available meal services for the self-service kiosk.
+ * @param {number|string} canteenId - Canteen ID.
+ * @returns {Promise<{targetDate: string, services: Array<Object>}>} Target date and available meal services.
  */
 export const getNextDayServices = async (canteenId) => {
   const tomorrow = getTomorrowIST();
@@ -137,28 +144,39 @@ export const getNextDayServices = async (canteenId) => {
 };
 
 /**
- * Gets next day menu published for a canteen where ISKIOSK = 1 (optionally filtered by serviceId)
+ * Gets next-day menu published for a canteen where `ISKIOSK = 1`.
+ * @param {number|string} canteenId - Canteen ID.
+ * @param {string} serviceDate - Target service date (`YYYY-MM-DD`).
+ * @param {number|string|null} [serviceId=null] - Optional meal service ID filter.
+ * @returns {Promise<Array<Object>>} Raw published kiosk menu rows.
  */
 export const getNextDayKioskMenu = async (canteenId, serviceDate, serviceId = null) => {
   return await KioskRepository.getNextDayKioskMenu(canteenId, serviceDate, serviceId);
 };
 
 /**
- * Resolves USERID and CUSTOMERID from CMS_CUSTOMER
+ * Resolves `USERID` and `CUSTOMERID` from `CMS_CUSTOMER`.
+ * @param {number|string} customerId - Customer ID.
+ * @returns {Promise<{CUSTOMERID: number, USERID: number|null}|null>} Customer/user identifier pair or `null`.
  */
 export const getCustomerUser = async (customerId) => {
   return await KioskRepository.getCustomerUser(customerId);
 };
 
 /**
- * Retrieves basic booking metadata for validation and authorization
+ * Retrieves basic booking metadata for validation and authorization.
+ * @param {number|string} bookingId - Booking ID.
+ * @returns {Promise<Object|null>} Basic booking metadata row.
  */
 export const getBookingBasic = async (bookingId) => {
   return await KioskRepository.getBookingBasic(bookingId);
 };
 
 /**
- * Gets tomorrow's kiosk-enabled menu for self-service pre-booking (optionally for a specific serviceId)
+ * Gets tomorrow's kiosk-enabled menu grouped by meal service for self-service pre-booking.
+ * @param {number|string} canteenId - Canteen ID.
+ * @param {number|string|null} [serviceId=null] - Optional meal service ID filter.
+ * @returns {Promise<{targetDate: string, services: Array<Object>}>} Grouped next-day menu by meal service.
  */
 export const getNextDayMenu = async (canteenId, serviceId = null) => {
   const tomorrow = getTomorrowIST();
@@ -200,7 +218,10 @@ export const getNextDayMenu = async (canteenId, serviceId = null) => {
 };
 
 /**
- * Next-day self-service pre-booking
+ * Creates a next-day self-service pre-booking with idempotency and duplicate-booking guards.
+ * @param {Object} data - Booking creation payload (`SERVICEDATE`, `SERVICEID`, `CUSTOMERID`, `ITEMS`, optional `OFFLINEUUID`).
+ * @param {Object|null} [kiosk=null] - Resolved kiosk context from device middleware.
+ * @returns {Promise<Object>} Created or existing booking summary (`bookId`, `bookNo`, `totalAmount`, `walletBalance`).
  */
 export const bookNextDay = async (data, kiosk = null) => {
   const today = getTodayIST();
@@ -302,7 +323,10 @@ export const bookNextDay = async (data, kiosk = null) => {
 };
 
 /**
- * Retrieves detailed booking information including items for editing at kiosk
+ * Retrieves detailed booking header and line items for editing at a kiosk.
+ * @param {number|string} bookingId - Booking ID.
+ * @param {number|string|null} [customerId=null] - Optional customer ID for ownership verification.
+ * @returns {Promise<{booking: Object, items: Array<Object>}>} Booking header and item list.
  */
 export const getKioskBookingDetails = async (bookingId, customerId = null) => {
   const bookingInfo = await bookingRepository.getBooking(Number(bookingId));
@@ -321,7 +345,10 @@ export const getKioskBookingDetails = async (bookingId, customerId = null) => {
 };
 
 /**
- * Updates an active booking from Self-Service Kiosk before cutoff
+ * Updates an active booking from a Self-Service Kiosk before cutoff.
+ * @param {Object} data - Update payload (`BOOKINGID`, `CUSTOMERID`, `ITEMS`).
+ * @param {Object|null} [kiosk=null] - Resolved kiosk context.
+ * @returns {Promise<*>} Result from booking item update.
  */
 export const updateKioskBooking = async (data, kiosk = null) => {
   const bookingId = Number(data.BOOKINGID);
@@ -357,7 +384,10 @@ export const updateKioskBooking = async (data, kiosk = null) => {
 };
 
 /**
- * Cancel active booking from Self-Service Kiosk
+ * Cancels an active booking from a Self-Service Kiosk.
+ * @param {Object} data - Cancellation payload (`BOOKINGID`, `CUSTOMERID`, optional `CANCELREASON`).
+ * @param {Object|null} [kiosk=null] - Resolved kiosk context.
+ * @returns {Promise<Array<Array<Object>>>} Result sets from `CMSCANCELBOOK`.
  */
 export const cancelKioskBooking = async (data, kiosk = null) => {
   const bookingId = Number(data.BOOKINGID);
@@ -390,7 +420,11 @@ export const cancelKioskBooking = async (data, kiosk = null) => {
 };
 
 /**
- * Cancels active booking at serving counter by staff with attribution and automatic refund
+ * Cancels an active booking at a serving counter by staff with attribution and automatic refund.
+ * @param {number|string} bookingId - Booking ID.
+ * @param {number|string} userId - Acting staff user ID.
+ * @param {string} [reason="Cancelled at Serving Counter"] - Cancellation reason.
+ * @returns {Promise<Array<Array<Object>>>} Result sets from `CMSCANCELBOOK`.
  */
 export const cancelCounterBooking = async (bookingId, userId, reason = "Cancelled at Serving Counter") => {
   const booking = await getBookingBasic(Number(bookingId));
@@ -409,21 +443,32 @@ export const cancelCounterBooking = async (bookingId, userId, reason = "Cancelle
 
 
 /**
- * Record heartbeat
+ * Records a kiosk hardware heartbeat.
+ * @param {number|string} kioskId - Kiosk device ID.
+ * @param {string} clientIp - Client IP address.
+ * @returns {Promise<Array<Array<Object>>>} Result sets from `CMSHEARTBEATKIOSK`.
  */
 export const recordHeartbeat = async (kioskId, clientIp) => {
   return await KioskRepository.recordHeartbeat(kioskId, clientIp);
 };
 
 /**
- * Gets currently active or next upcoming meal slot for a kiosk terminal
+ * Gets the currently active or next upcoming meal slot for a kiosk terminal.
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @returns {Promise<Object|null>} Current/upcoming meal slot record.
  */
 export const getCurrentSlot = async (canteenId = null, kioskId = null) => {
   return await KioskRepository.getCurrentSlot(canteenId, kioskId);
 };
 
 /**
- * Resolves a booking for serving counter with meal slot and time-window awareness
+ * Resolves an active booking for a serving counter with meal-slot and time-window awareness.
+ * @param {string} identifier - Booking number, employee/contract code, or RFID key.
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @param {number|string|null} [daySlotId=null] - Optional day slot ID.
+ * @returns {Promise<{HEADER: Object, ITEMS: Array<Object>}>} Resolved booking header and items.
  */
 export const resolveServingBooking = async (identifier, canteenId = null, kioskId = null, daySlotId = null) => {
   const booking = await KioskRepository.resolveKioskBooking(identifier, canteenId, kioskId, daySlotId);
@@ -434,7 +479,11 @@ export const resolveServingBooking = async (identifier, canteenId = null, kioskI
 };
 
 /**
- * Marks a booking as served from the kiosk terminal with operator attribution
+ * Marks a booking as served from the kiosk terminal with operator attribution.
+ * @param {number|string} bookingId - Booking ID.
+ * @param {number|string} userId - Serving staff user ID.
+ * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
+ * @returns {Promise<Object|null>} Serve result record.
  */
 export const serveBooking = async (bookingId, userId, kioskId = null) => {
   const booking = await bookingService.getBooking(bookingId);
@@ -444,8 +493,7 @@ export const serveBooking = async (bookingId, userId, kioskId = null) => {
       typeof servDate === "string"
         ? servDate.slice(0, 10)
         : new Date(servDate).toISOString().slice(0, 10);
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const todayStr = getTodayIST();
 
     if (servDateStr > todayStr) {
       throw new BadRequestError(
@@ -458,21 +506,27 @@ export const serveBooking = async (bookingId, userId, kioskId = null) => {
 };
 
 /**
- * Retrieves all active canteens
+ * Retrieves all active canteens.
+ * @returns {Promise<Array<Object>>} Active canteen records.
  */
 export const getActiveCanteens = async () => {
   return await KioskRepository.getActiveCanteens();
 };
 
 /**
- * Retrieves all meal slots scheduled for today at a canteen
+ * Retrieves all meal slots scheduled for today at a canteen.
+ * @param {number|string} canteenId - Canteen ID.
+ * @returns {Promise<Array<Object>>} Today's meal slot records.
  */
 export const getTodaySlots = async (canteenId) => {
   return await KioskRepository.getTodaySlots(canteenId);
 };
 
 /**
- * Master data bootstrap package snapshot for offline kiosk terminals
+ * Builds the master data bootstrap snapshot for offline kiosk terminals, supporting `since` delta checks.
+ * @param {number|string} [canteenId=1] - Canteen ID.
+ * @param {string|null} [since=null] - Optional ISO timestamp for conditional 304 check.
+ * @returns {Promise<Object>} Bootstrap payload or `{ notModified: true, lastModified }` when unchanged.
  */
 export const getBootstrapPackage = async (canteenId = 1, since = null) => {
   const effectiveCanteenId = Number(canteenId) || 1;
@@ -486,10 +540,15 @@ export const getBootstrapPackage = async (canteenId = 1, since = null) => {
     ? lastChangeDate.toISOString() 
     : new Date().toISOString();
 
-  // If client provided 'since' and master data has not changed since then, return 304 Not Modified
+  // If client provided 'since' from the same IST day and master data has not changed since then, return 304 Not Modified
   if (since && lastChangeDate && !isNaN(lastChangeDate.getTime())) {
     const sinceDate = new Date(since);
-    if (!isNaN(sinceDate.getTime()) && lastChangeDate.getTime() <= sinceDate.getTime()) {
+    const todayMidnightUtcMs = new Date(`${today}T00:00:00+05:30`).getTime();
+    if (
+      !isNaN(sinceDate.getTime()) &&
+      sinceDate.getTime() >= todayMidnightUtcMs &&
+      lastChangeDate.getTime() <= sinceDate.getTime()
+    ) {
       return {
         notModified: true,
         lastModified: lastModifiedIso,
@@ -514,7 +573,13 @@ export const getBootstrapPackage = async (canteenId = 1, since = null) => {
 };
 
 /**
- * Ingests a batch of offline pre-bookings enqueued by a kiosk outbox
+ * Ingests a batch of offline pre-bookings enqueued by a kiosk outbox with idempotency checks.
+ * @param {Object} params - Sync batch payload.
+ * @param {string} [params.kioskCode] - Originating kiosk device code.
+ * @param {string} [params.batchId] - Outbox batch identifier.
+ * @param {Array<Object>} [params.items=[]] - Offline booking items to synchronize.
+ * @param {Object|null} [kiosk=null] - Resolved kiosk context.
+ * @returns {Promise<{results: Array<Object>}>} Per-item synchronization status array (`SYNCED` or `REJECTED`).
  */
 export const syncOfflineBatch = async ({ kioskCode, batchId, items = [] }, kiosk = null) => {
   const results = [];
@@ -602,7 +667,13 @@ export const syncOfflineBatch = async ({ kioskCode, batchId, items = [] }, kiosk
 };
 
 /**
- * Ingests a batch of offline serving events (SERVE and WALKIN_SERVE) from a kiosk outbox
+ * Ingests a batch of offline serving events (`SERVE`, `WALKIN_SERVE`, `CANCEL`) from a kiosk outbox.
+ * @param {Object} params - Serving events batch payload.
+ * @param {string} [params.kioskCode] - Originating kiosk device code.
+ * @param {string} [params.batchId] - Outbox batch identifier.
+ * @param {Array<Object>} [params.events=[]] - Offline serving events to synchronize.
+ * @param {Object|null} [kiosk=null] - Resolved kiosk context.
+ * @returns {Promise<{results: Array<Object>}>} Per-event synchronization status array (`SYNCED` or `REJECTED`).
  */
 export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }, kiosk = null) => {
   const results = [];
@@ -763,11 +834,22 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
 // Hardware Kiosk Fleet Management (SYSADM)
 // ============================================================
 
+/**
+ * Lists registered kiosk hardware devices, optionally filtered by canteen.
+ * @param {number|string|null} [canteenId=null] - Optional canteen ID filter.
+ * @returns {Promise<Array<Object>>} Registered kiosk device records.
+ */
 export const listKioskDevices = async (canteenId = null) => {
   const devices = await KioskRepository.listKioskDevices(canteenId || null);
   return devices;
 };
 
+/**
+ * Registers or updates a hardware kiosk terminal device.
+ * @param {Object} deviceData - Device registration payload.
+ * @param {number|string} userId - Acting administrator user ID.
+ * @returns {Promise<Object|null>} Registered/updated kiosk device record.
+ */
 export const registerKioskDevice = async (deviceData, userId) => {
   const result = await KioskRepository.registerKioskDevice({
     ...deviceData,
@@ -776,6 +858,11 @@ export const registerKioskDevice = async (deviceData, userId) => {
   return result;
 };
 
+/**
+ * Retrieves details for a single kiosk device by ID.
+ * @param {number|string} kioskId - Kiosk device ID.
+ * @returns {Promise<Object>} Matching kiosk device record.
+ */
 export const getKioskDeviceDetails = async (kioskId) => {
   const devices = await KioskRepository.listKioskDevices(null);
   const found = devices.find((d) => Number(d.KIOSKID) === Number(kioskId));
@@ -785,6 +872,13 @@ export const getKioskDeviceDetails = async (kioskId) => {
   return found;
 };
 
+/**
+ * Updates the operational status of a kiosk device and returns its updated details.
+ * @param {number|string} kioskId - Kiosk device ID.
+ * @param {number|string} statusId - Target status ID.
+ * @param {number|string} userId - Acting administrator user ID.
+ * @returns {Promise<Object>} Updated kiosk device record.
+ */
 export const updateKioskDeviceStatus = async (kioskId, statusId, userId) => {
   try {
     await KioskRepository.updateKioskDeviceStatus(kioskId, statusId, userId);
@@ -797,6 +891,10 @@ export const updateKioskDeviceStatus = async (kioskId, statusId, userId) => {
   return getKioskDeviceDetails(kioskId);
 };
 
+/**
+ * Computes fleet-wide kiosk health telemetry (`ONLINE`, `STALE`, `OFFLINE`) from last heartbeat timestamps.
+ * @returns {Promise<{TOTAL_DEVICES: number, ONLINE: number, STALE: number, OFFLINE: number, DEVICES: Array<Object>}>} Fleet health summary and enriched device list.
+ */
 export const getKioskFleetTelemetry = async () => {
   const devices = await KioskRepository.listKioskDevices(null);
   const now = Date.now();

@@ -1,3 +1,10 @@
+/**
+ * Wallet Routes
+ * Exposes wallet lookup, creation, top-up, balance/transaction history, and withdrawal workflow endpoints.
+ * Guards: All routes require `authenticate`. Operations enforce `canteenManagerOnly` (CNTMGR, no SYSADM),
+ * `walletOwnerOrManager`, `customerWithdrawalGuard`, `withdrawalListGuard`, `cancelWithdrawalGuard`,
+ * and resource-scoped `authorizeCanteenRoles(["CNTMGR"], getCanteenFromWalletWd)` for withdrawal approvals/rejections.
+ */
 import { Router } from "express";
 import { WalletController } from "./wallet.controller.js";
 import { walletValidation } from "./wallet.validation.js";

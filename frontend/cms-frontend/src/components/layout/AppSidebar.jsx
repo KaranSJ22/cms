@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS } from '../../routes/routeConfig'
+import { ORG_BRANDING } from '../../config/siteContent'
 import { useAuth } from '../../hooks/useAuth'
 import {
   Squares2X2Icon,
@@ -112,13 +113,8 @@ export default function AppSidebar({
                 }}
                 title={isCollapsed ? `${tab.label}${tab.badge > 0 ? ` (${tab.badge})` : ''}` : undefined}
                 className={`
-                  w-full flex items-center gap-3 px-3 py-2 text-left rounded-md text-[0.78rem] font-medium
-                  transition-all duration-150 relative group
-                  ${isActive
-                    ? 'bg-slate-800 text-white font-semibold border-l-4 border-orange-500 shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border-l-4 border-transparent'
-                  }
-                  ${isCollapsed ? 'justify-center px-0' : ''}
+                  ${isActive ? 'cms-sidebar-link-active' : 'cms-sidebar-link'}
+                  group ${isCollapsed ? 'justify-center px-0' : ''}
                 `}
               >
                 {/* Icon */}
@@ -157,7 +153,7 @@ export default function AppSidebar({
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-slate-950 text-white select-none">
+    <div className="cms-sidebar text-white">
       
       {/* ── Top Bar within Sidepanel (Controls) ── */}
       <div className={`flex items-center justify-between px-3 py-3 border-b border-slate-800/90 ${isCollapsed ? 'justify-center' : ''}`}>
@@ -219,14 +215,14 @@ export default function AppSidebar({
           <div className="space-y-1">
             <div className="flex items-center gap-1.5 text-[0.62rem] text-slate-400 font-semibold uppercase tracking-wider">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-              <span>ISRO-HSFC Intranet</span>
+              <span>{ORG_BRANDING.intranetLabel}</span>
             </div>
             <div className="text-[0.58rem] text-slate-400">
-              CMS Portal
+              {ORG_BRANDING.portalLabel}
             </div>
           </div>
         ) : (
-          <div className="flex justify-center" title="ISRO HSFC Intranet v2.4">
+          <div className="flex justify-center" title={ORG_BRANDING.intranetTooltip}>
             <ShieldCheckIcon className="w-4 h-4 text-emerald-400" />
           </div>
         )}

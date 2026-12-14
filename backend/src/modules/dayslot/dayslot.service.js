@@ -6,6 +6,12 @@ import {
 } from "./dayslot.repository.js";
 import { NotFoundError, DatabaseError } from "../../common/errors/appError.js";
 
+/**
+ * Fetches day slots by ID or filter criteria, returning paginated metadata when `PAGE` and `PAGESIZE` are provided.
+ *
+ * @param {object} [params={}] - Query filters (`DAYSLOTID`, `CANTEENID`, `SERVICEID`, `DATEFROM`, `DATETO`, `PAGE`, `PAGESIZE`)
+ * @returns {Promise<Array<object>|{rows: Array<object>, pagination: object}>} Day slot rows or paginated payload
+ */
 export const fetchDaySlots = async (params = {}) => {
   const DAYSLOTID = params.DAYSLOTID ?? params.daySlotId ?? null;
   if (DAYSLOTID) {
@@ -51,6 +57,12 @@ export const fetchDaySlots = async (params = {}) => {
   return rows;
 };
 
+/**
+ * Fetches a single day slot by ID and throws `NotFoundError` if missing.
+ *
+ * @param {number|string} DAYSLOTID - Day slot ID
+ * @returns {Promise<object>} Day slot record
+ */
 export const fetchDaySlot = async (DAYSLOTID) => {
   const daySlot = await getDaySlotById(DAYSLOTID);
 
@@ -61,6 +73,13 @@ export const fetchDaySlot = async (DAYSLOTID) => {
   return daySlot;
 };
 
+/**
+ * Creates a new day slot and returns the created record.
+ *
+ * @param {object} daySlotData - Validated day slot creation payload
+ * @param {number} createdByUserId - Authenticated user ID creating the slot
+ * @returns {Promise<object>} Newly created day slot record
+ */
 export const createDaySlot = async (daySlotData, createdByUserId) => {
   const created = await createDaySlotRepository({
     CANTEENID: daySlotData.CANTEENID,
@@ -80,6 +99,14 @@ export const createDaySlot = async (daySlotData, createdByUserId) => {
 };
 
 
+/**
+ * Updates an existing day slot and returns the refreshed record.
+ *
+ * @param {number|string} DAYSLOTID - Day slot ID
+ * @param {object} daySlotData - Validated update payload (`STARTTIME`, `ENDTIME`, `STATUS`, `CHGREASON`)
+ * @param {number} changedByUserId - Authenticated user ID performing the update
+ * @returns {Promise<object|null>} Updated day slot record
+ */
 export const updateDaySlot = async (
   DAYSLOTID,
   daySlotData,

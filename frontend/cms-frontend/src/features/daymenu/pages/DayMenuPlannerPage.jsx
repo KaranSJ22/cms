@@ -489,12 +489,7 @@ export default function DayMenuPlannerPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header aligned with ISRO Space Blue / Saffron design */}
-      <PageHeader
-        badge="MENU PLANNING & CATALOG"
-        badgeVariant="orange"
-        title="Day Menu Planner"
-        subtitle="Streamlined UX to manage, approve, and publish complete day slot menus."
-      />
+      <PageHeader pageKey="daymenu" />
 
       {/* Success Notification Banner */}
       {successMessage && (

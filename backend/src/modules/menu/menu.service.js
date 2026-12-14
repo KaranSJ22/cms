@@ -9,10 +9,21 @@ import { addItemPrice as addItemPriceRepository } from "../pricing/pricing.repos
 import { NotFoundError, DatabaseError } from "../../common/errors/appError.js";
 import { getTodayIST } from "../../utils/dateTime.js";
 
+/**
+ * Fetches menu items filtered by optional special flag and status.
+ * @param {number|string|null} [isSpecial=null] - Optional special-item filter.
+ * @param {string|number|null} [status=null] - Optional status filter.
+ * @returns {Promise<Array<Object>>} List of menu item records.
+ */
 export const fetchMenus = async (isSpecial = null, status = null) => {
   return await getMenus(isSpecial, status);
 };
 
+/**
+ * Fetches a single menu item by ID.
+ * @param {number|string} MENUITEMID - Menu item ID.
+ * @returns {Promise<Object>} Menu item record.
+ */
 export const fetchMenu = async (MENUITEMID) => {
   const menu = await getMenuById(MENUITEMID);
 
@@ -23,6 +34,12 @@ export const fetchMenu = async (MENUITEMID) => {
   return menu;
 };
 
+/**
+ * Creates a menu item and optionally attaches initial customer-type pricing.
+ * @param {Object} menuData - Menu creation payload and optional `PRICING` block.
+ * @param {number|string} createdByUserId - Acting creator user ID.
+ * @returns {Promise<Object>} Newly created menu item record.
+ */
 export const createMenu = async (menuData, createdByUserId) => {
   const created = await createMenuRepository({
     MENUCODE: menuData.MENUCODE,
@@ -59,6 +76,13 @@ export const createMenu = async (menuData, createdByUserId) => {
   return await getMenuById(created.MENUITEMID);
 };
 
+/**
+ * Updates an existing menu item and returns the refreshed record.
+ * @param {number|string} MENUITEMID - Menu item ID.
+ * @param {Object} menuData - Menu update payload.
+ * @param {number|string} changedByUserId - Acting user ID.
+ * @returns {Promise<Object>} Updated menu item record.
+ */
 export const updateMenu = async (MENUITEMID, menuData, changedByUserId) => {
   const offserVal = menuData.ISOFFSER !== undefined ? menuData.ISOFFSER : (menuData.OFFSER !== undefined ? menuData.OFFSER : null);
   await updateMenuRepository({
@@ -78,6 +102,12 @@ export const updateMenu = async (MENUITEMID, menuData, changedByUserId) => {
 };
 
 
+/**
+ * Checks whether a menu item has valid pricing for a given service date.
+ * @param {number|string} MENUITEMID - Menu item ID.
+ * @param {string} SERVICEDATE - Target service date (`YYYY-MM-DD`).
+ * @returns {Promise<{isReady: boolean}>} Price readiness result.
+ */
 export const checkPriceReadiness = async (MENUITEMID, SERVICEDATE) => {
   return await checkPriceReadinessRepo(MENUITEMID, SERVICEDATE);
 };

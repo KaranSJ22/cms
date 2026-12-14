@@ -86,7 +86,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
   };
 
   const handleApplyBasePrice = () => {
-    if (basePrice === '' || isNaN(basePrice) || Number(basePrice) < 0) return;
+    if (basePrice === '' || isNaN(basePrice) || Number(basePrice) <= 0) return;
     const updated = {};
     customerTypes.forEach(ct => {
       updated[ct.CTYPECODE] = basePrice;
@@ -110,8 +110,8 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
         newErrors.pricing = 'Please provide at least one customer type price rate.';
       } else {
         priceEntries.forEach(([code, val]) => {
-          if (Number(val) < 0) {
-            newErrors[`price_${code}`] = 'Price cannot be negative';
+          if (Number(val) <= 0) {
+            newErrors[`price_${code}`] = 'Price must be greater than 0';
           }
         });
       }
@@ -142,7 +142,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
 
       // Attach initial pricing payload
       const validPrices = Object.entries(prices)
-        .filter(([, val]) => val !== '' && !isNaN(val) && Number(val) >= 0)
+        .filter(([, val]) => val !== '' && !isNaN(val) && Number(val) > 0)
         .map(([code, val]) => ({
           CTYPECODE: code,
           PRICE: parseFloat(val)
@@ -374,7 +374,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
                         <input
                           type="number"
                           step="0.5"
-                          min="0"
+                          min="0.01"
                           placeholder="e.g. 50"
                           value={basePrice}
                           onChange={(e) => setBasePrice(e.target.value)}
@@ -410,7 +410,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
                         <input
                           type="number"
                           step="0.01"
-                          min="0"
+                          min="0.01"
                           placeholder="0.00"
                           value={prices[ct.CTYPECODE] || ''}
                           onChange={(e) => handlePriceChange(ct.CTYPECODE, e.target.value)}

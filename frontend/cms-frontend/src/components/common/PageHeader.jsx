@@ -1,23 +1,19 @@
-import { isValidElement } from 'react';
+import { isValidElement, useEffect } from 'react';
+import { getPageHeaderContent, ORG_BRANDING } from '../../config/siteContent';
 
 /**
  * PageHeader — Unified Hero Banner component for ISRO-HSFC Canteen Mitra.
  *
- * Provides a standardized visual structure for the top section of each page:
- * - Rounded corners (default: rounded-2xl)
- * - Deep Space Blue background (#0F172A) with cosmic atmospheric glow
- * - Category badge pill and dynamic context tag (e.g. active canteen facility)
- * - Grotesk typography for page title and descriptive subtitle
- * - Responsive action slot for buttons, date pickers, or shortcuts
- * - Optional bottom slot (children) for tabs or search filters
- * - Print-optimized stylesheet overrides
+ * Reads static `title`, `subtitle`, `badge`, `badgeVariant`, and `tabTitle`
+ * defaults from `src/config/siteContent.js` when `pageKey` is provided,
+ * and styles itself via `.cms-page-header*` rules in `src/index.css`.
  */
 
 const BADGE_VARIANTS = {
-  orange: 'bg-orange-500 text-slate-950',
-  blue: 'bg-blue-600 text-white',
-  emerald: 'bg-emerald-500 text-slate-950',
-  slate: 'bg-slate-800 text-slate-300 border border-slate-700',
+  orange: 'cms-badge-orange',
+  blue: 'cms-badge-blue',
+  emerald: 'cms-badge-emerald',
+  slate: 'cms-badge-slate',
 };
 
 const ROUNDED_CLASSES = {
@@ -38,10 +34,11 @@ function renderHeaderIcon(icon, defaultClass) {
 }
 
 export default function PageHeader({
+  pageKey = null,
   title,
   subtitle,
   badge,
-  badgeVariant = 'orange',
+  badgeVariant,
   badgeExtra,
   icon,
   actions,
@@ -51,12 +48,26 @@ export default function PageHeader({
   glow = true,
   className = '',
 }) {
+  const preset = getPageHeaderContent(pageKey);
+  const resolvedTitle = title ?? preset.title ?? '';
+  const resolvedSubtitle = subtitle ?? preset.subtitle ?? '';
+  const resolvedBadge = badge ?? preset.badge ?? '';
+  const resolvedBadgeVariant = badgeVariant ?? preset.badgeVariant ?? 'orange';
+  const resolvedTabTitle = preset.tabTitle ?? (typeof resolvedTitle === 'string' ? resolvedTitle : '');
+
+  useEffect(() => {
+    if (resolvedTabTitle) {
+      document.title = `${resolvedTabTitle} | ${ORG_BRANDING.appName}`;
+    }
+  }, [resolvedTabTitle]);
+
   const roundedClass = ROUNDED_CLASSES[rounded] || 'rounded-2xl';
+  const badgeColorClass = BADGE_VARIANTS[resolvedBadgeVariant] || BADGE_VARIANTS.orange;
 
   if (variant === 'light') {
     return (
       <header
-        className={`bg-white border-b border-slate-200 px-6 lg:px-8 py-5 shadow-xs ${roundedClass} ${className} print:bg-white print:border-b print:shadow-none`}
+        className={`cms-page-header-light ${roundedClass} ${className}`}
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -66,24 +77,22 @@ export default function PageHeader({
               </div>
             )}
             <div>
-              {badge && (
+              {(resolvedBadge || badgeExtra) && (
                 <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold font-grotesk tracking-wide ${
-                      BADGE_VARIANTS[badgeVariant] || BADGE_VARIANTS.orange
-                    }`}
-                  >
-                    {badge}
-                  </span>
+                  {resolvedBadge && (
+                    <span className={`cms-badge ${badgeColorClass}`}>
+                      {resolvedBadge}
+                    </span>
+                  )}
                   {badgeExtra}
                 </div>
               )}
-              <h1 className="text-xl sm:text-2xl font-bold font-grotesk text-slate-900 tracking-tight">
-                {title}
+              <h1 className="cms-page-title-light">
+                {resolvedTitle}
               </h1>
-              {subtitle && (
-                <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-xl">
-                  {subtitle}
+              {resolvedSubtitle && (
+                <p className="cms-page-subtitle-light">
+                  {resolvedSubtitle}
                 </p>
               )}
             </div>
@@ -102,7 +111,7 @@ export default function PageHeader({
   // Default Space Blue Hero Banner (#0F172A)
   return (
     <header
-      className={`bg-[#0F172A] border border-slate-800 ${roundedClass} p-6 md:p-8 shadow-xl text-white relative overflow-hidden ${className} print:bg-white print:text-slate-900 print:border-b print:shadow-none print:p-4`}
+      className={`cms-page-header ${roundedClass} ${className}`}
     >
       {/* ── Ambient Cosmic Atmosphere Glow ── */}
       {glow && (
@@ -121,15 +130,11 @@ export default function PageHeader({
       <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           {/* ── Badge / Metadata Bar ── */}
-          {(badge || badgeExtra) && (
+          {(resolvedBadge || badgeExtra) && (
             <div className="flex items-center gap-2 flex-wrap mb-2">
-              {badge && (
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold font-grotesk tracking-wide uppercase ${
-                    BADGE_VARIANTS[badgeVariant] || BADGE_VARIANTS.orange
-                  }`}
-                >
-                  {badge}
+              {resolvedBadge && (
+                <span className={`cms-badge ${badgeColorClass}`}>
+                  {resolvedBadge}
                 </span>
               )}
               {badgeExtra}
@@ -143,15 +148,15 @@ export default function PageHeader({
                 {renderHeaderIcon(icon, 'w-5 h-5 text-orange-400')}
               </div>
             )}
-            <h1 className="text-2xl md:text-3xl font-black font-grotesk tracking-tight text-white print:text-slate-900">
-              {title}
+            <h1 className="cms-page-title">
+              {resolvedTitle}
             </h1>
           </div>
 
           {/* ── Subtitle ── */}
-          {subtitle && (
-            <p className="text-xs md:text-sm text-slate-400 mt-1.5 max-w-2xl leading-relaxed print:text-slate-600">
-              {subtitle}
+          {resolvedSubtitle && (
+            <p className="cms-page-subtitle">
+              {resolvedSubtitle}
             </p>
           )}
         </div>

@@ -267,11 +267,8 @@ export default function KioskDevicesPage() {
     <div className="space-y-6 font-inter">
       {/* ── Page Header ── */}
       <PageHeader
+        pageKey="kiosk-devices"
         icon={ComputerDesktopIcon}
-        badge="HARDWARE & KIOSKS"
-        badgeVariant="orange"
-        title="Kiosk Terminal Fleet Management"
-        subtitle="Physical hardware terminals, self-service kiosks, and counter devices across ISRO campus canteens."
         actions={
           <div className="flex items-center gap-3">
             <button

@@ -22,8 +22,11 @@ export const kioskApi = {
   // 2. Staff Serving Counter Operations (/counter/*)
   // ------------------------------------------------------------
   counterLogin: (data) => client.post("/counter/login", data),
-  counterResolve: (identifier, params) =>
-    client.get(`/counter/resolve/${encodeURIComponent(identifier)}`, { params }),
+  counterResolve: (identifier, params, token) =>
+    client.get(`/counter/resolve/${encodeURIComponent(identifier)}`, {
+      params,
+      headers: token ? { Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}` } : {},
+    }),
   counterServe: (data, token) =>
     client.post("/counter/serve", data, {
       headers: token ? { Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}` } : {},

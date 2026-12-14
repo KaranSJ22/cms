@@ -4,6 +4,7 @@ import { FormField } from '../../../components/ui/FormComponents'
 import { PrimaryBtn } from '../../../components/ui/Buttons'
 import { useAuth } from '../../../hooks/useAuth'
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
+import { ORG_BRANDING } from '../../../config/siteContent'
 
 export default function LoginPage() {
   const { login, ssoLogin, error, setError } = useAuth()
@@ -40,35 +41,35 @@ export default function LoginPage() {
   return (
     <div className="w-full max-w-md mx-auto">
       {/* ── Main Structured Login Panel ── */}
-      <div className="bg-slate-900 border border-slate-800 rounded-md shadow-md p-6 sm:p-8">
+      <div className="cms-panel-dark p-6 sm:p-8">
 
         {/* ── Official ISRO & HSFC Header ── */}
         <div className="text-center mb-6">
           {/* Official ISRO Logo */}
           <div className="flex justify-center mb-3">
             <img
-              src="/assets/logo.png"
-              alt="ISRO Official Logo"
+              src={ORG_BRANDING.logoPath}
+              alt={ORG_BRANDING.logoAlt}
               className="h-16 w-auto object-contain drop-shadow-sm"
             />
           </div>
 
           <div className="text-[0.68rem] font-bold text-slate-300 tracking-[0.14em] uppercase leading-none">
-            भारतीय अंतरिक्ष अनुसंधान संगठन
+            {ORG_BRANDING.hindiOrgName}
           </div>
           <div className="text-[0.78rem] font-bold text-white tracking-wide mt-1">
-            Indian Space Research Organisation
+            {ORG_BRANDING.englishOrgName}
           </div>
 
           <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-slate-800 border border-slate-700/80">
             <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
             <span className="text-[0.68rem] font-bold text-slate-200 tracking-wider uppercase">
-              HSFC · Human Space Flight Centre
+              {ORG_BRANDING.centreBadgeLabel}
             </span>
           </div>
 
           <h1 className="font-grotesk font-bold text-base text-white tracking-wider uppercase mt-3">
-            Canteen Mitra
+            {ORG_BRANDING.appName}
           </h1>
         </div>
 
@@ -146,10 +147,10 @@ export default function LoginPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white font-grotesk">
-                  ISRO Central SSO Gateway
+                  {ORG_BRANDING.ssoGatewayTitle}
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Log in once at the central identity portal to access all ISRO applications seamlessly.
+                  {ORG_BRANDING.ssoGatewayDescription}
                 </p>
               </div>
 
@@ -158,7 +159,7 @@ export default function LoginPage() {
                 className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-all shadow-md shadow-orange-500/20 flex items-center justify-center gap-2"
               >
                 <span>🚀</span>
-                <span>Launch ISRO SSO Portal</span>
+                <span>{ORG_BRANDING.ssoLaunchLabel}</span>
               </a>
             </div>
 
@@ -194,10 +195,10 @@ export default function LoginPage() {
         <div className="mt-6 pt-4 border-t border-slate-800/90 text-center space-y-1">
           <div className="flex items-center justify-center gap-1 text-[0.64rem] text-slate-400">
             <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Authorized Personnel Only · Official ISRO HSFC Network</span>
+            <span>{ORG_BRANDING.authorizedNetworkNotice}</span>
           </div>
           <div className="text-[0.6rem] text-slate-400">
-            CMS Portal v2.4
+            {ORG_BRANDING.portalLabel}
           </div>
         </div>
 

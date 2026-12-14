@@ -1,3 +1,8 @@
+/**
+ * Service Master Routes
+ * Exposes CRUD endpoints for canteen meal services (breakfast, lunch, dinner, etc.).
+ * Guards: Read routes require `authenticate`; create/update routes also require `authorizeAnyCanteenRole("CNTMGR", "CNTAST")`.
+ */
 import express from "express";
 
 import { authenticate } from "../../middlewares/auth.middleware.js";

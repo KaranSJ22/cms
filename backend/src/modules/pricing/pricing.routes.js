@@ -19,6 +19,14 @@ import {
 } from "./pricing.validation.js";
 
 
+// ============================================================
+// Menu Item Pricing Routes
+// Guards:
+//   - All routes require authenticate
+//   - Price creation, history, and deactivation require CNTMGR or CNTAST canteen role
+//   - Effective price lookups are open to any authenticated user
+// ============================================================
+
 const canManagePrices = authorizeAnyCanteenRole("CNTMGR", "CNTAST");
 
 // POST /pricing/menu-items/:menuItemId

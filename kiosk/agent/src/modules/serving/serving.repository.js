@@ -1,5 +1,6 @@
 import { getDb, withTransaction } from "../../db/sqlite.js";
 import { SERVING_QUERIES } from "./serving.queries.js";
+import { getTodayIST } from "../../utils/dateTime.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -8,7 +9,8 @@ import { logger } from "../../utils/logger.js";
 export const findTodayBookingByIdentifier = (identifier) => {
   const db = getDb();
   const upper = String(identifier).trim().toUpperCase();
-  return db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING).get(upper, upper, upper) || null;
+  const today = getTodayIST();
+  return db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING).get(today, upper, upper, upper) || null;
 };
 
 /**
@@ -69,6 +71,12 @@ export const cancelAndRefundTodayBookingLocally = (bookId) => {
   return withTransaction((db) => {
     const booking = db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING_BY_ID).get(Number(bookId));
     if (!booking) return null;
+    if (booking.status_code === "SRV") {
+      return { alreadyServed: true, booking };
+    }
+    if (booking.status_code === "CAN") {
+      return { alreadyCancelled: true, booking };
+    }
 
     db.prepare(SERVING_QUERIES.MARK_BOOKING_CANCELLED).run(Number(bookId));
 

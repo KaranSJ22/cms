@@ -1,7 +1,7 @@
 /** Generic form field label - high legibility uppercase */
 export function FieldLabel({ children, required }) {
   return (
-    <label className="flex items-center gap-1 font-grotesk text-[0.68rem] font-bold tracking-[0.08em] uppercase text-slate-700">
+    <label className="cms-label">
       {children}
       {required && <span className="text-red-500 text-[0.65rem] font-bold">*</span>}
     </label>
@@ -59,7 +59,7 @@ export function FormField({ id, label, type, value, onChange, placeholder, autoC
 export function WalletField({ label, children, error, hint, required }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="flex items-center gap-1 font-grotesk text-[0.68rem] font-bold tracking-[0.08em] uppercase text-slate-700">
+      <label className="cms-label">
         {label}
         {required && <span className="text-red-500 text-[0.65rem]">*</span>}
       </label>
@@ -76,7 +76,7 @@ export function WalletField({ label, children, error, hint, required }) {
 export function PanelField({ label, children, hint, required }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="flex items-center gap-1 font-grotesk text-[0.68rem] font-bold tracking-[0.08em] uppercase text-slate-300">
+      <label className="cms-label-dark">
         {label}
         {required && <span className="text-orange-400 text-[0.65rem]">*</span>}
       </label>
@@ -98,13 +98,7 @@ export function PanelInput({ value, onChange, placeholder, required, maxLength, 
       maxLength={maxLength}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className="
-        bg-slate-900 border border-slate-700 rounded-md
-        px-3 py-2 text-white text-[0.82rem]
-        outline-none placeholder:text-slate-500
-        focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20
-        transition-colors duration-150 w-full
-      "
+      className="cms-input-dark"
     />
   )
 }
@@ -119,14 +113,7 @@ export function LightInput({ value, onChange, placeholder, type = 'text', classN
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className={`
-        bg-white border border-slate-300 rounded-md
-        px-3 py-2 text-slate-900 text-[0.82rem]
-        outline-none placeholder:text-slate-400
-        focus:border-blue-950 focus:ring-1 focus:ring-blue-950
-        transition-colors duration-150 w-full
-        ${className}
-      `}
+      className={`cms-input-light ${className}`}
     />
   )
 }
@@ -183,5 +170,4 @@ export function SelectField({ id, label, value, onChange, options = [], children
 }
 
 /** Input styles for wallet forms */
-export const walletInputBase =
-  'w-full bg-slate-900 border border-slate-700 rounded-md px-3 py-2 text-white text-[0.82rem] outline-none placeholder:text-slate-500 transition-colors duration-150 font-inter focus:border-orange-500'
+export const walletInputBase = 'cms-input-dark'

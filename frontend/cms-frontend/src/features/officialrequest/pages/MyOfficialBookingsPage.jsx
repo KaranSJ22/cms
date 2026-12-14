@@ -103,10 +103,7 @@ export default function MyOfficialBookingsPage() {
     <div className="space-y-6">
       {/* Header */}
       <PageHeader
-        badge="OFFICIAL REQUESTS"
-        badgeVariant="orange"
-        title="Official Catering Bookings"
-        subtitle="Manage official requests for meetings, VIP delegations, and departmental seminars."
+        pageKey="my-official-bookings"
         actions={
           <button
             onClick={() => navigate("/official-booking")}

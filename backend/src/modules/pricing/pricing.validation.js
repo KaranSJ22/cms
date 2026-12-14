@@ -17,7 +17,7 @@ export const createItemPriceSchema = z.object({
           z
             .object({
               CTYPECODE: z.enum(["PRM", "CNT", "VIS", "OCE", "OFF", "OFR"]),
-              PRICE: z.coerce.number().nonnegative(),
+              PRICE: z.coerce.number().positive("Price must be greater than 0"),
             })
             
         )

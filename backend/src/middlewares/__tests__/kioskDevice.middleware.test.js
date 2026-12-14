@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { resolveKioskFromIp, requireKiosk, detectKiosk, getClientIp } from "../kioskDevice.middleware.js";
+import { resolveKioskFromIp, requireKiosk, detectKiosk, getClientIp, clearKioskCache } from "../kioskDevice.middleware.js";
 import * as KioskRepository from "../../modules/kiosk/kiosk.repository.js";
 import { ForbiddenError } from "../../common/errors/appError.js";
 import { logger } from "../../utils/logger.js";
 
 describe("kioskDevice Middleware", () => {
   beforeEach(() => {
+    clearKioskCache();
     vi.restoreAllMocks();
     vi.spyOn(logger, "error").mockImplementation(() => {});
     vi.spyOn(logger, "warn").mockImplementation(() => {});

@@ -41,6 +41,15 @@ export default function EditBookingModal({
 
   const bookingId = modalData?.bookingId;
 
+  const resolveMaxQty = useCallback((menuDish) => {
+    const maxQty = Number(menuDish?.MAXQTY) || 10;
+    const availQty =
+      menuDish?.AVAILQTY === null || menuDish?.AVAILQTY === undefined
+        ? Infinity
+        : Number(menuDish.AVAILQTY);
+    return Math.max(1, Math.min(maxQty, availQty));
+  }, []);
+
   // Load fresh booking details with items
   const loadBookingDetails = useCallback(async () => {
     if (!bookingId) return;
@@ -48,20 +57,64 @@ export default function EditBookingModal({
     setError("");
     try {
       const data = await getBooking(bookingId);
+      const availableList = modalData?.availableItems || [];
+      const availableByDayMenuId = new Map(
+        availableList.map((d) => [d.DAYMENUID, d])
+      );
+
       const active = (data?.ITEMS || [])
         .filter((i) => i.STATUSCODE === "CRT" || i.STATUSID === 30)
-        .map((item) => ({
-          dayMenuId: item.DAYMENUID,
-          bookItemId: item.BOOKITEMID,
-          itemName: item.ITEMNAME,
-          isBase: item.ISBASE,
-          rate: Number(item.RATE),
-          qty: Number(item.QTY),
-          maxQty: item.MAXQTY || 10,
-        }));
+        .map((item) => {
+          const menuDish = availableByDayMenuId.get(item.DAYMENUID);
+          return {
+            dayMenuId: item.DAYMENUID,
+            bookItemId: item.BOOKITEMID,
+            itemName: item.ITEMNAME,
+            isBase: item.ISBASE ?? menuDish?.ISBASE ?? 0,
+            rate: Number(item.RATE),
+            qty: Number(item.QTY),
+            maxQty: resolveMaxQty(menuDish || item),
+          };
+        });
 
       setOriginalItems(active);
-      setStagedItems(active);
+
+      let initialStaged = active;
+      const pending = modalData?.pendingAction;
+      if (pending?.item) {
+        const targetId = pending.item.DAYMENUID;
+        const delta = Number(pending.delta) || 0;
+        const existingIdx = active.findIndex((i) => i.dayMenuId === targetId);
+
+        if (existingIdx >= 0) {
+          const current = active[existingIdx];
+          const nextQty = current.qty + delta;
+          if (nextQty <= 0) {
+            initialStaged = active.filter((i) => i.dayMenuId !== targetId);
+          } else {
+            const clampedQty = Math.min(current.maxQty || 10, nextQty);
+            initialStaged = active.map((i, idx) =>
+              idx === existingIdx ? { ...i, qty: clampedQty } : i
+            );
+          }
+        } else if (delta > 0) {
+          const dish = availableByDayMenuId.get(targetId) || pending.item;
+          initialStaged = [
+            ...active,
+            {
+              dayMenuId: dish.DAYMENUID,
+              bookItemId: null,
+              itemName: dish.ITEMNAME,
+              isBase: dish.ISBASE,
+              rate: Number(dish.DISPLAYPRICE || dish.PRICE || 0),
+              qty: 1,
+              maxQty: resolveMaxQty(dish),
+            },
+          ];
+        }
+      }
+
+      setStagedItems(initialStaged);
     } catch (err) {
       console.error("Failed to load booking details for editing", err);
       setError(
@@ -71,7 +124,7 @@ export default function EditBookingModal({
     } finally {
       setLoading(false);
     }
-  }, [bookingId]);
+  }, [bookingId, modalData?.availableItems, modalData?.pendingAction, resolveMaxQty]);
 
   useEffect(() => {
     if (isOpen && bookingId) {
@@ -114,7 +167,7 @@ export default function EditBookingModal({
         isBase: dish.ISBASE,
         rate: Number(dish.DISPLAYPRICE || dish.PRICE || 0),
         qty: 1,
-        maxQty: dish.MAXQTY || 10,
+        maxQty: resolveMaxQty(dish),
       },
     ]);
   };
@@ -205,8 +258,8 @@ export default function EditBookingModal({
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
       <div className="flex items-center gap-3">
         <div className="text-xs">
-          <span className="text-slate-400">Total Billed:</span>{" "}
-          <span className="font-mono font-black text-slate-900 text-sm">
+          <span className="text-slate-500 dark:text-slate-400">Total Billed:</span>{" "}
+          <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
             {formatINR(stagedTotal)}
           </span>
           {hasChanges && (
@@ -221,7 +274,7 @@ export default function EditBookingModal({
             type="button"
             onClick={handleReset}
             disabled={saving}
-            className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+            className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white cursor-pointer"
             title="Reset changes"
           >
             <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
@@ -235,7 +288,7 @@ export default function EditBookingModal({
           type="button"
           onClick={onClose}
           disabled={saving}
-          className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
           Cancel
         </button>
@@ -273,11 +326,17 @@ export default function EditBookingModal({
         <div className="flex items-center gap-2">
           <span className="text-lg">{getServiceEmoji(modalData?.servName)}</span>
           <div>
-            <h3 className="text-base font-bold text-slate-900 font-grotesk">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white font-grotesk">
               Edit Pre-Booked Meal
             </h3>
-            <p className="text-[11px] text-slate-500 font-normal">
-              {modalData?.servName} • {modalData?.displayDate}, 2026 (#{modalData?.bookingNo})
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
+              {modalData?.servName} •{" "}
+              {/^\d{4}/.test(modalData?.displayDate || "")
+                ? modalData?.displayDate
+                : `${modalData?.displayDate}${
+                    modalData?.dateStr ? `, ${modalData.dateStr.slice(0, 4)}` : ""
+                  }`}{" "}
+              (#{modalData?.bookingNo})
             </p>
           </div>
         </div>

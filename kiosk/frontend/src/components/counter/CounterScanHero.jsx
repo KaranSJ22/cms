@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import VirtualKeyboard from "../common/VirtualKeyboard";
+import { KIOSK_CONTENT } from "../../config/kioskContent";
 
 export default function CounterScanHero({
   identifier,
@@ -75,13 +76,13 @@ export default function CounterScanHero({
       {/* ========================================================= */}
       {/* LEFT COLUMN: Scan / Input Control Card (~36% Width)        */}
       {/* ========================================================= */}
-      <div className="w-[36%] bg-[#0d1838] border-2 border-blue-600/40 rounded-2xl p-3 flex flex-col justify-between shadow-2xl relative">
+      <div className="w-[36%] kiosk-card">
         <div>
           <h2 className="text-lg font-black text-white tracking-tight font-grotesk">
-            Serving Counter
+            {KIOSK_CONTENT.counter.title}
           </h2>
           <p className="text-[11px] text-slate-400 font-mono mb-2">
-            Scan Badge or Enter Token
+            {KIOSK_CONTENT.counter.scanSubtitle}
           </p>
 
           {/* Error Banner */}

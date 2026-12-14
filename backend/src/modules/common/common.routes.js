@@ -6,15 +6,18 @@ import { authorizeRoles } from "../../middlewares/role.middleware.js";
 import {
   getStatus,
   getCustomerTypes,
-  getScreens,
   getAutonos,
 } from "./common.controller.js";
 
 const router = express.Router();
 
+// ------------------------------------------------------------
+// Common Master Lookup Routes
+// - GET /status, /customer-types: Authenticated users
+// - GET /autonos: Authenticated SYSADM only
+// ------------------------------------------------------------
 router.get("/status", authenticate, getStatus);
 router.get("/customer-types", authenticate, getCustomerTypes);
-// router.get("/screens", authenticate, authorizeRoles("SYSADM"), getScreens);
 router.get("/autonos", authenticate, authorizeRoles("SYSADM"), getAutonos);
 
 export default router;

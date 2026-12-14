@@ -105,6 +105,21 @@ describe("Pricing Module: Input Validation", () => {
     expect(res.body.SUCCESS).toBe(false);
   });
 
+  it("should reject POST when any PRICE is zero or negative with HTTP 400", async () => {
+    const managerAuth = await getAuthHeader("mgr1");
+
+    const res = await request(app)
+      .post("/api/pricing/menu-items/1")
+      .set(managerAuth)
+      .send({
+        EFFFROM: "2025-01-01",
+        PRICES: [{ CTYPECODE: "PRM", PRICE: 0 }],
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.SUCCESS).toBe(false);
+  });
+
   it("should reject POST when PRICES array has duplicate customer types with HTTP 400", async () => {
     const managerAuth = await getAuthHeader("mgr1");
 
@@ -327,6 +342,20 @@ describe("Pricing Module: Business Rule Invariants & Deactivation", () => {
     expect(res.status).toBe(400);
     expect(res.body.SUCCESS).toBe(false);
     expect(res.body.MESSAGE).toContain("Cannot withdraw a price band that is already effective");
+  });
+
+  it("should reject creating a duplicate price band for the same menu item and effective date with HTTP 409", async () => {
+    const res = await request(app)
+      .post(`/api/pricing/menu-items/${testMenuItemId}`)
+      .set(managerAuth)
+      .send({
+        EFFFROM: "2024-01-01",
+        PRICES: [{ CTYPECODE: "PRM", PRICE: 25.0 }],
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.SUCCESS).toBe(false);
+    expect(res.body.MESSAGE).toContain("A price band already exists for this menu item and effective date");
   });
 
   it("should allow Canteen Manager to deactivate a future scheduled price band with HTTP 200", async () => {

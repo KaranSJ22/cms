@@ -2,9 +2,45 @@ import * as bookingRepository from "./booking.repository.js";
 import * as daymenuService from "../daymenu/daymenu.service.js";
 import { BadRequestError, NotFoundError, ForbiddenError } from "../../common/errors/appError.js";
 import { isPastCutoff, toMySQLDate, getTodayIST } from "../../utils/dateTime.js";
-import { isSysAdmin, hasAnyCanteenRole, getUserCanteenIds, canAccessCanteen } from "../../utils/roles.js";
+import {
+  STAFF_ROLES,
+  isSysAdmin,
+  hasAnyCanteenRole,
+  getUserCanteenIds,
+  canAccessCanteen,
+  getDefaultCanteenId,
+} from "../../utils/roles.js";
 /**
- * Finds an active pre-booking (STATUSID = 30 'CRT') for a customer in a specific canteen + service + serving date.
+ * Ensures the caller owns the booking (CUSTOMERID/BOOKEDBY) or holds a canteen staff/manager/SYSADM
+ * role for the booking's canteen.
+ */
+const assertCanAccessBooking = (booking, user, action = "access") => {
+  if (!user) return;
+
+  const isOwner =
+    (user.CUSTOMERID && Number(booking?.HEADER?.CUSTOMERID) === Number(user.CUSTOMERID)) ||
+    (user.USERID && Number(booking?.HEADER?.BOOKEDBY) === Number(user.USERID));
+  if (isOwner) return;
+
+  const canteenId = booking?.HEADER?.CANTEENID ? Number(booking.HEADER.CANTEENID) : null;
+  const isAuthorizedStaff = canteenId
+    ? canAccessCanteen(user, canteenId, STAFF_ROLES)
+    : isSysAdmin(user);
+
+  if (!isAuthorizedStaff) {
+    throw new ForbiddenError(`You do not have permission to ${action} this booking`);
+  }
+};
+
+/**
+ * Finds an active pre-booking (`STATUSID = 30`, `'CRT'`) for a customer in a specific canteen, service, and serving date.
+ *
+ * @param {object} params - Context lookup parameters
+ * @param {number} params.customerId - Customer ID
+ * @param {number|null} params.canteenId - Canteen ID
+ * @param {number} params.serviceId - Meal service ID
+ * @param {string|Date} params.serviceDate - Serving date
+ * @returns {Promise<{HEADER: object, ITEMS: Array<object>}|null>} Active booking header and items, or `null` if none exists
  */
 export const getActiveBookingForContext = async ({
   customerId,
@@ -21,7 +57,17 @@ export const getActiveBookingForContext = async ({
 };
 
 /**
- * Incrementally adds a new item to an existing active booking before BOOKUNTIL.
+ * Incrementally adds a new item to an existing active booking before `BOOKUNTIL`.
+ *
+ * @param {object} params - Item addition parameters
+ * @param {number|string} params.bookingId - Target booking ID
+ * @param {number|string} params.dayMenuId - Day menu item ID
+ * @param {number|string} params.qty - Quantity to add
+ * @param {number} params.userId - Acting user ID
+ * @param {number} [params.customerId] - Customer ID for ownership fallback when `user` is omitted
+ * @param {string} [params.ctypeCode] - Customer type code
+ * @param {object|null} [params.user=null] - Authenticated user object
+ * @returns {Promise<object>} Added item summary and refreshed booking totals
  */
 export const addBookingItemIncremental = async ({
   bookingId,
@@ -30,12 +76,15 @@ export const addBookingItemIncremental = async ({
   userId,
   customerId,
   ctypeCode,
+  user = null,
 }) => {
   const bookingInfo = await bookingRepository.getBooking(bookingId);
   if (!bookingInfo || !bookingInfo.HEADER) {
     throw new NotFoundError("Booking not found");
   }
-  if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
+  if (user) {
+    assertCanAccessBooking(bookingInfo, user, "modify");
+  } else if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
     throw new ForbiddenError("You do not have permission to modify this booking");
   }
 
@@ -66,7 +115,17 @@ export const addBookingItemIncremental = async ({
 };
 
 /**
- * Incrementally modifies quantity of an existing active booking item before BOOKUNTIL.
+ * Incrementally modifies quantity of an existing active booking item before `BOOKUNTIL`.
+ *
+ * @param {object} params - Quantity update parameters
+ * @param {number|string} params.bookingId - Target booking ID
+ * @param {number|string} params.itemId - Booking item ID
+ * @param {number|string} params.qty - Updated quantity
+ * @param {number} params.userId - Acting user ID
+ * @param {number} [params.customerId] - Customer ID for ownership fallback when `user` is omitted
+ * @param {string} [params.ctypeCode] - Customer type code
+ * @param {object|null} [params.user=null] - Authenticated user object
+ * @returns {Promise<object>} Updated item details and refreshed booking totals
  */
 export const updateBookingItemQtyIncremental = async ({
   bookingId,
@@ -75,12 +134,15 @@ export const updateBookingItemQtyIncremental = async ({
   userId,
   customerId,
   ctypeCode,
+  user = null,
 }) => {
   const bookingInfo = await bookingRepository.getBooking(bookingId);
   if (!bookingInfo || !bookingInfo.HEADER) {
     throw new NotFoundError("Booking not found");
   }
-  if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
+  if (user) {
+    assertCanAccessBooking(bookingInfo, user, "modify");
+  } else if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
     throw new ForbiddenError("You do not have permission to modify this booking");
   }
 
@@ -109,8 +171,18 @@ export const updateBookingItemQtyIncremental = async ({
 };
 
 /**
- * Incrementally cancels an existing booking item (soft-cancel, STATUSID = 33) before BOOKUNTIL.
- * If all items become cancelled, auto-cancels the booking header and clears CMS_PBACTIVE.
+ * Incrementally cancels an existing booking item (soft-cancel, `STATUSID = 33`) before `BOOKUNTIL`.
+ * If all items become cancelled, auto-cancels the booking header and clears `CMS_PBACTIVE`.
+ *
+ * @param {object} params - Item cancellation parameters
+ * @param {number|string} params.bookingId - Target booking ID
+ * @param {number|string} params.itemId - Booking item ID
+ * @param {string|null} [params.cancelReason=null] - Cancellation reason
+ * @param {number} params.userId - Acting user ID
+ * @param {number} [params.customerId] - Customer ID for ownership fallback when `user` is omitted
+ * @param {string} [params.ctypeCode] - Customer type code
+ * @param {object|null} [params.user=null] - Authenticated user object
+ * @returns {Promise<object>} Cancellation status and refreshed booking totals
  */
 export const cancelBookingItemIncremental = async ({
   bookingId,
@@ -119,12 +191,15 @@ export const cancelBookingItemIncremental = async ({
   userId,
   customerId,
   ctypeCode,
+  user = null,
 }) => {
   const bookingInfo = await bookingRepository.getBooking(bookingId);
   if (!bookingInfo || !bookingInfo.HEADER) {
     throw new NotFoundError("Booking not found");
   }
-  if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
+  if (user) {
+    assertCanAccessBooking(bookingInfo, user, "modify");
+  } else if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
     throw new ForbiddenError("You do not have permission to modify this booking");
   }
 
@@ -151,6 +226,13 @@ export const cancelBookingItemIncremental = async ({
 
 /**
  * Fetches published menu items and holidays for a weekly date range.
+ *
+ * @param {object} params - Range parameters
+ * @param {number|string} params.canteenId - Canteen ID
+ * @param {string} params.startDate - Start date (`YYYY-MM-DD`)
+ * @param {string} params.endDate - End date (`YYYY-MM-DD`)
+ * @param {string} [params.ctypeCode="VIS"] - Customer type code for pricing
+ * @returns {Promise<{menuItems: Array<object>, holidays: Array<object>}>} Published menu rows and holiday records
  */
 export const getWeeklyPublishedMenuRaw = async ({ canteenId, startDate, endDate, ctypeCode }) => {
   const [menuRows, holidayRows] = await Promise.all([
@@ -170,7 +252,13 @@ export const getWeeklyPublishedMenuRaw = async ({ canteenId, startDate, endDate,
 };
 
 /**
- * Fetches existing bookings for a customer in a date range.
+ * Fetches existing non-cancelled bookings for a customer in a date range.
+ *
+ * @param {object} params - Range parameters
+ * @param {number} params.customerId - Customer ID
+ * @param {string} params.startDate - Start date (`YYYY-MM-DD`)
+ * @param {string} params.endDate - End date (`YYYY-MM-DD`)
+ * @returns {Promise<Array<object>>} Existing booking summary rows
  */
 export const getExistingBookingsInRange = async ({ customerId, startDate, endDate }) => {
   return await bookingRepository.getExistingBookingsInRange({
@@ -182,6 +270,10 @@ export const getExistingBookingsInRange = async ({ customerId, startDate, endDat
 
 /**
  * Resolves active bookings by RFID access key hash.
+ *
+ * @param {string} rfidHash - Scanned RFID hash or UID
+ * @param {number|null} [serviceId=null] - Optional service ID filter
+ * @returns {Promise<Array<object>>} Active bookings for today, or an empty array if no customer matches
  */
 export const getBookingsByRfid = async (rfidHash, serviceId = null) => {
   // 1. Validate the RFID access key to get the customer
@@ -198,19 +290,34 @@ export const getBookingsByRfid = async (rfidHash, serviceId = null) => {
 // CORE SERVICE WORKFLOWS
 // ===========================================================================
 
+/**
+ * Fetches a single booking by ID after verifying caller ownership or canteen staff access.
+ *
+ * @param {number|string} bookingId - Booking ID
+ * @param {object|null} [user=null] - Authenticated user object for authorization check
+ * @returns {Promise<{HEADER: object, ITEMS: Array<object>}>} Booking header and items
+ */
 export const getBooking = async (bookingId, user = null) => {
   const booking = await bookingRepository.getBooking(bookingId);
   if (!booking.HEADER) {
     throw new NotFoundError("Booking not found");
   }
 
-  if (user && user.CUSTOMERID && booking.HEADER.CUSTOMERID !== user.CUSTOMERID) {
-    throw new ForbiddenError("You do not have permission to view this booking");
-  }
+  assertCanAccessBooking(booking, user, "view");
 
   return booking;
 };
 
+/**
+ * Fetches an active pre-booking for the given customer, canteen, service, and date.
+ *
+ * @param {object} params - Context parameters
+ * @param {number} params.customerId - Customer ID
+ * @param {number|null} params.canteenId - Canteen ID
+ * @param {number} params.serviceId - Meal service ID
+ * @param {string|Date} params.serviceDate - Service date
+ * @returns {Promise<{HEADER: object, ITEMS: Array<object>}|null>} Active booking header and items, or `null`
+ */
 export const getActiveBooking = async ({ customerId, canteenId, serviceId, serviceDate }) => {
   const activeBooking = await getActiveBookingForContext({
     customerId,
@@ -226,6 +333,14 @@ async function fetchBookingsWithCanteenFilter(filters) {
   return await bookingRepository.listBookings(filters);
 }
 
+/**
+ * Lists bookings scoped by the caller's role (personal bookings for customers, canteen-scoped for staff,
+ * unrestricted for SYSADM) with optional customer-history pagination.
+ *
+ * @param {object} filters - Query filters and optional `page`/`pageSize` pagination fields
+ * @param {object|null} [user=null] - Authenticated user object
+ * @returns {Promise<Array<object>|{rows: Array<object>, pagination: object}>} Booking list or paginated result
+ */
 export const listBookings = async (filters, user = null) => {
   const finalFilters = { ...filters };
   const hasCanteenRole = hasAnyCanteenRole(user);
@@ -285,10 +400,23 @@ export const listBookings = async (filters, user = null) => {
   return await fetchBookingsWithCanteenFilter(finalFilters);
 };
 
+/**
+ * Fetches kitchen preparation quantities for a day slot.
+ *
+ * @param {number|string} daySlotId - Day slot ID
+ * @returns {Promise<Array<object>>} Kitchen prep rows
+ */
 export const fetchKitchenPrep = async (daySlotId) => {
   return await bookingRepository.getKitchenPrep(daySlotId);
 };
 
+/**
+ * Validates `BOOKUNTIL` cutoffs and creates a new booking.
+ *
+ * @param {object} data - Validated booking creation payload
+ * @param {object} user - Authenticated user placing the booking
+ * @returns {Promise<object|null>} Created booking summary row
+ */
 export const createBooking = async (data, user) => {
   const customerId = user?.CUSTOMERID || data.PCUSTOMERID;
 
@@ -310,6 +438,14 @@ export const createBooking = async (data, user) => {
   });
 };
 
+/**
+ * Adds a single item to an existing active booking.
+ *
+ * @param {number|string} bookingId - Target booking ID
+ * @param {object} itemData - Validated item payload containing `DAYMENUID` and `QTY`
+ * @param {object} user - Authenticated user
+ * @returns {Promise<object>} Added item summary and refreshed booking totals
+ */
 export const addBookingItem = async (bookingId, itemData, user) => {
   return await addBookingItemIncremental({
     bookingId: Number(bookingId),
@@ -318,9 +454,19 @@ export const addBookingItem = async (bookingId, itemData, user) => {
     userId: user.USERID,
     customerId: user.CUSTOMERID,
     ctypeCode: user.CTYPECODE,
+    user,
   });
 };
 
+/**
+ * Updates the quantity of an existing booking item.
+ *
+ * @param {number|string} bookingId - Target booking ID
+ * @param {number|string} itemId - Target booking item ID
+ * @param {object} data - Validated payload containing `QTY` or `PQTY`
+ * @param {object} user - Authenticated user
+ * @returns {Promise<object>} Updated item details and refreshed booking totals
+ */
 export const updateBookingItemQty = async (bookingId, itemId, data, user) => {
   const qty = data.QTY !== undefined ? data.QTY : data.PQTY;
   return await updateBookingItemQtyIncremental({
@@ -330,18 +476,25 @@ export const updateBookingItemQty = async (bookingId, itemId, data, user) => {
     userId: user.USERID,
     customerId: user.CUSTOMERID,
     ctypeCode: user.CTYPECODE,
+    user,
   });
 };
 
+/**
+ * Atomically replaces all items on an active booking, or cancels the booking if the item list is empty.
+ *
+ * @param {number|string} bookingId - Target booking ID
+ * @param {Array<object>} items - Replacement item list (`DAYMENUID`/`dayMenuId` and `QTY`/`qty`)
+ * @param {object} user - Authenticated user
+ * @returns {Promise<{HEADER: object|null, ITEMS: Array<object>}>} Refreshed booking header and items
+ */
 export const updateBookingItemsBatch = async (bookingId, items, user) => {
   const bookingInfo = await bookingRepository.getBooking(bookingId);
   if (!bookingInfo || !bookingInfo.HEADER) {
     throw new NotFoundError("Booking not found");
   }
 
-  if (user && user.CUSTOMERID && bookingInfo.HEADER.CUSTOMERID !== user.CUSTOMERID) {
-    throw new ForbiddenError("You do not have permission to modify this booking");
-  }
+  assertCanAccessBooking(bookingInfo, user, "modify");
 
   if (bookingInfo.HEADER.STATUSCODE !== "CRT") {
     throw new BadRequestError("Only active bookings can be edited");
@@ -371,6 +524,15 @@ export const updateBookingItemsBatch = async (bookingId, items, user) => {
   return await bookingRepository.getBooking(bookingId);
 };
 
+/**
+ * Cancels an individual item on an active booking.
+ *
+ * @param {number|string} bookingId - Target booking ID
+ * @param {number|string} itemId - Target booking item ID
+ * @param {object} data - Cancellation payload (optional `PCANCELREASON`)
+ * @param {object} user - Authenticated user
+ * @returns {Promise<object>} Cancellation status and refreshed booking totals
+ */
 export const cancelBookingItem = async (bookingId, itemId, data, user) => {
   return await cancelBookingItemIncremental({
     bookingId: Number(bookingId),
@@ -379,18 +541,25 @@ export const cancelBookingItem = async (bookingId, itemId, data, user) => {
     userId: user.USERID,
     customerId: user.CUSTOMERID,
     ctypeCode: user.CTYPECODE,
+    user,
   });
 };
 
+/**
+ * Verifies ownership/access and cancellation cutoffs, then cancels an entire booking.
+ *
+ * @param {number|string} bookingId - Target booking ID
+ * @param {object} data - Cancellation payload (`PCANCELREASON`, `PISSTAFFOVERRIDE`, etc.)
+ * @param {object} user - Authenticated user
+ * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSCANCELBOOK`
+ */
 export const cancelBooking = async (bookingId, data, user) => {
   const bookingInfo = await bookingRepository.getBooking(bookingId);
   if (!bookingInfo || !bookingInfo.HEADER) {
     throw new NotFoundError("Booking not found");
   }
 
-  if (user && user.CUSTOMERID && bookingInfo.HEADER.CUSTOMERID !== user.CUSTOMERID) {
-    throw new ForbiddenError("You do not have permission to cancel this booking");
-  }
+  assertCanAccessBooking(bookingInfo, user, "cancel");
 
   // Check if past cancel cutoff
   const activeItems = (bookingInfo.ITEMS || []).filter(
@@ -423,8 +592,7 @@ const assertNotFutureBooking = async (bookingId, actionDescription) => {
     typeof servDate === "string"
       ? servDate.slice(0, 10)
       : new Date(servDate).toISOString().slice(0, 10);
-  const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const todayStr = getTodayIST();
 
   if (servDateStr > todayStr) {
     throw new BadRequestError(
@@ -433,6 +601,15 @@ const assertNotFutureBooking = async (bookingId, actionDescription) => {
   }
 };
 
+/**
+ * Serves an entire booking after confirming its service date is not in the future.
+ *
+ * @param {number|string} bookingId - Booking ID
+ * @param {object} data - Serve payload
+ * @param {number} userId - Staff user ID serving the booking
+ * @param {number|null} [kioskId=null] - Optional kiosk ID
+ * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSSERVEBOOK`
+ */
 export const serveBooking = async (bookingId, data, userId, kioskId = null) => {
   await assertNotFutureBooking(bookingId, "serve");
   return await bookingRepository.serveBooking({
@@ -443,6 +620,14 @@ export const serveBooking = async (bookingId, data, userId, kioskId = null) => {
   });
 };
 
+/**
+ * Marks a booking as no-show after confirming its service date is not in the future.
+ *
+ * @param {number|string} bookingId - Booking ID
+ * @param {object} data - No-show payload (`PCHGREASON`, etc.)
+ * @param {number} userId - Staff user ID marking no-show
+ * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSNOSHOWSINGLEBOOK`
+ */
 export const noShowBooking = async (bookingId, data, userId) => {
   await assertNotFutureBooking(bookingId, "mark as no-show");
   return await bookingRepository.noShowBooking({
@@ -452,6 +637,14 @@ export const noShowBooking = async (bookingId, data, userId) => {
   });
 };
 
+/**
+ * Toggles kiosk availability for a day menu item.
+ *
+ * @param {number|string} dayMenuId - Day menu item ID
+ * @param {object} data - Toggle payload (`PISKIOSK`)
+ * @param {number} userId - Staff user ID performing the toggle
+ * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSTOGGLEKIOSK`
+ */
 export const toggleKiosk = async (dayMenuId, data, userId) => {
   return await bookingRepository.toggleKiosk({
     PDAYMENUID: Number(dayMenuId),
@@ -460,6 +653,13 @@ export const toggleKiosk = async (dayMenuId, data, userId) => {
   });
 };
 
+/**
+ * Scans an RFID hash to retrieve today's active bookings for the matched customer.
+ *
+ * @param {string} rfidHash - Scanned RFID hash or UID
+ * @param {number|null} [serviceId] - Optional meal service ID filter
+ * @returns {Promise<Array<object>>} Today's active bookings for the customer
+ */
 export const scanRfid = async (rfidHash, serviceId) => {
   const bookings = await getBookingsByRfid(rfidHash, serviceId);
 
@@ -470,6 +670,15 @@ export const scanRfid = async (rfidHash, serviceId) => {
   return bookings;
 };
 
+/**
+ * Serves an individual booking item after confirming the booking is not future-dated.
+ *
+ * @param {number|string} bookingId - Booking ID
+ * @param {number|string} itemId - Booking item ID
+ * @param {object} data - Serve payload (`PKIOSKID`, `PSERVEREASON`, `CHGREASON`)
+ * @param {number} userId - Staff user ID serving the item
+ * @returns {Promise<object|null>} Updated booking item row
+ */
 export const serveBookingItem = async (bookingId, itemId, data, userId) => {
   await assertNotFutureBooking(bookingId, "serve an item from");
   return await bookingRepository.serveBookingItem({
@@ -481,13 +690,16 @@ export const serveBookingItem = async (bookingId, itemId, data, userId) => {
   });
 };
 
-// export const resolveBooking = async (identifier, canteenId = null, serviceId = null, kioskId = null, daySlotId = null) => {
-//   const booking = await bookingRepository.resolveBookingByIdentifier(identifier, canteenId, serviceId, kioskId, daySlotId);
-//   if (!booking) {
-//     throw new NotFoundError("No active booking found for this identifier");
-//   }
-//   return booking;
-// };
+/**
+ * Resolves an active booking at a serving counter by booking number, RFID, employee code, or 10-digit phone number.
+ *
+ * @param {string} identifier - Booking number, RFID hash, employee code, customer ID, or 10-digit mobile number
+ * @param {number|null} [canteenId=null] - Optional canteen ID scope
+ * @param {number|null} [serviceId=null] - Optional service ID scope
+ * @param {number|null} [kioskId=null] - Optional kiosk ID
+ * @param {number|null} [daySlotId=null] - Optional day slot ID
+ * @returns {Promise<{HEADER: object, ITEMS: Array<object>}>} Resolved booking header and items
+ */
 export const resolveBooking = async (identifier, canteenId = null, serviceId = null, kioskId = null, daySlotId = null) => {
   let targetIdentifier = (identifier || "").trim();
 
@@ -523,6 +735,13 @@ export const resolveBooking = async (identifier, canteenId = null, serviceId = n
 
 
 
+/**
+ * Creates a batch of pre-bookings for a multi-day / 5-day weekly pass.
+ *
+ * @param {object} data - Weekly booking batch payload
+ * @param {object} user - Authenticated user placing the bookings
+ * @returns {Promise<Array<object>>} Created booking rows
+ */
 export const createWeeklyBookingBatch = async (data, user) => {
   const customerId = user?.CUSTOMERID || data.PCUSTOMERID;
   if (!customerId) {
@@ -540,6 +759,16 @@ export const createWeeklyBookingBatch = async (data, user) => {
   return createdBookings;
 };
 
+/**
+ * Builds a structured weekly published menu map annotated with holidays, base items, and user bookings.
+ *
+ * @param {object} params - Weekly menu query parameters
+ * @param {number|string} params.canteenId - Canteen ID
+ * @param {string} params.startDate - Range start date (`YYYY-MM-DD`)
+ * @param {string} params.endDate - Range end date (`YYYY-MM-DD`)
+ * @param {object|null} [user=null] - Authenticated user object (used for customer type pricing and existing bookings)
+ * @returns {Promise<object>} Structured weekly menu response (`daysMap`, `holidays`, `existingBookings`, `services`)
+ */
 export const getWeeklyPublishedMenu = async ({ canteenId, startDate, endDate }, user = null) => {
   const ctypeCode = user?.CTYPECODE || "VIS";
   const { menuItems, holidays } = await getWeeklyPublishedMenuRaw({
@@ -668,6 +897,13 @@ export const getWeeklyPublishedMenu = async ({ canteenId, startDate, endDate }, 
   };
 };
 
+/**
+ * Generates printable booking report metadata and item rows for an authorized canteen staff/manager user.
+ *
+ * @param {object} query - Report query parameters (`canteenId`, `serviceId`, `fromDate`/`date`, `toDate`, `statusCodes`)
+ * @param {object} user - Authenticated staff or manager user
+ * @returns {Promise<{META: object, ROWS: Array<object>}>} Formatted report metadata and booking item rows
+ */
 export const getBookingPrintReport = async (query, user) => {
   const canteenId = Number(query.canteenId);
   if (!canAccessCanteen(user, canteenId, ["CNTMGR", "CNTAST", "CNTSTF"])) {
@@ -720,4 +956,39 @@ export const getBookingPrintReport = async (query, user) => {
       QUANTITY: Number(r.QUANTITY || 0),
     })),
   };
+};
+
+const resolveAccessibleCanteenId = (canteenId, user) => {
+  const resolved = canteenId ? Number(canteenId) : getDefaultCanteenId(user, STAFF_ROLES);
+  if (!resolved || !Number.isInteger(resolved) || resolved <= 0) {
+    throw new BadRequestError("A valid canteenId is required");
+  }
+  if (!canAccessCanteen(user, resolved, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not assigned to this canteen for counter operations");
+  }
+  return resolved;
+};
+
+/**
+ * Fetches today's meal slots for an accessible canteen counter.
+ *
+ * @param {number|string|null} canteenId - Explicit canteen ID or `null` to use user's default staff canteen
+ * @param {object} user - Authenticated canteen staff user
+ * @returns {Promise<Array<object>>} Today's meal slot rows
+ */
+export const getTodaySlots = async (canteenId, user) => {
+  const resolvedCanteenId = resolveAccessibleCanteenId(canteenId, user);
+  return await bookingRepository.getTodaySlots(resolvedCanteenId);
+};
+
+/**
+ * Fetches the currently active meal slot for an accessible canteen counter.
+ *
+ * @param {number|string|null} canteenId - Explicit canteen ID or `null` to use user's default staff canteen
+ * @param {object} user - Authenticated canteen staff user
+ * @returns {Promise<object|null>} Current active meal slot or `null`
+ */
+export const getCurrentSlot = async (canteenId, user) => {
+  const resolvedCanteenId = resolveAccessibleCanteenId(canteenId, user);
+  return await bookingRepository.getCurrentSlot(resolvedCanteenId);
 };

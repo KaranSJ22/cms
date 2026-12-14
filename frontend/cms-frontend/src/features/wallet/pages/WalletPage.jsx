@@ -69,10 +69,7 @@ export default function WalletPage() {
     <div className="space-y-8 font-inter">
       {/* ── Header ── */}
       <PageHeader
-        badge="TARIFFS & WALLET"
-        badgeVariant="orange"
-        title="Canteen Wallet Console"
-        subtitle="Cash top-ups, balance oversight, and withdrawal approvals for Contract Employees & Visitors."
+        pageKey="wallet"
         actions={
           <WithdrawalsFilterTabs
             activeTab={activeTab}

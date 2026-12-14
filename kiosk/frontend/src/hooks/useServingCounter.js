@@ -136,10 +136,14 @@ export const useServingCounter = () => {
     setServeSuccess(null);
 
     try {
-      const res = await kioskApi.counterResolve(cleanId, {
-        canteenId: selectedCanteen?.canteenId || 1,
-        daySlotId: activeSlot?.DAYSLOTID || null,
-      });
+      const res = await kioskApi.counterResolve(
+        cleanId,
+        {
+          canteenId: selectedCanteen?.canteenId || 1,
+          daySlotId: activeSlot?.DAYSLOTID || null,
+        },
+        staffSession?.token
+      );
 
       const data = res.data?.DATA || res.data;
       setOrderData(data);

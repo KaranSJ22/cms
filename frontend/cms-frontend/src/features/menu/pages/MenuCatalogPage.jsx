@@ -68,10 +68,7 @@ export default function MenuCatalogPage() {
     <div className="space-y-6">
       {/* Space Blue Header */}
       <PageHeader
-        badge="MENU PLANNING & CATALOG"
-        badgeVariant="orange"
-        title="Menu Catalog"
-        subtitle="Manage your global food and beverage offerings and service associations."
+        pageKey="catalog"
         actions={
           <button
             onClick={handleOpenAdd}

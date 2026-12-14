@@ -2,11 +2,27 @@ import * as ReportRepository from "./report.repository.js";
 import { NotFoundError } from "../../common/errors/appError.js";
 import { getMonthDateRange } from "../../utils/dateTime.js";
 
+/**
+ * Fetches kitchen preparation summary and customer-type breakdown for a day slot.
+ * @param {number} daySlotId - Day slot identifier.
+ * @returns {Promise<{summary: Array<Object>, breakdownByCustomerType: Array<Object>}>} Kitchen summary and breakdown datasets.
+ */
 export const getKitchenSummary = async (daySlotId) => {
   const result = await ReportRepository.getKitchenSummary(daySlotId);
   return result;
 };
 
+/**
+ * Queries monthly payroll aggregate rows with optional role-derived customer-type scoping.
+ * @param {Object} params - Payroll query parameters.
+ * @param {string} params.startDate - Inclusive period start date.
+ * @param {string} params.endDate - Inclusive period end date.
+ * @param {number|string} [params.canteenId] - Optional canteen identifier.
+ * @param {Array<string>} [params.allowedTypes] - Optional list of allowed customer type codes used to infer filter when customerType is omitted.
+ * @param {string} [params.customerType] - Explicit customer type filter.
+ * @param {string} [params.loginId] - Optional login ID filter.
+ * @returns {Promise<Array<Object>>} Monthly payroll aggregate rows.
+ */
 export const findMonthlyPayrollData = async ({
   startDate,
   endDate,
@@ -33,20 +49,45 @@ export const findMonthlyPayrollData = async ({
   });
 };
 
+/**
+ * Finds an employee profile by customer ID for payroll reporting.
+ * @param {number|string} customerId - Customer identifier.
+ * @returns {Promise<Object|null>} Employee profile record, or null if not found.
+ */
 export const findEmployeeProfile = async (customerId) => {
   return await ReportRepository.getEmployeeProfile(customerId);
 };
 
+/**
+ * Finds monthly booking headers for a customer within a date range.
+ * @param {Object} params - Query parameters.
+ * @param {number|string} params.customerId - Customer identifier.
+ * @param {string} params.startDate - Inclusive period start date.
+ * @param {string} params.endDate - Inclusive period end date.
+ * @returns {Promise<Array<Object>>} Monthly booking header rows.
+ */
 export const findEmployeeMonthlyBookings = async ({ customerId, startDate, endDate }) => {
   return await ReportRepository.getEmployeeMonthlyBookings({ customerId, startDate, endDate });
 };
 
+/**
+ * Finds itemized booking details with canteen metadata for the given booking IDs.
+ * @param {Array<number|string>} bookIds - Booking identifiers.
+ * @returns {Promise<Array<Object>>} Itemized booking rows with canteen details.
+ */
 export const findBookingItemsWithCanteen = async (bookIds) => {
   return await ReportRepository.getBookingItemsWithCanteen(bookIds);
 };
 
 /**
  * Monthly Payroll Summary for Permanent and Other Centre Employees.
+ * @param {Object} params - Report filter options.
+ * @param {number} [params.month] - Target calendar month (1-12).
+ * @param {number} [params.year] - Target calendar year.
+ * @param {number|string} [params.canteenId] - Optional canteen ID filter.
+ * @param {string} [params.customerType="ALL"] - Customer type filter ("ALL", "PRM"/"PERMEMP", "OCE"/"OCEEMP").
+ * @param {string} [params.loginId=""] - Optional login ID filter.
+ * @returns {Promise<{period: Object, summary: Object, employees: Array<Object>}>} Period metadata, KPI totals, and employee payroll rows.
  */
 export const getMonthlyPayrollReport = async ({
   month,
@@ -111,6 +152,11 @@ export const getMonthlyPayrollReport = async ({
 
 /**
  * Itemized breakdown of an employee's monthly meal bookings for audit and verification.
+ * @param {Object} params - Breakdown query parameters.
+ * @param {number|string} params.customerId - Customer identifier.
+ * @param {number} [params.month] - Target calendar month (1-12).
+ * @param {number} [params.year] - Target calendar year.
+ * @returns {Promise<{employee: Object, period: Object, bookings: Array<Object>}>} Employee profile, period metadata, and bookings with line items.
  */
 export const getEmployeeMonthlyPayrollBreakdown = async ({
   customerId,
