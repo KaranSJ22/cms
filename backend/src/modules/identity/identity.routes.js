@@ -8,6 +8,14 @@ import {
   assignCanteenRoleSchema,
   removeCanteenRoleSchema,
   removeUserRoleSchema,
+  searchEmployeesSchema,
+  preRegisterPermanentEmployeeSchema,
+  createContractEmployeeSchema,
+  updateContractEmployeeSchema,
+  listContractEmployeesSchema,
+  createVisitorSchema,
+  updateVisitorSchema,
+  listVisitorsSchema,
 } from "./identity.validation.js";
 
 import {
@@ -20,6 +28,14 @@ import {
   getCanteenRolesController,
   removeUserRoleController,
   getUserRolesSummaryController,
+  searchEmployeesController,
+  preRegisterPermanentEmployeeController,
+  listContractEmployeesController,
+  createContractEmployeeController,
+  updateContractEmployeeController,
+  listVisitorsController,
+  createVisitorController,
+  updateVisitorController,
 } from "./identity.controller.js";
 
 const router = express.Router();
@@ -79,6 +95,70 @@ router.get(
   authenticate,
   authorizeRoles("SYSADM"),
   getCanteenRolesController
+);
+
+router.get(
+  "/employees/search",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(searchEmployeesSchema),
+  searchEmployeesController
+);
+
+router.post(
+  "/permanent-employees/pre-register",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(preRegisterPermanentEmployeeSchema),
+  preRegisterPermanentEmployeeController
+);
+
+router.get(
+  "/contract-employees",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(listContractEmployeesSchema),
+  listContractEmployeesController
+);
+
+router.post(
+  "/contract-employees",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(createContractEmployeeSchema),
+  createContractEmployeeController
+);
+
+router.put(
+  "/contract-employees/:customerId",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(updateContractEmployeeSchema),
+  updateContractEmployeeController
+);
+
+router.get(
+  "/visitors",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(listVisitorsSchema),
+  listVisitorsController
+);
+
+router.post(
+  "/visitors",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(createVisitorSchema),
+  createVisitorController
+);
+
+router.put(
+  "/visitors/:customerId",
+  authenticate,
+  authorizeRoles("SYSADM"),
+  validate(updateVisitorSchema),
+  updateVisitorController
 );
 
 export default router;

@@ -25,14 +25,13 @@ import {
  * - Booking item / full order dispensing actions
  */
 export function useServingTerminal() {
-  const { user, activeCanteen, activeCanteenId, setActiveCanteenId, login } = useAuth();
+  const { user, activeCanteen, activeCanteenId, setActiveCanteenId, login, logout } = useAuth();
 
   // Canteen Facility Discovery
   const [canteens, setCanteens] = useState([]);
-  const [selectedCanteenId, setSelectedCanteenId] = useState(() => {
-    const saved = localStorage.getItem("cms_kiosk_canteen_id");
-    return saved ? Number(saved) : (activeCanteenId || 1);
-  });
+  const [selectedCanteenId, setSelectedCanteenId] = useState(null);
+  const [facilityError, setFacilityError] = useState("");
+  const isOperator = isSysAdmin(user) || hasAnyCanteenRole(user, STAFF_ROLES);
 
   // Shift Login State (if not yet authenticated)
   const [shiftLoginId, setShiftLoginId] = useState("");
@@ -55,25 +54,34 @@ export function useServingTerminal() {
 
   const inputRef = useRef(null);
 
-  // 1. Fetch available canteens on mount (via authenticated /api/canteens, not kiosk-only route)
+  // Load only after the staff session is ready. A saved selection may belong to a previous operator.
   useEffect(() => {
-    canteenService
-      .getCanteens()
-      .then((list) => {
-        const activeList = (list || []).filter(
-          (c) => c.STATUSID === 10 || c.STATUSCODE === "ACT"
-        );
-        setCanteens(activeList);
-        if (activeList.length > 0) {
-          const saved = localStorage.getItem("cms_kiosk_canteen_id");
-          const initialId = saved
-            ? Number(saved)
-            : activeCanteenId || activeList[0].CANTEENID;
-          setSelectedCanteenId(initialId);
-        }
-      })
-      .catch((err) => console.warn("Could not load canteens for terminal", err));
-  }, [activeCanteenId]);
+    if (!isOperator || user?.MUSTCHANGEPWD) return;
+    let cancelled = false;
+    canteenService.getCanteens().then((list) => {
+      if (cancelled) return;
+      const available = list.filter(c =>
+        (Number(c.STATUSID) === 10 || c.STATUSCODE === "ACT") &&
+        canAccessCanteen(user, c.CANTEENID, STAFF_ROLES)
+      );
+      setCanteens(available);
+      if (!available.length) {
+        setFacilityError("No active canteen is assigned to this account.");
+        return;
+      }
+      setFacilityError("");
+      const saved = Number(localStorage.getItem("cms_kiosk_canteen_id"));
+      const candidates = [saved, activeCanteenId, getDefaultCanteenId(user, STAFF_ROLES)];
+      const allowedId = candidates.find(id => available.some(c => Number(c.CANTEENID) === id));
+      const id = allowedId || Number(available[0].CANTEENID);
+      setSelectedCanteenId(id);
+      localStorage.setItem("cms_kiosk_canteen_id", String(id));
+      if (id !== activeCanteenId) setActiveCanteenId(id);
+    }).catch(() => {
+      if (!cancelled) setFacilityError("Could not load available canteens. Sign in again to retry.");
+    });
+    return () => { cancelled = true; };
+  }, [isOperator, user, activeCanteenId, setActiveCanteenId]);
 
   // 2. Fetch today's scheduled meal slots for the selected canteen
   const loadTodaySlots = useCallback(async () => {
@@ -118,37 +126,21 @@ export function useServingTerminal() {
     }
   }, [user, activeBooking, error, successMsg]);
 
-  // Handle Shift Login with explicit Canteen selection
+  // Authenticate before discovering assigned canteens.
   const handleShiftLogin = async (e) => {
     e.preventDefault();
     if (!shiftLoginId.trim() || !shiftPassword) return;
 
     setShiftLoginLoading(true);
     setShiftLoginError(null);
+    setFacilityError("");
 
     try {
       const loggedUser = await login(shiftLoginId.trim(), shiftPassword);
-      const hasStaffRole =
-        isSysAdmin(loggedUser) ||
-        hasAnyCanteenRole(loggedUser, STAFF_ROLES);
-
-      if (!hasStaffRole) {
-        setShiftLoginError(
-          "Access Denied: This terminal requires a Canteen Staff (CNTSTF) or Manager (CNTMGR) account."
-        );
-        return;
-      }
-
-      // Ensure active canteen is set and persisted
-      const isAssigned = canAccessCanteen(loggedUser, selectedCanteenId);
-      if (!isAssigned && (loggedUser?.CANTEENROLES || []).length > 0) {
-        const fallbackCanteen = getDefaultCanteenId(loggedUser);
-        setSelectedCanteenId(fallbackCanteen);
-        localStorage.setItem("cms_kiosk_canteen_id", String(fallbackCanteen));
-        if (setActiveCanteenId) setActiveCanteenId(fallbackCanteen);
-      } else {
-        localStorage.setItem("cms_kiosk_canteen_id", String(selectedCanteenId));
-        if (setActiveCanteenId) setActiveCanteenId(selectedCanteenId);
+      setShiftPassword("");
+      if (!isSysAdmin(loggedUser) && !hasAnyCanteenRole(loggedUser, STAFF_ROLES)) {
+        logout();
+        setShiftLoginError("This terminal requires an active staff, assistant or manager assignment.");
       }
     } catch (err) {
       setShiftLoginError({
@@ -343,6 +335,8 @@ export function useServingTerminal() {
 
   return {
     user,
+    logout,
+    facilityError: user && !isOperator ? "This account has no serving counter access." : facilityError,
     canteens,
     selectedCanteenId,
     setSelectedCanteenId,

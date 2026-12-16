@@ -1,4 +1,4 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection } from "../../db/connection.js";
 
 /**
  * Official Request Repository
@@ -11,68 +11,69 @@ import { callSP } from "../../db/connection.js";
 // ============================================================
 
 /**
- * Lists official catering services for a canteen with nested combos and combo items using stored procedure `CMSOFFLISTSERVICES`.
+ * Lists official catering services for a canteen with nested combos and combo items using `CMSOFFLISTSERVICES`, `CMSOFFLSTCMBOS`, and `CMSOFFLSTCMBITM`.
  * @param {number|string} canteenId - Canteen ID.
  * @param {number|string|null} [statusId=null] - Optional status ID filter.
- * @returns {Promise<Array<Object>>} Services enriched with `COMBOS[].ITEMS`; unwraps `allSets[0]` (services), `allSets[1]` (combos), and `allSets[2]` (combo items).
+ * @returns {Promise<Array<Object>>} Services enriched with `COMBOS[].ITEMS`.
  */
 export const listServicesByCanteen = async (canteenId, statusId = null) => {
-  const { allSets } = await callSP("CMSOFFLISTSERVICES", [
-    canteenId,
-    statusId || null,
-  ]);
-  const services = allSets[0] || [];
-  const combos = allSets[1] || [];
-  const comboItems = allSets[2] || [];
+  return withConnection(async (conn) => {
+    const params = [canteenId, statusId || null];
+    const { firstSet: services } = await conn.callSP("CMSOFFLISTSERVICES", params);
+    const { firstSet: combos } = await conn.callSP("CMSOFFLSTCMBOS", params);
+    const { firstSet: comboItems } = await conn.callSP("CMSOFFLSTCMBITM", params);
 
-  const itemsByCombo = {};
-  for (const item of comboItems) {
-    if (!itemsByCombo[item.OFFCOMBOID]) {
-      itemsByCombo[item.OFFCOMBOID] = [];
+    const itemsByCombo = {};
+    for (const item of comboItems || []) {
+      if (!itemsByCombo[item.OFFCOMBOID]) {
+        itemsByCombo[item.OFFCOMBOID] = [];
+      }
+      itemsByCombo[item.OFFCOMBOID].push(item);
     }
-    itemsByCombo[item.OFFCOMBOID].push(item);
-  }
 
-  const combosByService = {};
-  for (const combo of combos) {
-    combo.ITEMS = itemsByCombo[combo.OFFCOMBOID] || [];
-    if (!combosByService[combo.OFFSERVID]) {
-      combosByService[combo.OFFSERVID] = [];
+    const combosByService = {};
+    for (const combo of combos || []) {
+      combo.ITEMS = itemsByCombo[combo.OFFCOMBOID] || [];
+      if (!combosByService[combo.OFFSERVID]) {
+        combosByService[combo.OFFSERVID] = [];
+      }
+      combosByService[combo.OFFSERVID].push(combo);
     }
-    combosByService[combo.OFFSERVID].push(combo);
-  }
 
-  return services.map((s) => ({
-    ...s,
-    COMBOS: combosByService[s.OFFSERVID] || [],
-  }));
+    return (services || []).map((s) => ({
+      ...s,
+      COMBOS: combosByService[s.OFFSERVID] || [],
+    }));
+  });
 };
 
 /**
- * Retrieves an official service with its nested combos and items using stored procedure `CMSOFFGETSERVICE`.
+ * Retrieves an official service with its nested combos and items using `CMSOFFGETSERVICE`, `CMSOFFGETSVCCMB`, and `CMSOFFGETSVCITM`.
  * @param {number|string} serviceId - Official service ID.
- * @returns {Promise<Object|null>} Service with `COMBOS[].ITEMS` or `null`; unwraps `allSets[0][0]` (service), `allSets[1]` (combos), and `allSets[2]` (combo items).
+ * @returns {Promise<Object|null>} Service with `COMBOS[].ITEMS` or `null`.
  */
 export const getServiceDetails = async (serviceId) => {
-  const { allSets } = await callSP("CMSOFFGETSERVICE", [serviceId]);
-  const service = allSets[0]?.[0];
-  if (!service) return null;
+  const sid = Number(serviceId);
+  return withConnection(async (conn) => {
+    const { firstRow: service } = await conn.callSP("CMSOFFGETSERVICE", [sid]);
+    if (!service) return null;
 
-  const combos = allSets[1] || [];
-  const items = allSets[2] || [];
+    const { firstSet: combos } = await conn.callSP("CMSOFFGETSVCCMB", [sid]);
+    const { firstSet: items } = await conn.callSP("CMSOFFGETSVCITM", [sid]);
 
-  const itemsByCombo = {};
-  for (const item of items) {
-    if (!itemsByCombo[item.OFFCOMBOID]) itemsByCombo[item.OFFCOMBOID] = [];
-    itemsByCombo[item.OFFCOMBOID].push(item);
-  }
+    const itemsByCombo = {};
+    for (const item of items || []) {
+      if (!itemsByCombo[item.OFFCOMBOID]) itemsByCombo[item.OFFCOMBOID] = [];
+      itemsByCombo[item.OFFCOMBOID].push(item);
+    }
 
-  service.COMBOS = combos.map((c) => ({
-    ...c,
-    ITEMS: itemsByCombo[c.OFFCOMBOID] || [],
-  }));
+    service.COMBOS = (combos || []).map((c) => ({
+      ...c,
+      ITEMS: itemsByCombo[c.OFFCOMBOID] || [],
+    }));
 
-  return service;
+    return service;
+  });
 };
 
 /**
@@ -104,16 +105,17 @@ export const createService = async (serviceData, userId) => {
  */
 export const updateService = async (serviceId, updateData, userId) => {
   const { SERVNAME, DESCR, CUTOFFHOURS, REQAPPRLVL, STATUSID } = updateData;
+  const sid = Number(serviceId);
   await callSP("CMSOFFUPDATESERVICE", [
-    serviceId,
+    sid,
     SERVNAME !== undefined ? SERVNAME : null,
     DESCR !== undefined ? DESCR : null,
-    CUTOFFHOURS !== undefined ? CUTOFFHOURS : null,
+    CUTOFFHOURS !== undefined ? Number(CUTOFFHOURS) : null,
     REQAPPRLVL !== undefined ? REQAPPRLVL : null,
-    STATUSID !== undefined ? STATUSID : null,
-    userId,
+    STATUSID !== undefined ? Number(STATUSID) : null,
+    Number(userId),
   ]);
-  return await getServiceDetails(serviceId);
+  return await getServiceDetails(sid);
 };
 
 /**
@@ -156,15 +158,15 @@ export const updateCombo = async (comboId, updateData, userId) => {
   const itemsJson = updateData.ITEMS ? JSON.stringify(updateData.ITEMS) : null;
 
   await callSP("CMSOFFUPDATECOMBO", [
-    comboId,
+    Number(comboId),
     updateData.COMBONAME || null,
     updateData.DESCR || null,
     grossVal,
     handlingVal,
     comboPriceVal,
-    updateData.STATUSID || null,
+    updateData.STATUSID ? Number(updateData.STATUSID) : null,
     itemsJson,
-    userId,
+    Number(userId),
   ]);
   return true;
 };
@@ -176,7 +178,7 @@ export const updateCombo = async (comboId, updateData, userId) => {
  * @returns {Promise<boolean>} True once the procedure completes.
  */
 export const deleteCombo = async (comboId, userId) => {
-  await callSP("CMSOFFDELETECOMBO", [comboId, userId]);
+  await callSP("CMSOFFDELETECOMBO", [Number(comboId), Number(userId)]);
   return true;
 };
 
@@ -315,18 +317,23 @@ export const createOfficialBooking = async ({
 };
 
 /**
- * Retrieves an official booking with combo items and workflow history using stored procedure `CMSOFFGETBOOKING`.
+ * Retrieves an official booking with combo items and workflow history using `CMSOFFGETBOOKING`, `CMSOFFGETBKITMS`, and `CMSOFFGETBKHIST`.
  * @param {number|string} bookingId - Official booking ID.
- * @returns {Promise<Object|null>} Booking object or `null`; unwraps `allSets[0][0]` (header), `allSets[1]` (`ITEMS`), and `allSets[2]` (`HISTORY`).
+ * @returns {Promise<Object|null>} Booking object with `ITEMS` and `HISTORY`, or `null`.
  */
 export const getOfficialBookingById = async (bookingId) => {
-  const { allSets } = await callSP("CMSOFFGETBOOKING", [bookingId]);
-  const booking = allSets[0]?.[0];
-  if (!booking) return null;
+  const id = Number(bookingId);
+  return withConnection(async (conn) => {
+    const { firstRow: booking } = await conn.callSP("CMSOFFGETBOOKING", [id]);
+    if (!booking) return null;
 
-  booking.ITEMS = allSets[1] || [];
-  booking.HISTORY = allSets[2] || [];
-  return booking;
+    const { firstSet: items } = await conn.callSP("CMSOFFGETBKITMS", [id]);
+    const { firstSet: history } = await conn.callSP("CMSOFFGETBKHIST", [id]);
+
+    booking.ITEMS = items || [];
+    booking.HISTORY = history || [];
+    return booking;
+  });
 };
 
 /**
@@ -335,7 +342,7 @@ export const getOfficialBookingById = async (bookingId) => {
  * @returns {Promise<Array<Object>>} Customer's official booking rows (`firstSet`).
  */
 export const listMyOfficialBookings = async (customerId) => {
-  const { firstSet } = await callSP("CMSOFFLISTMYBOOKINGS", [customerId]);
+  const { firstSet } = await callSP("CMSOFFLISTMYBOOKINGS", [Number(customerId)]);
   return firstSet;
 };
 
@@ -349,7 +356,7 @@ export const listMyOfficialBookings = async (customerId) => {
  * @returns {Promise<Array<Object>>} Assigned official booking rows (`firstSet`).
  */
 export const listAssignedApprovals = async (approverUserId) => {
-  const { firstSet } = await callSP("CMSOFFLISTASSIGNEDAPPR", [approverUserId]);
+  const { firstSet } = await callSP("CMSOFFLISTASSIGNEDAPPR", [Number(approverUserId)]);
   return firstSet;
 };
 
@@ -363,17 +370,18 @@ export const listAssignedApprovals = async (approverUserId) => {
  * @returns {Promise<{OFFBOOKID: number|string, ACTION: string, STATUSID: number}>} Normalized workflow transition result.
  */
 export const processApproverAction = async ({ bookingId, action, rejReason, approverUserId }) => {
+  const id = Number(bookingId);
   const spAction = action === "APPROVE" ? "FORWARD" : action;
   const { firstRow: row } = await callSP("CMSOFFPROCESSAPPROVER", [
-    bookingId,
+    id,
     spAction,
     rejReason || null,
-    approverUserId,
+    Number(approverUserId),
   ]);
   const nextStatus = (action === "APPROVE" || action === "FORWARD") ? 36 : 38;
   const actionLabel = action === "APPROVE" ? "APPROVED" : (action === "FORWARD" ? "FORWARDED" : "REJECTED");
   return {
-    OFFBOOKID: row?.OFFBOOKID || bookingId,
+    OFFBOOKID: row?.OFFBOOKID || id,
     ACTION: row?.ACTION || actionLabel,
     STATUSID: row?.STATUSID || nextStatus,
   };
@@ -389,7 +397,7 @@ export const processApproverAction = async ({ bookingId, action, rejReason, appr
  * @returns {Promise<Array<Object>>} Pending manager approval rows (`firstSet`).
  */
 export const listManagerPendingBookings = async (canteenId) => {
-  const { firstSet } = await callSP("CMSOFFLISTMGRPENDING", [canteenId]);
+  const { firstSet } = await callSP("CMSOFFLISTMGRPENDING", [Number(canteenId)]);
   return firstSet;
 };
 
@@ -403,16 +411,17 @@ export const listManagerPendingBookings = async (canteenId) => {
  * @returns {Promise<{OFFBOOKID: number|string, ACTION: string, STATUSID: number}>} Normalized manager decision result.
  */
 export const processManagerAction = async ({ bookingId, action, rejReason, managerUserId }) => {
+  const id = Number(bookingId);
   const { firstRow: row } = await callSP("CMSOFFPROCESSMANAGER", [
-    bookingId,
+    id,
     action,
     rejReason || null,
-    managerUserId,
+    Number(managerUserId),
   ]);
   const nextStatus = action === "ACCEPT" ? 37 : 38;
   const actionLabel = action === "ACCEPT" ? "CONFIRMED" : "REJECTED";
   return {
-    OFFBOOKID: row?.OFFBOOKID || bookingId,
+    OFFBOOKID: row?.OFFBOOKID || id,
     ACTION: row?.ACTION || row?.ACTIONCODE || actionLabel,
     STATUSID: row?.STATUSID || nextStatus,
   };
@@ -469,86 +478,87 @@ export const resubmitOfficialBooking = async ({
  * Lists confirmed official bookings with expanded combo item prep quantities using stored procedure `CMSOFFLISTCONFIRMED`.
  * @param {number|string} canteenId - Canteen ID.
  * @param {Object} [dateFilters={}] - Optional date range filters (`date`, `fromDate`, `toDate`).
- * @returns {Promise<Array<Object>>} Confirmed bookings with `ITEMS`; unwraps `allSets[0]` (bookings) and `allSets[1]` (combo items).
+ * @returns {Promise<Array<Object>>} Confirmed bookings (`CMSOFFLISTCONFIRMED`) enriched with `ITEMS` (`CMSOFFLSTCFMITM`).
  */
 export const listConfirmedOfficialBookings = async (canteenId, { date, fromDate, toDate } = {}) => {
   const startDate = date || fromDate || null;
   const endDate = date || toDate || null;
+  const params = [canteenId, startDate, endDate];
 
-  const { allSets } = await callSP("CMSOFFLISTCONFIRMED", [
-    canteenId,
-    startDate,
-    endDate,
-  ]);
-  const bookings = allSets[0] || [];
-  const items = allSets[1] || [];
+  return withConnection(async (conn) => {
+    const { firstSet: bookings } = await conn.callSP("CMSOFFLISTCONFIRMED", params);
+    if (!bookings?.length) {
+      return [];
+    }
 
-  const itemsByCombo = {};
-  for (const it of items) {
-    if (!itemsByCombo[it.OFFCOMBOID]) itemsByCombo[it.OFFCOMBOID] = [];
-    itemsByCombo[it.OFFCOMBOID].push(it);
-  }
+    const { firstSet: items } = await conn.callSP("CMSOFFLSTCFMITM", params);
 
-  return bookings.map((b) => {
-    const comboItems = itemsByCombo[b.OFFCOMBOID] || [];
-    return {
-      ...b,
-      ITEMS: comboItems.map((ci) => ({
-        ...ci,
-        TOTAL_PREP_QTY: Number(ci.QTY || 1) * Number(b.QUANTITY || 1),
-      })),
-    };
+    const itemsByCombo = {};
+    for (const it of items || []) {
+      if (!itemsByCombo[it.OFFCOMBOID]) itemsByCombo[it.OFFCOMBOID] = [];
+      itemsByCombo[it.OFFCOMBOID].push(it);
+    }
+
+    return bookings.map((b) => {
+      const comboItems = itemsByCombo[b.OFFCOMBOID] || [];
+      return {
+        ...b,
+        ITEMS: comboItems.map((ci) => ({
+          ...ci,
+          TOTAL_PREP_QTY: Number(ci.QTY || 1) * Number(b.QUANTITY || 1),
+        })),
+      };
+    });
   });
 };
 
 /**
- * Retrieves aggregated kitchen preparation summary and per-dish order breakdown for a date using stored procedure `CMSOFFGETKITCHENPREP`.
+ * Retrieves aggregated kitchen preparation summary and per-dish order breakdown for a date using `CMSOFFGETKITCHENPREP`, `CMSOFFKPORDERS`, and `CMSOFFKPSTATS`.
  * @param {number|string} canteenId - Canteen ID.
  * @param {string} targetDate - Target date (`YYYY-MM-DD`).
- * @returns {Promise<Object>} Prep summary and `DISHES`; unwraps `allSets[0]` (dish aggregates), `allSets[1]` (per-order dish breakdown), and `allSets[2]` (summary stats).
+ * @returns {Promise<Object>} Prep summary and `DISHES`.
  */
 export const getOfficialKitchenPrepSummary = async (canteenId, targetDate) => {
-  const { allSets } = await callSP("CMSOFFGETKITCHENPREP", [
-    canteenId,
-    targetDate,
-  ]);
-  const dishRows = allSets[0] || [];
-  const breakdownRows = allSets[1] || [];
-  const statsRows = allSets[2] || [];
+  return withConnection(async (conn) => {
+    const params = [canteenId, targetDate];
+    const { firstSet: dishRows } = await conn.callSP("CMSOFFGETKITCHENPREP", params);
+    const { firstSet: breakdownRows } = await conn.callSP("CMSOFFKPORDERS", params);
+    const { firstSet: statsRows } = await conn.callSP("CMSOFFKPSTATS", params);
 
-  const breakdownByDish = {};
-  for (const row of breakdownRows) {
-    if (!breakdownByDish[row.MENUITEMID]) breakdownByDish[row.MENUITEMID] = [];
-    breakdownByDish[row.MENUITEMID].push(row);
-  }
+    const breakdownByDish = {};
+    for (const row of breakdownRows || []) {
+      if (!breakdownByDish[row.MENUITEMID]) breakdownByDish[row.MENUITEMID] = [];
+      breakdownByDish[row.MENUITEMID].push(row);
+    }
 
-  const dishesWithOrders = dishRows.map((d) => ({
-    ...d,
-    ITEMID: d.MENUITEMID,
-    TOTAL_PREP_QTY: Number(d.TOTAL_PREP_QTY || 0),
-    ORDER_COUNT: Number(d.ORDER_COUNT || 0),
-    TOTAL_ORDERS_COUNT: Number(d.ORDER_COUNT || 0),
-    PREP_STATUS: d.PREP_STATUS || "PENDING",
-    ORDERS: breakdownByDish[d.MENUITEMID] || [],
-  }));
+    const dishesWithOrders = (dishRows || []).map((d) => ({
+      ...d,
+      ITEMID: d.MENUITEMID,
+      TOTAL_PREP_QTY: Number(d.TOTAL_PREP_QTY || 0),
+      ORDER_COUNT: Number(d.ORDER_COUNT || 0),
+      TOTAL_ORDERS_COUNT: Number(d.ORDER_COUNT || 0),
+      PREP_STATUS: d.PREP_STATUS || "PENDING",
+      ORDERS: breakdownByDish[d.MENUITEMID] || [],
+    }));
 
-  const totalEvents = Number(statsRows[0]?.TOTAL_EVENTS || 0);
-  const totalServings = Number(statsRows[0]?.TOTAL_SERVINGS || 0);
+    const totalEvents = Number(statsRows?.[0]?.TOTAL_EVENTS || 0);
+    const totalServings = Number(statsRows?.[0]?.TOTAL_SERVINGS || 0);
 
-  return {
-    DATE: targetDate,
-    TARGETDATE: targetDate,
-    CANTEENID: Number(canteenId),
-    TOTAL_BOOKINGS: totalEvents,
-    TOTAL_PAX: totalServings,
-    SUMMARY: statsRows[0] || {
-      TOTAL_EVENTS: 0,
-      TOTAL_SERVINGS: 0,
-      TOTAL_ATTENDEES: 0,
-      EARLIEST_EVENT: null,
-    },
-    DISHES: dishesWithOrders,
-  };
+    return {
+      DATE: targetDate,
+      TARGETDATE: targetDate,
+      CANTEENID: Number(canteenId),
+      TOTAL_BOOKINGS: totalEvents,
+      TOTAL_PAX: totalServings,
+      SUMMARY: statsRows?.[0] || {
+        TOTAL_EVENTS: 0,
+        TOTAL_SERVINGS: 0,
+        TOTAL_ATTENDEES: 0,
+        EARLIEST_EVENT: null,
+      },
+      DISHES: dishesWithOrders,
+    };
+  });
 };
 
 /**

@@ -72,17 +72,18 @@ BEGIN
             WHILE @VPOS <= @VLEN AND SUBSTRING(@VOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                 SELECT @VPOS = @VPOS + 1
 
-            SELECT @VTOKEN = ''
+            SELECT @VTOKEN = NULL
             WHILE @VPOS <= @VLEN
             BEGIN
                 SELECT @VCHAR = SUBSTRING(@VOBJ, @VPOS, 1)
                 IF @VCHAR IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                     BREAK
                 IF @VCHAR <> '"'
-                    SELECT @VTOKEN = @VTOKEN + @VCHAR
+                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCHAR
                 SELECT @VPOS = @VPOS + 1
             END
 
+            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                 SELECT @VDAYMENUID = CONVERT(INT, @VTOKEN)
         END
@@ -94,17 +95,18 @@ BEGIN
             WHILE @VPOS <= @VLEN AND SUBSTRING(@VOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                 SELECT @VPOS = @VPOS + 1
 
-            SELECT @VTOKEN = ''
+            SELECT @VTOKEN = NULL
             WHILE @VPOS <= @VLEN
             BEGIN
                 SELECT @VCHAR = SUBSTRING(@VOBJ, @VPOS, 1)
                 IF @VCHAR IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                     BREAK
                 IF @VCHAR <> '"'
-                    SELECT @VTOKEN = @VTOKEN + @VCHAR
+                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCHAR
                 SELECT @VPOS = @VPOS + 1
             END
 
+            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                 SELECT @VQTY = CONVERT(INT, @VTOKEN)
         END
@@ -137,6 +139,14 @@ BEGIN
         RAISERROR 20405 'Duplicate day menu items in the same booking are not allowed'
         RETURN 1
     END
+
+    CREATE TABLE #BOOKPRICE (
+        DAYMENUID INT NOT NULL,
+        MENUITEMID INT NOT NULL,
+        QTY INT NOT NULL,
+        RATE DECIMAL(10,2) NOT NULL,
+        AMOUNT DECIMAL(12,2) NOT NULL
+    )
 
     BEGIN TRANSACTION
 
@@ -244,13 +254,6 @@ BEGIN
         RETURN 1
     END
 
-    CREATE TABLE #BOOKPRICE (
-        DAYMENUID INT NOT NULL,
-        MENUITEMID INT NOT NULL,
-        QTY INT NOT NULL,
-        RATE DECIMAL(10,2) NOT NULL,
-        AMOUNT DECIMAL(12,2) NOT NULL
-    )
     INSERT INTO #BOOKPRICE (DAYMENUID, MENUITEMID, QTY, RATE, AMOUNT)
     SELECT R.DAYMENUID, DM.MENUITEMID, R.QTY,
            COALESCE((SELECT IPD.PRICE
@@ -555,16 +558,17 @@ BEGIN
                         WHILE @VPOS <= @VHDRLEN AND SUBSTRING(@VDAYHDR, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                             SELECT @VPOS = @VPOS + 1
 
-                        SELECT @VTOKEN = ''
+                        SELECT @VTOKEN = NULL
                         WHILE @VPOS <= @VHDRLEN
                         BEGIN
                             SELECT @VCH = SUBSTRING(@VDAYHDR, @VPOS, 1)
                             IF @VCH IN ('"', ',', ' ', CHAR(9), CHAR(10), CHAR(13))
                                 BREAK
-                            SELECT @VTOKEN = @VTOKEN + @VCH
+                            SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCH
                             SELECT @VPOS = @VPOS + 1
                         END
 
+                        SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
                         SELECT @VDATESTR = LEFT(@VTOKEN, 10)
                         IF DATALENGTH(@VDATESTR) = 10
                            AND PATINDEX('[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]', @VDATESTR) = 1
@@ -581,17 +585,18 @@ BEGIN
                         WHILE @VPOS <= @VHDRLEN AND SUBSTRING(@VDAYHDR, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                             SELECT @VPOS = @VPOS + 1
 
-                        SELECT @VTOKEN = ''
+                        SELECT @VTOKEN = NULL
                         WHILE @VPOS <= @VHDRLEN
                         BEGIN
                             SELECT @VCH = SUBSTRING(@VDAYHDR, @VPOS, 1)
                             IF @VCH IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                                 BREAK
                             IF @VCH <> '"'
-                                SELECT @VTOKEN = @VTOKEN + @VCH
+                                SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCH
                             SELECT @VPOS = @VPOS + 1
                         END
 
+                        SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
                         IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                             SELECT @VDAYSERVICEID = CONVERT(INT, @VTOKEN)
                     END
@@ -626,17 +631,18 @@ BEGIN
                             WHILE @VPOS <= @VITEMLEN AND SUBSTRING(@VITEMOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                                 SELECT @VPOS = @VPOS + 1
 
-                            SELECT @VTOKEN = ''
+                            SELECT @VTOKEN = NULL
                             WHILE @VPOS <= @VITEMLEN
                             BEGIN
                                 SELECT @VCH = SUBSTRING(@VITEMOBJ, @VPOS, 1)
                                 IF @VCH IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                                     BREAK
                                 IF @VCH <> '"'
-                                    SELECT @VTOKEN = @VTOKEN + @VCH
+                                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCH
                                 SELECT @VPOS = @VPOS + 1
                             END
 
+                            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
                             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                                 SELECT @VDAYMENUID = CONVERT(INT, @VTOKEN)
                         END
@@ -647,17 +653,18 @@ BEGIN
                             WHILE @VPOS <= @VITEMLEN AND SUBSTRING(@VITEMOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                                 SELECT @VPOS = @VPOS + 1
 
-                            SELECT @VTOKEN = ''
+                            SELECT @VTOKEN = NULL
                             WHILE @VPOS <= @VITEMLEN
                             BEGIN
                                 SELECT @VCH = SUBSTRING(@VITEMOBJ, @VPOS, 1)
                                 IF @VCH IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                                     BREAK
                                 IF @VCH <> '"'
-                                    SELECT @VTOKEN = @VTOKEN + @VCH
+                                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCH
                                 SELECT @VPOS = @VPOS + 1
                             END
 
+                            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
                             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                                 SELECT @VQTY = CONVERT(INT, @VTOKEN)
                         END
@@ -733,6 +740,12 @@ BEGIN
         RAISERROR 20455 'Duplicate day menu items in a weekly booking group are not allowed'
         RETURN 1
     END
+
+    CREATE TABLE #WEEKPRICE (
+        GROUPNO INT NOT NULL, DAYMENUID INT NOT NULL, MENUITEMID INT NOT NULL,
+        QTY INT NOT NULL, RATE DECIMAL(10,2) NOT NULL, AMOUNT DECIMAL(12,2) NOT NULL
+    )
+    CREATE TABLE #CREATEDBOOKINGS (BOOKID INT NOT NULL PRIMARY KEY)
 
     BEGIN TRANSACTION
     SELECT @VBOOKTYPEID = BOOKTYPEID, @VBOOKTYPESTATUSID = STATUSID
@@ -819,10 +832,6 @@ BEGIN
         RETURN 1
     END
 
-    CREATE TABLE #WEEKPRICE (
-        GROUPNO INT NOT NULL, DAYMENUID INT NOT NULL, MENUITEMID INT NOT NULL,
-        QTY INT NOT NULL, RATE DECIMAL(10,2) NOT NULL, AMOUNT DECIMAL(12,2) NOT NULL
-    )
     INSERT INTO #WEEKPRICE (GROUPNO, DAYMENUID, MENUITEMID, QTY, RATE, AMOUNT)
     SELECT R.GROUPNO, R.DAYMENUID, DM.MENUITEMID, R.QTY,
            COALESCE(
@@ -898,7 +907,6 @@ BEGIN
         SELECT @VRUNNINGBAL = @VWALLETBALANCE
     END
 
-    CREATE TABLE #CREATEDBOOKINGS (BOOKID INT NOT NULL PRIMARY KEY)
     SELECT @VGROUPNO = MIN(GROUPNO) FROM #WEEKDAYS
     WHILE @VGROUPNO IS NOT NULL
     BEGIN

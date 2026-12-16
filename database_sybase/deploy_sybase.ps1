@@ -38,6 +38,7 @@ $BaseDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 # 1. Schemas in strict FK dependency order (matches schema/execution_order.txt)
 $SchemaFiles = @(
     'schema\00_INIT_DATABASE.sql'
+    'schema\COWAA_VEMP_SCHEMA.sql'
     'schema\USER_SCHEMA.sql'
     'schema\COMMON_SCHEMA.sql'
     'schema\CENTER_SCHEMA.sql'
@@ -262,7 +263,7 @@ if (-not $SkipVerify) {
     $procCheckSql = @"
 USE CMS_DB
 GO
-PRINT '=== STORED PROCEDURES (EXPECTED: 233) ==='
+PRINT '=== STORED PROCEDURES (EXPECTED: 274) ==='
 SELECT COUNT(*) AS proc_count
 FROM sysobjects
 WHERE type = 'P'

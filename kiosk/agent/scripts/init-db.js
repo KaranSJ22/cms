@@ -77,6 +77,7 @@ export const initializeDatabase = () => {
     if (srvCols.length > 0 && !srvCols.includes("serv_date")) {
       logger.info("Migrating cached_today_bookings schema: adding serv_date and clearing stale rows...");
       db.exec("ALTER TABLE cached_today_bookings ADD COLUMN serv_date TEXT NOT NULL DEFAULT '';");
+      db.exec("DELETE FROM cached_today_bookitems WHERE book_id IN (SELECT book_id FROM cached_today_bookings WHERE serv_date='')");
       db.exec("DELETE FROM cached_today_bookings WHERE serv_date = '';");
       db.exec("DELETE FROM cached_today_bookitems WHERE book_id NOT IN (SELECT book_id FROM cached_today_bookings);");
       db.exec("CREATE INDEX IF NOT EXISTS ix_srv_date ON cached_today_bookings(serv_date);");
@@ -105,6 +106,14 @@ export const initializeDatabase = () => {
   }
 
   db.exec(schemaSql);
+  db.transaction(() => {
+    for (const table of ["outbox_serving_events","outbox_bookings"]) {
+      const columns=db.prepare("pragma table_info("+table+")").all();
+      for (const name of ["retry_count","next_attempt_at"])
+        if (!columns.some(column=>column.name===name)) db.exec("ALTER TABLE "+table+" ADD COLUMN "+name+" INTEGER DEFAULT 0");
+      db.prepare("UPDATE "+table+" SET sync_status=?, next_attempt_at=0 WHERE sync_status='SYNCING'").run(table==="outbox_bookings"?"RETRYABLE_ERROR":"ERROR");
+    }
+  })();
 
   const tables = db
     .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")

@@ -20,6 +20,7 @@ COPY . .
 
 # Build production bundle (defaults to /api reverse-proxied by Nginx)
 ARG VITE_API_BASE_URL=/api
+ARG VITE_SSO_PORTAL_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 

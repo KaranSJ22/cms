@@ -119,6 +119,10 @@ export const scanEmployee = async (identifier) => {
         KioskRepository.upsertCustomerCache(liveData.customer);
         if (liveData.wallet) {
           KioskRepository.upsertWalletCache(liveData.customer.customerId, liveData.wallet);
+          const reconciled = KioskRepository.getCustomerWallet(liveData.customer.customerId);
+          if (reconciled && liveData.wallet.balance != null) {
+            liveData.wallet = { ...liveData.wallet, balance: Number(reconciled.balance) };
+          }
         }
       } catch (cacheErr) {
         logger.warn({ err: cacheErr.message }, "Failed to update local cache from live scan");

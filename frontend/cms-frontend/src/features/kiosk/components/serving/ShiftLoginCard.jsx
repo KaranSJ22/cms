@@ -1,4 +1,4 @@
-import { LockClosedIcon, BuildingStorefrontIcon } from "@heroicons/react/24/outline";
+import { LockClosedIcon } from "@heroicons/react/24/outline";
 
 export default function ShiftLoginCard({
   shiftLoginId,
@@ -7,9 +7,6 @@ export default function ShiftLoginCard({
   setShiftPassword,
   shiftLoginLoading,
   shiftLoginError,
-  selectedCanteenId,
-  setSelectedCanteenId,
-  canteens,
   handleShiftLogin,
 }) {
   return (
@@ -24,8 +21,7 @@ export default function ShiftLoginCard({
             Staff Shift Sign-In
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Select your Canteen Facility and sign in with staff credentials to
-            unlock this terminal.
+            Sign in to load your assigned canteens.
           </p>
         </div>
 
@@ -46,35 +42,6 @@ export default function ShiftLoginCard({
         )}
 
         <form onSubmit={handleShiftLogin} className="space-y-4 text-left">
-          {/* Canteen Facility Dropdown */}
-          <div>
-            <label className="block text-[0.7rem] uppercase font-bold text-slate-400 mb-1 flex items-center gap-1.5">
-              <BuildingStorefrontIcon className="w-4 h-4 text-orange-400" />
-              <span>Canteen Facility</span>
-            </label>
-            <select
-              value={selectedCanteenId}
-              onChange={(e) => {
-                const id = Number(e.target.value);
-                setSelectedCanteenId(id);
-                localStorage.setItem("cms_kiosk_canteen_id", String(id));
-              }}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
-            >
-              {canteens.map((c) => (
-                <option key={c.CANTEENID} value={c.CANTEENID}>
-                  {c.CANTEENNAME} ({c.CANTEENCODE}){" "}
-                  {c.LOCATION ? `• ${c.LOCATION}` : ""}
-                </option>
-              ))}
-              {canteens.length === 0 && (
-                <option value={selectedCanteenId}>
-                  Canteen Facility #{selectedCanteenId}
-                </option>
-              )}
-            </select>
-          </div>
-
           <div>
             <label className="block text-[0.7rem] uppercase font-bold text-slate-400 mb-1">
               Staff Login ID

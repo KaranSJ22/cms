@@ -10,7 +10,7 @@ const api = axios.create({
 // Attach JWT and unique Correlation ID on every request
 api.interceptors.request.use(cfg => {
   const token = localStorage.getItem(config.TOKEN_KEY)
-  if (token) cfg.headers.Authorization = `Bearer ${token}`
+  if (token && !cfg.publicAuth) cfg.headers.Authorization = `Bearer ${token}`
 
   // Ensure unique Correlation ID on outgoing request for distributed tracing
   if (!cfg.headers['X-Correlation-ID']) {
@@ -37,9 +37,18 @@ api.interceptors.response.use(
       err.correlationId = correlationId
     }
 
-    if (err.response?.status === 401) {
+    // Ignore late failures from a session that was already replaced.
+    const current = localStorage.getItem(config.TOKEN_KEY)
+    const belongsToSession = current && err.config?.headers?.Authorization === 'Bearer ' + current
+    if (belongsToSession && err.response?.status === 403 && err.response.data?.PASSWORD_CHANGE_REQUIRED === true) {
+      window.dispatchEvent(new Event('cms:password-required'))
+    }
+
+    // Sign-in and registration pages handle their own errors, including expired tokens.
+    if (belongsToSession && err.response?.status === 401 && !err.config?.publicAuth) {
       localStorage.removeItem(config.TOKEN_KEY)
       localStorage.removeItem(config.USER_KEY)
+      localStorage.removeItem('cms_active_canteen_id')
       window.location.href = '/login'
     }
     return Promise.reject(err)

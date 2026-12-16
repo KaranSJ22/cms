@@ -20,6 +20,7 @@ export default function TerminalStatusHeader({
               value={selectedCanteenId}
               onChange={(e) => {
                 const id = Number(e.target.value);
+                if (!canteens.some(c => Number(c.CANTEENID) === id)) return;
                 setSelectedCanteenId(id);
                 localStorage.setItem("cms_kiosk_canteen_id", String(id));
                 if (setActiveCanteenId) setActiveCanteenId(id);

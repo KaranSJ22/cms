@@ -149,17 +149,18 @@ BEGIN
             WHILE @VPOS <= @VLEN AND SUBSTRING(@VOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                 SELECT @VPOS = @VPOS + 1
 
-            SELECT @VTOKEN = ''
+            SELECT @VTOKEN = NULL
             WHILE @VPOS <= @VLEN
             BEGIN
                 SELECT @VCHAR = SUBSTRING(@VOBJ, @VPOS, 1)
                 IF @VCHAR IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                     BREAK
                 IF @VCHAR <> '"'
-                    SELECT @VTOKEN = @VTOKEN + @VCHAR
+                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCHAR
                 SELECT @VPOS = @VPOS + 1
             END
 
+            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                 SELECT @VMENUITEMID = CONVERT(INT, @VTOKEN)
         END
@@ -171,17 +172,18 @@ BEGIN
             WHILE @VPOS <= @VLEN AND SUBSTRING(@VOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                 SELECT @VPOS = @VPOS + 1
 
-            SELECT @VTOKEN = ''
+            SELECT @VTOKEN = NULL
             WHILE @VPOS <= @VLEN
             BEGIN
                 SELECT @VCHAR = SUBSTRING(@VOBJ, @VPOS, 1)
                 IF @VCHAR IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                     BREAK
                 IF @VCHAR <> '"'
-                    SELECT @VTOKEN = @VTOKEN + @VCHAR
+                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCHAR
                 SELECT @VPOS = @VPOS + 1
             END
 
+            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                 SELECT @VQTY = CONVERT(INT, @VTOKEN)
         END

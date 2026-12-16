@@ -1,3 +1,6 @@
+import { checkCachedEligibility } from "../kiosk/eligibility.js";
+import { requireConnectivityFailure } from "../sync/connectivity.js";
+import { withTransaction } from "../../db/sqlite.js";
 import crypto from "crypto";
 import * as BookingRepository from "./booking.repository.js";
 import * as KioskRepository from "../kiosk/kiosk.repository.js";
@@ -40,6 +43,7 @@ export const bookNextDay = async (data) => {
   }
 
   // 4. Resolve dishes and calculate total price (using customer's tier pricing)
+  let completeMenu = true;
   const formattedItems = [];
   let totalAmount = 0.0;
   const menuDb = KioskRepository.getNextDayMenuItems(servDate, serviceId, customer.ctype_code);
@@ -54,6 +58,8 @@ export const bookNextDay = async (data) => {
     // Retrieve price from local cache
     const dish = menuDb.find((m) => m.day_menu_id === dayMenuId || m.menu_item_id === menuItemId);
 
+    if (!dish || dish.day_menu_id !== dayMenuId || (menuItemId && dish.menu_item_id !== menuItemId) ||
+        dish.tier_price == null || qty > dish.max_qty || !Number.isInteger(qty)) completeMenu = false;
     const rate = dish ? Number(dish.rate || 0) : 0.0;
     const itemTotal = rate * qty;
     totalAmount += itemTotal;
@@ -78,6 +84,9 @@ export const bookNextDay = async (data) => {
 
   if (isWalletEligible && totalAmount > 0) {
     const wallet = KioskRepository.getCustomerWallet(customerId);
+    if (wallet && wallet.status_id !== 10) {
+      throw new BadRequestError("Wallet is inactive or frozen. Please contact canteen administration.");
+    }
     const currentBal = wallet ? Number(wallet.balance) : 0.0;
 
     if (currentBal < totalAmount) {
@@ -143,12 +152,7 @@ export const bookNextDay = async (data) => {
       disclaimer: null,
     };
   } catch (error) {
-    // If central server rejected with 4xx business error (duplicate booking, invalid items, etc.), propagate to user
-    const statusCode = error.response?.status;
-    if (statusCode && statusCode >= 400 && statusCode < 500) {
-      const serverMsg = error.response?.data?.MESSAGE || error.response?.data?.message;
-      throw new BadRequestError(serverMsg || "Booking could not be processed by central server");
-    }
+    requireConnectivityFailure(error);
 
     logger.warn(
       { err: error.message, customerId, serviceId, servDate },
@@ -156,6 +160,8 @@ export const bookNextDay = async (data) => {
     );
 
     // 8. OFFLINE FALLBACK PATH: Network disconnect, PM2 restart, or timeout
+    if (!completeMenu) throw new BadRequestError("Reconnect to verify menu availability and pricing.");
+    checkCachedEligibility(customerId, servDate, menuDb[0].start_time);
     const saved = BookingRepository.saveOfflinePreBooking({
       offlineUuid, // Maintain the same UUID for idempotency
       kioskCode: env.KIOSK_CODE,
@@ -230,52 +236,37 @@ export const cancelBooking = async (data) => {
       message: res.data?.MESSAGE || "Booking cancelled and refunded successfully",
     };
   } catch (err) {
-    // If central rejected with a 4xx business error (already served, past cut-off, etc.), propagate to user
-    const statusCode = err.response?.status;
-    if (statusCode && statusCode >= 400 && statusCode < 500) {
-      const serverMsg = err.response?.data?.MESSAGE || err.response?.data?.message;
-      throw new BadRequestError(serverMsg || "Booking could not be cancelled centrally");
-    }
+    requireConnectivityFailure(err);
 
     logger.warn(
       { err: err.message, bookingId, customerId },
       "Central self-service cancel failed or offline; falling back to SQLite Outbox"
     );
 
-    // 3. OFFLINE FALLBACK:
-    // Check if the booking exists in local active pre-bookings or today's manifest
-    const activeRow = BookingRepository.findActivePreBookingById(customerId, bookingId);
-    const todayRow = !activeRow && !isNaN(Number(bookingId)) ? ServingRepository.findTodayBookingById(Number(bookingId)) : null;
-
-    if (!activeRow && !todayRow) {
-      throw new NotFoundError(
-        `Booking #${bookingId} was not found in local cache to cancel offline.`
-      );
-    }
-
-    // Remove active pre-booking guard or update today's manifest in SQLite
-    if (todayRow) {
-      const cancelResult = ServingRepository.cancelAndRefundTodayBookingLocally(Number(bookingId));
-      if (cancelResult?.alreadyServed) {
-        throw new BadRequestError("Cannot cancel a booking that has already been served.");
+    withTransaction(() => {
+      const active = BookingRepository.findActivePreBookingById(customerId, bookingId);
+      const numericId = /^\d+$/.test(bookingId)
+        ? Number(bookingId)
+        : active?.book_id
+          ? Number(active.book_id)
+          : null;
+      const today = numericId ? ServingRepository.findTodayBookingById(numericId) : null;
+      if ((!active && !today) || (today && today.customer_id !== customerId)) {
+        throw new NotFoundError("Booking was not found for this customer.");
       }
-      if (cancelResult?.alreadyCancelled) {
-        throw new BadRequestError("This booking has already been cancelled.");
+      if (!numericId) {
+        throw new BadRequestError("Reconnect to confirm and cancel this pending booking.");
       }
-    }
-    if (activeRow) {
-      BookingRepository.removeCachedActivePreBooking(customerId, bookingId);
-    }
-
-    // Enqueue CANCEL event into outbox_serving_events for uplink sync
-    const eventUuid = crypto.randomUUID();
-    ServingRepository.queueCancelOutboxEvent(eventUuid, {
-      bookingId: isNaN(Number(bookingId)) ? bookingId : Number(bookingId),
-      customerId,
-      cancelledBy: customerId,
-      cancelReason: `Cancelled offline by Employee at Kiosk [${env.KIOSK_CODE}]`,
-      kioskCode: env.KIOSK_CODE,
-      timestamp: new Date().toISOString(),
+      if (today) {
+        if (today.status_code !== "CRT") throw new BadRequestError("This booking cannot be cancelled.");
+        ServingRepository.cancelAndRefundTodayBookingLocally(numericId);
+      }
+      if (active) BookingRepository.removeCachedActivePreBooking(customerId, bookingId);
+      ServingRepository.queueCancelOutboxEvent(crypto.randomUUID(), {
+        bookingId: numericId, customerId, cancelledBy: customerId,
+        cancelReason: "Cancelled offline by customer", kioskCode: env.KIOSK_CODE,
+        timestamp: new Date().toISOString(),
+      });
     });
 
     return {

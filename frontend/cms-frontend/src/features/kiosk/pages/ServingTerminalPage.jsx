@@ -8,7 +8,7 @@ import ActiveBookingCard from "../components/serving/ActiveBookingCard";
 
 export default function ServingTerminalPage() {
   const {
-    user,
+    user, logout, facilityError,
     canteens,
     selectedCanteenId,
     setSelectedCanteenId,
@@ -52,15 +52,19 @@ export default function ServingTerminalPage() {
         setShiftPassword={setShiftPassword}
         shiftLoginLoading={shiftLoginLoading}
         shiftLoginError={shiftLoginError}
-        selectedCanteenId={selectedCanteenId}
-        setSelectedCanteenId={setSelectedCanteenId}
-        canteens={canteens}
         handleShiftLogin={handleShiftLogin}
       />
     );
   }
 
   // ------------------------------------------------------------
+  if (facilityError || !selectedCanteenId) {
+    return <div className="m-auto text-center space-y-4">
+      <p role="status">{facilityError || "Loading assigned canteens…"}</p>
+      <button className="text-orange-300" onClick={logout}>Sign out</button>
+    </div>;
+  }
+
   // Case B: Operator Logged In -> High-Throughput Dispensing Screen
   // ------------------------------------------------------------
   return (

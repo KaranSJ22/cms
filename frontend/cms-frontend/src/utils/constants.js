@@ -68,10 +68,11 @@ export const PAYMENT_METHODS = [
 
 // Customer types (from /api/common/customer-types)
 export const CUSTOMER_TYPES = [
-  { code: 'PERMEMP', label: 'Permanent Employee', desc: 'ISRO permanent staff', color: '#1e3a8a' },
-  { code: 'CONTEMP', label: 'Contract Employee', desc: 'Contract/vendor staff', color: '#7c3aed' },
-  { code: 'TRAINEE', label: 'Trainee', desc: 'Interns and trainees', color: '#0f766e' },
-  { code: 'GUEST', label: 'Guest', desc: 'External visitors/guests', color: '#64748b' },
+  { code: 'PRM', label: 'Permanent Employee', desc: 'ISRO permanent staff', color: '#1e3a8a' },
+  { code: 'CNT', label: 'Contract Employee', desc: 'Contract/vendor staff', color: '#7c3aed' },
+  { code: 'VIS', label: 'Visitor', desc: 'External visitors', color: '#64748b' },
+  { code: 'OCE', label: 'Other Center Employee', desc: 'Other center staff', color: '#0f766e' },
+  { code: 'OFF', label: 'Official Request', desc: 'Official catering', color: '#92400e' },
 ]
 
 // Backend role codes → display labels

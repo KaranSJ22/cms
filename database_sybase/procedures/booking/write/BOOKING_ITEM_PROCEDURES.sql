@@ -720,17 +720,18 @@ BEGIN
             WHILE @VPOS <= @VLEN AND SUBSTRING(@VOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                 SELECT @VPOS = @VPOS + 1
 
-            SELECT @VTOKEN = ''
+            SELECT @VTOKEN = NULL
             WHILE @VPOS <= @VLEN
             BEGIN
                 SELECT @VCHAR = SUBSTRING(@VOBJ, @VPOS, 1)
                 IF @VCHAR IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                     BREAK
                 IF @VCHAR <> '"'
-                    SELECT @VTOKEN = @VTOKEN + @VCHAR
+                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCHAR
                 SELECT @VPOS = @VPOS + 1
             END
 
+            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                 SELECT @VDAYMENUID = CONVERT(INT, @VTOKEN)
         END
@@ -741,17 +742,18 @@ BEGIN
             WHILE @VPOS <= @VLEN AND SUBSTRING(@VOBJ, @VPOS, 1) IN ('"', ':', ' ', CHAR(9))
                 SELECT @VPOS = @VPOS + 1
 
-            SELECT @VTOKEN = ''
+            SELECT @VTOKEN = NULL
             WHILE @VPOS <= @VLEN
             BEGIN
                 SELECT @VCHAR = SUBSTRING(@VOBJ, @VPOS, 1)
                 IF @VCHAR IN (',', ' ', CHAR(9), CHAR(10), CHAR(13))
                     BREAK
                 IF @VCHAR <> '"'
-                    SELECT @VTOKEN = @VTOKEN + @VCHAR
+                    SELECT @VTOKEN = COALESCE(@VTOKEN, '') + @VCHAR
                 SELECT @VPOS = @VPOS + 1
             END
 
+            SELECT @VTOKEN = LTRIM(RTRIM(COALESCE(@VTOKEN, '')))
             IF @VTOKEN <> '' AND PATINDEX('%[^0-9]%', @VTOKEN) = 0
                 SELECT @VQTY = CONVERT(INT, @VTOKEN)
         END
@@ -784,6 +786,8 @@ BEGIN
         RAISERROR 20433 'Duplicate day menu items in the same booking are not allowed'
         RETURN 1
     END
+
+    CREATE TABLE #BOOKPRICE (DAYMENUID INT, MENUITEMID INT, QTY INT, RATE DECIMAL(10,2), AMOUNT DECIMAL(12,2))
 
     BEGIN TRANSACTION
     SELECT @VBOOKTYPECODE = BT.BOOKTYPECODE, @VCUSTOMERID = B.CUSTOMERID,
@@ -883,7 +887,6 @@ BEGIN
         RETURN 1
     END
 
-    CREATE TABLE #BOOKPRICE (DAYMENUID INT, MENUITEMID INT, QTY INT, RATE DECIMAL(10,2), AMOUNT DECIMAL(12,2))
     INSERT INTO #BOOKPRICE (DAYMENUID, MENUITEMID, QTY, RATE, AMOUNT)
     SELECT R.DAYMENUID, DM.MENUITEMID, R.QTY,
            COALESCE((SELECT IPD.PRICE FROM dbo.CMS_ITEMPRICE IP

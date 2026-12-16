@@ -1,4 +1,4 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection } from "../../db/connection.js";
 
 /**
  * Searches employee (Permanent, Contract, OCE) by code, login ID, or RFID card via SP `CMSWALKINLOOKUPEMP`.
@@ -75,47 +75,49 @@ export const getActiveMenu = async (canteenId, ctypeCode = "PRM") => {
  * @param {number|string} orderData.serviceId - Meal service identifier.
  * @param {Array<Object>} orderData.items - Ordered menu item entries.
  * @param {number} staffUserId - Authenticated canteen staff user ID serving the order.
- * @returns {Promise<Object>} Served booking summary normalized from multi-result-set output where `allSets[0][0]` is the booking header/wallet balance and `allSets[1]` is the itemized line items list.
+ * @returns {Promise<Object>} Served booking summary normalized from `CMSWALKINSERVE` (header) and `CMSGETBOOKITEMS` (line items).
  */
 export const serveWalkin = async (
-  { customerId, canteenId, serviceId, items },
+  { customerId, canteenId, serviceId, items, offlineUuid },
   staffUserId
 ) => {
-  const { allSets } = await callSP("CMSWALKINSERVE", [
-    parseInt(customerId, 10),
-    parseInt(canteenId, 10),
-    parseInt(serviceId, 10),
-    JSON.stringify(items || []),
-    staffUserId,
-  ]);
+  return withConnection(async (conn) => {
+    const { firstRow: header } = await conn.callSP("CMSWALKINSERVE", [
+      parseInt(customerId, 10),
+      parseInt(canteenId, 10),
+      parseInt(serviceId, 10),
+      JSON.stringify(items || []),
+      staffUserId,
+      ...(offlineUuid ? [offlineUuid] : []),
+    ]);
 
-  const header = allSets[0]?.[0];
-  if (!header) {
-    throw new Error("Failed to serve walk-in booking");
-  }
+    if (!header) {
+      throw new Error("Failed to serve walk-in booking");
+    }
 
-  const itemsList = allSets[1] || [];
+    const { firstSet: itemsList } = await conn.callSP("CMSGETBOOKITEMS", [header.BOOKINGID]);
 
-  return {
-    bookingId: header.BOOKINGID,
-    bookNo: header.BOOKNO,
-    statusCode: header.STATUSCODE,
-    statusText: header.STATUSTEXT,
-    customer: {
-      customerId: header.CUSTOMERID,
-      dispName: header.DISPNAME,
-      ctypeCode: header.CTYPECODE,
-    },
-    totalQty: Number(header.TOTALQTY),
-    totalAmount: Number(header.TOTALAMOUNT),
-    walletBalance: header.WALLETBALANCE !== null ? Number(header.WALLETBALANCE) : null,
-    items: itemsList.map((i) => ({
-      dayMenuId: i.dayMenuId,
-      menuItemId: i.menuItemId,
-      itemName: i.itemName,
-      qty: Number(i.qty),
-      rate: Number(i.rate),
-      amount: Number(i.amount),
-    })),
-  };
+    return {
+      bookingId: header.BOOKINGID,
+      bookNo: header.BOOKNO,
+      statusCode: header.STATUSCODE,
+      statusText: header.STATUSTEXT,
+      customer: {
+        customerId: header.CUSTOMERID,
+        dispName: header.DISPNAME,
+        ctypeCode: header.CTYPECODE,
+      },
+      totalQty: Number(header.TOTALQTY),
+      totalAmount: Number(header.TOTALAMOUNT),
+      walletBalance: header.WALLETBALANCE !== null ? Number(header.WALLETBALANCE) : null,
+      items: (itemsList || []).map((i) => ({
+        dayMenuId: i.dayMenuId ?? i.DAYMENUID,
+        menuItemId: i.menuItemId ?? i.MENUITEMID,
+        itemName: i.itemName ?? i.ITEMNAME,
+        qty: Number(i.qty ?? i.QTY),
+        rate: Number(i.rate ?? i.RATE),
+        amount: Number(i.amount ?? i.AMOUNT),
+      })),
+    };
+  });
 };

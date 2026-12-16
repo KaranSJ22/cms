@@ -65,7 +65,7 @@ export const prepare = (sql) => {
 export const withTransaction = (callback) => {
   const db = getDb();
   const tx = db.transaction((...args) => callback(db, ...args));
-  return tx();
+  return tx.immediate();
 };
 
 /**

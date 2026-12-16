@@ -64,7 +64,7 @@ GO
 -- ============================================================
 CREATE TABLE dbo.CMS_LVLMAP (
     LVLMAPID  INT         IDENTITY,
-    EMPLEVEL  INT         NOT NULL,
+    EMPLEVEL  VARCHAR(4)  NOT NULL,
     APPRLVL   VARCHAR(10) NOT NULL,
     ISACTIVE  TINYINT     DEFAULT 1 NOT NULL,
     CREATEDBY INT         NULL,

@@ -36,7 +36,15 @@ export const pushOutboxBatch = async () => {
     const res = await centralClient.post("/kiosk/sync-offline", payload);
     const results = res.data?.DATA?.results || res.data?.results || [];
 
-    SyncRepository.applyItemizedResults(results);
+    const acknowledged = new Set();
+    const terminal = results.filter(item => {
+      const id=item.offlineUuid;
+      if (!offlineUuids.includes(id) || acknowledged.has(id) || !["SYNCED","REJECTED"].includes(item.status)) return false;
+      acknowledged.add(id);
+      return true;
+    });
+    SyncRepository.applyItemizedResults(terminal);
+    SyncRepository.markChunkRetryable(offlineUuids.filter(id=>!acknowledged.has(id)), "Awaiting a final acknowledgement");
     logger.info(
       { batchSize: chunk.length, syncedResults: results.length },
       "Successfully synced offline outbox batch to central server"
@@ -110,7 +118,15 @@ export const pushServingEventsBatch = async () => {
     const res = await centralClient.post("/kiosk/sync-serving", payload);
     const results = res.data?.DATA?.results || res.data?.results || [];
 
-    SyncRepository.applyServingSyncResults(results);
+    const acknowledged = new Set();
+    const terminal = results.filter(item => {
+      const id=item.eventUuid;
+      if (!eventUuids.includes(id) || acknowledged.has(id) || !["SYNCED","REJECTED"].includes(item.status)) return false;
+      acknowledged.add(id);
+      return true;
+    });
+    SyncRepository.applyServingSyncResults(terminal);
+    SyncRepository.markServingEventsError(eventUuids.filter(id=>!acknowledged.has(id)), "Awaiting a final acknowledgement");
     logger.info(
       { batchSize: chunk.length, syncedResults: results.length },
       "Successfully synced offline serving events outbox batch to central server"
@@ -144,6 +160,7 @@ export const pullBootstrapPackage = async (force = false) => {
       params.since = lastSync;
     }
 
+    const localVersion = SyncRepository.localChangeCount();
     const res = await centralClient.get("/kiosk/bootstrap-package", {
       params,
       validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
@@ -154,7 +171,11 @@ export const pullBootstrapPackage = async (force = false) => {
       return { success: true, notModified: true };
     }
 
+    if (SyncRepository.localChangeCount() !== localVersion) return { success: false, retry: true };
     const data = res.data?.DATA || res.data || {};
+    if (!["customers", "wallets", "daySlots", "menuItems", "itemPrices", "activeBookings", "todayBookings", "todayBookItems"].every(key => Array.isArray(data[key]))) {
+      throw new Error("Incomplete bootstrap package");
+    }
     SyncRepository.upsertDownlinkSnapshot({
       customers: data.customers || [],
       wallets: data.wallets || [],

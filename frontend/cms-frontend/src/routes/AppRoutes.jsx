@@ -1,15 +1,17 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 // Layouts
 import AppLayout from '../layouts/AppLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import StaffTerminalLayout from '../layouts/StaffTerminalLayout'
 import ProtectedRoute from './ProtectedRoute'
+import { useAuth } from '../hooks/useAuth'
 import { usePermissions } from '../hooks/usePermissions'
 import { getDefaultTab } from './routeConfig'
 import { ROLES, STAFF_ROLES } from '../utils/roles'
 
 // Lazy-load all pages for code splitting
+const ChangePasswordPage = lazy(() => import('../features/auth/pages/ChangePasswordPage'))
 const LoginPage         = lazy(() => import('../features/auth/pages/LoginPage'))
 const SsoCallbackPage   = lazy(() => import('../features/auth/pages/SsoCallbackPage'))
 
@@ -71,10 +73,19 @@ function PageSuspense({ children }) {
 }
 
 export default function AppRoutes() {
+  const { user } = useAuth()
+  const location = useLocation()
+  if (user?.MUSTCHANGEPWD && location.pathname !== '/change-password') {
+    const from = location.pathname === '/login' ? location.state?.from : location
+    return <Navigate to="/change-password" state={{ from }} replace />
+  }
   return (
     <Routes>
       {/* ── Auth ── */}
       <Route element={<AuthLayout />}>
+        <Route path="/change-password" element={
+          <ProtectedRoute><PageSuspense><ChangePasswordPage /></PageSuspense></ProtectedRoute>
+        } />
         <Route path="/login" element={<PageSuspense><LoginPage /></PageSuspense>} />
       </Route>
       <Route path="/sso/callback" element={<PageSuspense><SsoCallbackPage /></PageSuspense>} />

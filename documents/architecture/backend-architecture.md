@@ -665,7 +665,7 @@ Configuration is managed centrally in `src/config/env.js`, sourced from environm
 | `DB_CONNECTION_LIMIT` | `25` | Maximum concurrent connections in the `mysql2` pool. |
 | `JWT_SECRET` | `cms_default_jwt_secret_key_...` | Cryptographic secret key used to sign and verify session JWTs. |
 | `JWT_EXPIRES_IN`| `8h` | Lifetime of issued JWT tokens (e.g. `8h`, `1d`). |
-| `SSO_SECRET_KEY`| `0123456789abcdef` | Shared HMAC secret for verifying incoming ISRO SSO payload assertions. |
+| `SSO_SECRET_KEY` | Required for SSO | Shared 16-byte AES key for decrypting SSO tokens. See the [local mock setup](../../backend/mock-sso/README.md). |
 
 ---
 

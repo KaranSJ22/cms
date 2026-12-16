@@ -71,7 +71,7 @@ export const KIOSK_QUERIES = {
   // Base query for dishes for upcoming date & canteen (resolving customer-type tier pricing)
   GET_NEXT_DAY_MENU_ITEMS: `
     SELECT cmi.day_menu_id, cmi.day_slot_id, cmi.menu_item_id, cmi.item_name,
-           COALESCE(cip.price, cmi.rate) AS rate,
+           cip.price AS tier_price, COALESCE(cip.price, cmi.rate) AS rate,
            cmi.is_base, cmi.is_special, cmi.max_qty, cmi.book_until,
            cds.service_id, cds.service_name, cds.start_time, cds.end_time
     FROM cached_menu_items cmi

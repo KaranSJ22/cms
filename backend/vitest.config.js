@@ -6,11 +6,12 @@ export default defineConfig({
     environment: "node",
     testTimeout: 15000,
     hookTimeout: 15000,
+    globalSetup: ["./src/test/guardSetup.js"],
     setupFiles: ["./src/test/setup.js"],
     include: ["src/**/__tests__/**/*.test.js"],
     fileParallelism: false,
     env: {
-      DB_NAME: "cms_test_db",
+      DB_NAME: "CMS_DB",
       SSO_SECRET_KEY: "0123456789abcdef",
     },
   },

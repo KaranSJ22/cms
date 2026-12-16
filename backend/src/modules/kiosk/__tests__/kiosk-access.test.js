@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../../../app.js";
 import { getAuthHeader } from "../../../test/testHelpers.js";
 import { pool } from "../../../db/connection.js";
+import { env } from "../../../config/env.js";
 
 describe("Kiosk Device Verification & PC Serving Access Control", () => {
   const SELF_CODE = `KSK-ACCESS-SELF-${Date.now().toString().slice(-4)}`;
@@ -155,11 +156,18 @@ describe("Kiosk Device Verification & PC Serving Access Control", () => {
     });
 
     it("uses single CMSSERVEBOOK procedure and removes CMSKIOSKSERVEBOOKING", async () => {
-      const [routines] = await pool.query(
-        `SELECT ROUTINE_NAME FROM INFORMATION_SCHEMA.ROUTINES
-         WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE'
-           AND ROUTINE_NAME IN ('CMSSERVEBOOK', 'CMSKIOSKSERVEBOOKING')`
-      );
+      const [routines] =
+        env.DB_DIALECT === "sybase"
+          ? await pool.query(
+              `SELECT name AS ROUTINE_NAME FROM dbo.sysobjects
+               WHERE type = 'P'
+                 AND name IN ('CMSSERVEBOOK', 'CMSKIOSKSERVEBOOKING')`
+            )
+          : await pool.query(
+              `SELECT ROUTINE_NAME FROM INFORMATION_SCHEMA.ROUTINES
+               WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE'
+                 AND ROUTINE_NAME IN ('CMSSERVEBOOK', 'CMSKIOSKSERVEBOOKING')`
+            );
       const names = routines.map((r) => r.ROUTINE_NAME);
       expect(names).toContain("CMSSERVEBOOK");
       expect(names).not.toContain("CMSKIOSKSERVEBOOKING");

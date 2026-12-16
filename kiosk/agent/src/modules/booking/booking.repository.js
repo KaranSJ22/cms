@@ -1,3 +1,4 @@
+import { BadRequestError } from "../../common/errors/appError.js";
 import crypto from "crypto";
 import { getDb, withTransaction } from "../../db/sqlite.js";
 import { OUTBOX_STATUS } from "../../config/constants.js";
@@ -37,6 +38,11 @@ export const saveOfflinePreBooking = ({
   isWalletEligible,
 }) => {
   return withTransaction((db) => {
+    if (checkExistingBooking(customerId,serviceId,servDate)) throw new BadRequestError("A booking already exists for this service.");
+    if (isWalletEligible && totalAmount > 0) {
+      const wallet = db.prepare("select balance from cached_wallets where customer_id=? and status_id=10").get(customerId);
+      if (!wallet || wallet.balance < totalAmount) throw new BadRequestError("Insufficient cached wallet balance.");
+    }
     const finalUuid = offlineUuid || crypto.randomUUID();
     const createdAt = new Date().toISOString();
 
@@ -86,6 +92,7 @@ export const cancelOfflinePreBooking = (identifier, customerId) => {
       .get(identifier, identifier, customerId);
 
     if (!booking) return false;
+    if (booking.sync_status !== "PENDING" || booking.retry_count) throw new BadRequestError("Reconnect to confirm the booking status before cancelling.");
 
     // Mark cancelled in outbox so it won't be pushed centrally
     db.prepare(BOOKING_QUERIES.CANCEL_OUTBOX_BOOKING).run(booking.offline_uuid);

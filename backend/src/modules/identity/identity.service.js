@@ -14,7 +14,16 @@ import {
   getCustomerById,
   findCustomerById,
   findPermanentEmployeeByCustomerId,
-  createPermanentEmployeeUsingProcedure,
+  preRegisterPermanentEmployeeUsingProcedure,
+  searchEmployeesFromVemp,
+  listContractEmployeesFromDb,
+  findContractorByCustomerId,
+  registerContractEmployeeUsingProcedure,
+  updateContractEmployeeUsingProcedure,
+  listVisitorsFromDb,
+  findVisitorByCustomerId,
+  registerVisitorUsingProcedure,
+  updateVisitorUsingProcedure,
   assignCanteenRoleUsingProcedure,
   removeCanteenRoleUsingProcedure,
   getCanteenRolesByUserId,
@@ -24,6 +33,7 @@ import {
 } from "./identity.repository.js";
 
 import bcrypt from "bcrypt";
+import { env } from "../../config/env.js";
 import {
   BadRequestError,
   NotFoundError,
@@ -34,11 +44,23 @@ import { toMySQLDateTime } from "../../utils/dateTime.js";
 
 const normalizeOptionalDateTime = (value, fieldName) => {
   if (!value) return null;
+  if (typeof value === "string") {
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[ T])/.exec(value);
+    const calendar = match && new Date(Date.UTC(+match[1], +match[2]-1, +match[3]));
+    if (!calendar || calendar.toISOString().slice(0,10) !== match[0].trim().slice(0,10) ||
+        /[ T](?!(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?$)/.test(value))
+      throw new BadRequestError("Invalid date or time for " + fieldName);
+  }
   const formatted = toMySQLDateTime(value);
   if (!formatted || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(formatted)) {
     throw new BadRequestError(`Invalid datetime value for ${fieldName}`);
   }
   return formatted;
+};
+
+const hashInitialPassword = async (password) => {
+  const effectivePassword = password || env.DEFAULT_TEMP_PASSWORD;
+  return bcrypt.hash(effectivePassword, 10);
 };
 
 /**
@@ -178,49 +200,188 @@ export const createCustomer = async (customerData) => {
 
 
 /**
- * Creates a permanent employee profile for an active `PRM` customer.
- * @param {Object} employeeData - Permanent employee payload (`CUSTOMERID`, `EMPCODE`, `DEPT`, `DESIG`).
- * @returns {Promise<Object>} Full joined permanent employee profile.
+ * Searches permanent employees from HR master `cowaa.CMS_VEMP` via `CMSSEARCHEMP`.
+ * @param {string|null} [query=null] - Optional search keyword.
+ * @returns {Promise<Array<Object>>} Matching employee rows with CMS registration status.
  */
-export const createPermanentEmployee = async (employeeData) => {
-  const customer = await findCustomerById(employeeData.CUSTOMERID);
+export const searchEmployees = async (query = null) => {
+  return searchEmployeesFromVemp(query || null);
+};
 
-  if (!customer) {
-    throw new NotFoundError("Customer not found");
-  }
-
-  if (customer.CTYPECODE !== "PRM") {
-    throw new BadRequestError("Customer type must be PERMANENT");
-  }
-
-  const statusId = customer.STATUSID ?? customer.STATUS;
-  const statusCode = customer.STATUSCODE;
-  if (statusId !== 10 && statusCode !== "ACT") {
-    throw new BadRequestError("Cannot create permanent employee profile for inactive customer");
-  }
-
-  const existingProfile = await findPermanentEmployeeByCustomerId(
-    employeeData.CUSTOMERID
-  );
-
-  if (existingProfile) {
-    throw new ConflictError("Permanent employee profile already exists for this customer");
-  }
-
-  const created = await createPermanentEmployeeUsingProcedure({
-    CUSTOMERID: employeeData.CUSTOMERID,
-    EMPCODE: employeeData.EMPCODE,
-    DEPT: employeeData.DEPT,
-    DESIG: employeeData.DESIG,
+/**
+ * Pre-registers or resolves a permanent employee in CMS via `CMSREGPERM`.
+ * @param {Object} payload - Registration payload (`EMPCODE`, `DEFAULTCANTEENID`/`CANTEENID`, optional access key).
+ * @param {number|string|null} [createdBy=null] - Acting SYSADM user ID.
+ * @returns {Promise<Object>} Registered permanent employee summary and profile.
+ */
+export const preRegisterPermanentEmployee = async (payload, createdBy = null) => {
+  const defaultCanteenId = payload.DEFAULTCANTEENID || payload.CANTEENID;
+  const created = await preRegisterPermanentEmployeeUsingProcedure({
+    EMPCODE: payload.EMPCODE,
+    DEFAULTCANTEENID: defaultCanteenId,
+    KEYTYPE: payload.KEYTYPE || null,
+    KEYVALUE: payload.KEYVALUE || null,
+    CREATEDBY: createdBy,
   });
 
-  if (!created?.PERMEMPID) {
-    throw new DatabaseError("Permanent employee profile creation failed");
+  if (!created?.CUSTOMERID) {
+    throw new DatabaseError("Permanent employee registration failed");
   }
 
-  // Use CMSGETPERM (via findPermanentEmployeeByCustomerId) to return the
-  // full joined profile including customer and user details.
-  return await findPermanentEmployeeByCustomerId(employeeData.CUSTOMERID);
+  const profile = await findPermanentEmployeeByCustomerId(created.CUSTOMERID);
+  return {
+    ...created,
+    PROFILE: profile,
+  };
+};
+
+/**
+ * Lists contract employees (`CNT`) with optional status and default canteen filters.
+ * @param {Object} [filters={}] - Optional filter query (`status`, `canteenId`).
+ * @returns {Promise<Array<Object>>} Contract employee rows.
+ */
+export const listContractEmployees = async ({ status = null, canteenId = null } = {}) => {
+  return listContractEmployeesFromDb({
+    statusCode: status || null,
+    canteenId: canteenId ? Number(canteenId) : null,
+  });
+};
+
+/**
+ * Registers a contract employee (`CONTCODE` = `LOGINID`, 7 chars) with a default initial password and `MUSTCHANGEPWD = 1`.
+ * @param {Object} data - Contract employee payload.
+ * @param {number|string} createdBy - Acting SYSADM user ID.
+ * @returns {Promise<Object>} Newly created contractor profile with account metadata.
+ */
+export const createContractEmployee = async (data, createdBy) => {
+  const pwdHash = await hashInitialPassword(data.PASSWORD);
+  const created = await registerContractEmployeeUsingProcedure({
+    CONTCODE: data.CONTCODE,
+    PWDHASH: pwdHash,
+    FULLNAME: data.FULLNAME,
+    EMAIL: data.EMAIL || null,
+    MOBILENO: data.MOBILENO || null,
+    VENDORNAME: data.VENDORNAME || null,
+    CONTSTART: normalizeOptionalDateTime(data.CONTSTART, "CONTSTART"),
+    CONTEND: normalizeOptionalDateTime(data.CONTEND, "CONTEND"),
+    DEFAULTCANTEENID: data.DEFAULTCANTEENID || null,
+    DISPNAME: data.DISPNAME || null,
+    KEYTYPE: data.KEYTYPE || null,
+    KEYVALUE: data.KEYVALUE || null,
+    EXPIRESAT: normalizeOptionalDateTime(data.EXPIRESAT, "EXPIRESAT"),
+    CREATEDBY: createdBy,
+    MUSTCHANGEPWD: 1,
+  });
+
+  if (!created?.CUSTOMERID) {
+    throw new DatabaseError("Contract employee creation failed");
+  }
+
+  const profile = await findContractorByCustomerId(created.CUSTOMERID);
+  return {
+    ...profile,
+    ...created,
+    MUSTCHANGEPWD: 1,
+  };
+};
+
+/**
+ * Updates contract employee metadata, dates, default canteen and account status.
+ * @param {number|string} customerId - Contract employee customer ID.
+ * @param {Object} data - Fields to update.
+ * @returns {Promise<Object>} Updated contractor profile.
+ */
+export const updateContractEmployee = async (customerId, data) => {
+  const updated = await updateContractEmployeeUsingProcedure({
+    clearFields: Object.keys(data).filter(key => data[key] === null),
+    STATUSCODE: data.STATUSCODE,
+    CUSTOMERID: customerId,
+    VENDORNAME: data.VENDORNAME ?? null,
+    CONTSTART: normalizeOptionalDateTime(data.CONTSTART, "CONTSTART"),
+    CONTEND: normalizeOptionalDateTime(data.CONTEND, "CONTEND"),
+    DEFAULTCANTEENID: data.DEFAULTCANTEENID ?? null,
+  });
+
+  if (!updated) throw new NotFoundError("Contract employee profile not found");
+  return updated;
+};
+
+/**
+ * Lists portal visitors (`VIS`) with optional status filter.
+ * @param {Object} [filters={}] - Optional filter query (`status`).
+ * @returns {Promise<Array<Object>>} Visitor profile rows.
+ */
+export const listVisitors = async ({ status = null } = {}) => {
+  return listVisitorsFromDb(status || null);
+};
+
+/**
+ * Registers a portal visitor (`VIS`) with login credentials, wallet, and `MUSTCHANGEPWD = 1` via `CMSREGVIS`.
+ * @param {Object} data - Visitor creation payload.
+ * @param {number|string} createdBy - Acting SYSADM user ID.
+ * @returns {Promise<Object>} Newly created visitor profile with account metadata.
+ */
+export const createVisitor = async (data, createdBy) => {
+  const pwdHash = await hashInitialPassword(data.PASSWORD);
+  const visDate = normalizeOptionalDateTime(data.VISDATE, "VISDATE");
+  const validUntil = normalizeOptionalDateTime(data.VALIDUNTIL, "VALIDUNTIL");
+
+  if (validUntil < visDate) throw new BadRequestError("Validity cannot end before the visit date");
+  const created = await registerVisitorUsingProcedure({
+    VISNAME: data.VISNAME,
+    VISMOBILE: data.VISMOBILE || null,
+    VISORG: data.VISORG || null,
+    VISPURPOSE: data.VISPURPOSE || null,
+    VISDATE: visDate,
+    VALIDUNTIL: validUntil,
+    KEYTYPE: data.KEYTYPE || null,
+    KEYVALUE: data.KEYVALUE || null,
+    CREATEDBY: createdBy,
+    LOGINID: data.LOGINID,
+    PWDHASH: pwdHash,
+    DEFAULTCANTEENID: data.DEFAULTCANTEENID || null,
+    MUSTCHANGEPWD: 1,
+  });
+
+  if (!created?.CUSTOMERID) {
+    throw new DatabaseError("Visitor registration failed");
+  }
+
+  const profile = await findVisitorByCustomerId(created.CUSTOMERID);
+  return {
+    ...profile,
+    ...created,
+    MUSTCHANGEPWD: 1,
+  };
+};
+
+/**
+ * Updates portal visitor metadata, validity, status, or default canteen via `CMSUPDVIS`.
+ * @param {number|string} customerId - Visitor customer ID.
+ * @param {Object} data - Fields to update.
+ * @returns {Promise<Object>} Updated visitor profile.
+ */
+export const updateVisitor = async (customerId, data) => {
+  const existing = await findVisitorByCustomerId(customerId);
+  if (!existing) {
+    throw new NotFoundError("Visitor profile not found");
+  }
+
+  if (data.VALIDUNTIL && normalizeOptionalDateTime(data.VALIDUNTIL, "VALIDUNTIL") < normalizeOptionalDateTime(existing.VISDATE, "VISDATE")) {
+    throw new BadRequestError("Validity cannot end before the visit date");
+  }
+  await updateVisitorUsingProcedure({
+    clearFields: Object.keys(data).filter(key => data[key] === null),
+    CUSTOMERID: customerId,
+    VISMOBILE: data.VISMOBILE ?? null,
+    VISORG: data.VISORG ?? null,
+    VISPURPOSE: data.VISPURPOSE ?? null,
+    VALIDUNTIL: normalizeOptionalDateTime(data.VALIDUNTIL, "VALIDUNTIL"),
+    STATUSCODE: data.STATUSCODE ?? null,
+    DEFAULTCANTEENID: data.DEFAULTCANTEENID ?? null,
+  });
+
+  return findVisitorByCustomerId(customerId);
 };
 
 /**

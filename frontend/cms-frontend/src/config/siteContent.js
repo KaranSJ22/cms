@@ -46,7 +46,7 @@ export const NAV_CONTENT = {
   TAB_LABELS: {
     'kiosk-devices': 'Kiosk Terminal Fleet',
     'canteen-facilities': 'Canteen Facilities',
-    identity: 'Role & Access Governance',
+    identity: 'People & Access',
     'level-mappings': 'Approver Levels',
     holidays: 'Canteen Holidays',
     dashboard: 'Operations Dashboard',
@@ -192,11 +192,11 @@ export const PAGE_HEADERS = {
     subtitle: 'Gazetted national holidays, restricted holidays, and planned canteen closure schedules.',
   },
   identity: {
-    tabTitle: 'Role & Access Governance',
+    tabTitle: 'People & Access',
     badge: 'SECURITY & GOVERNANCE',
     badgeVariant: 'orange',
-    title: 'Role & Access Governance',
-    subtitle: 'System administration & canteen privilege tiers. Assign operational roles across one or more canteens.',
+    title: 'People & Access',
+    subtitle: 'Manage employee and visitor accounts, system roles and canteen assignments.',
   },
   'kiosk-devices': {
     tabTitle: 'Kiosk Terminal Fleet Management',

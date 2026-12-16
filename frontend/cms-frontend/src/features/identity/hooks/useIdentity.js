@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
 export function useIdentity() {
   const [loading, setLoading] = useState(false);
@@ -27,34 +27,28 @@ export function useFetchData(fetchFn) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const lastRequest = useRef(null);
   const fetchData = useCallback(async () => {
+    const request = {};
+    lastRequest.current = request;
     setLoading(true);
     setError(null);
     try {
       const result = await fetchFn();
-      setData(result.data || result);
+      if (request === lastRequest.current) setData(result.data || result);
     } catch (err) {
-      setError(err.response?.data?.MESSAGE || err.response?.data?.message || err.message || 'Error fetching data');
+      if (request === lastRequest.current) {
+        setError(err.response?.data?.MESSAGE || err.message || 'Error fetching data');
+      }
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
   }, [fetchFn]);
 
   useEffect(() => {
-    let ignore = false;
-    async function init() {
-      try {
-        const result = await fetchFn();
-        if (!ignore) setData(result.data || result);
-      } catch (err) {
-        if (!ignore) setError(err.response?.data?.MESSAGE || err.response?.data?.message || err.message || 'Error fetching data');
-      } finally {
-        if (!ignore) setLoading(false);
-      }
-    }
-    init();
-    return () => { ignore = true; };
-  }, [fetchFn]);
+    fetchData();
+    return () => { lastRequest.current = null; };
+  }, [fetchData]);
 
   return { data, loading, error, refetch: fetchData };
 }

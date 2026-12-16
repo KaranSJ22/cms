@@ -1,14 +1,18 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import ResetPasswordDialog from './ResetPasswordDialog'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { FormField } from '../../../components/ui/FormComponents'
 import { PrimaryBtn } from '../../../components/ui/Buttons'
 import { useAuth } from '../../../hooks/useAuth'
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { ORG_BRANDING } from '../../../config/siteContent'
+import { config } from '../../../config/app.config'
 
 export default function LoginPage() {
-  const { login, ssoLogin, error, setError } = useAuth()
+  const { login, error, setError } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const [resetOpen, setResetOpen] = useState(false)
 
   const [mode, setMode] = useState('password') // 'password' | 'sso'
   const [loginId, setLoginId] = useState('')
@@ -16,6 +20,7 @@ export default function LoginPage() {
   const [ssoToken, setSsoToken] = useState('')
   const [loading, setLoading] = useState(false)
   const [localErr, setLocalErr] = useState('')
+  const isLocalPortal = config.IS_LOCAL_SSO
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -24,11 +29,12 @@ export default function LoginPage() {
     setLoading(true)
     try {
       if (mode === 'sso') {
-        await ssoLogin(ssoToken.trim())
-      } else {
-        await login(loginId.trim(), password)
+        navigate('/sso/callback', { state: { ssoToken: ssoToken.trim() } })
+        return
       }
-      navigate('/', { replace: true })
+      await login(loginId.trim(), password)
+      const from = state?.from
+      navigate(from?.pathname && from.pathname !== '/change-password' ? from : '/', { replace: true })
     } catch (err) {
       setLocalErr(err.response?.data?.MESSAGE || 'Invalid credentials. Please verify your Login ID and password.')
     } finally {
@@ -40,7 +46,7 @@ export default function LoginPage() {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      {/* ── Main Structured Login Panel ── */}
+      {resetOpen && <ResetPasswordDialog initialId={loginId} onClose={() => setResetOpen(false)} />}
       <div className="cms-panel-dark p-6 sm:p-8">
 
         {/* ── Official ISRO & HSFC Header ── */}
@@ -104,14 +110,18 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <FormField
               id="loginid"
-              label="LOGIN ID / EMPLOYEE ID"
+              label="LOGIN ID"
               type="text"
               value={loginId}
               onChange={setLoginId}
-              placeholder="e.g. 10001 or admin"
+              placeholder="e.g. C000001, vis1 or staff1"
               autoComplete="username"
               required
             />
+            <p className="text-xs leading-relaxed text-slate-400">
+              Contractors use their 7-character code. Visitors and local staff use their assigned login ID.
+              Permanent employees use SSO with their 7-character employee code.
+            </p>
             <div className="flex flex-col gap-1">
               <FormField
                 id="password"
@@ -125,6 +135,9 @@ export default function LoginPage() {
               />
             </div>
 
+            <button type="button" className="self-end text-xs font-semibold text-orange-300 hover:underline" onClick={() => setResetOpen(true)}>
+              Forgot password?
+            </button>
             {/* Error Notice */}
             {displayError && (
               <div className="flex items-start gap-2 p-2.5 rounded bg-red-950/40 border border-red-800/80 text-xs text-red-300">
@@ -147,20 +160,20 @@ export default function LoginPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white font-grotesk">
-                  {ORG_BRANDING.ssoGatewayTitle}
+                  {isLocalPortal ? 'Local SSO test portal' : ORG_BRANDING.ssoGatewayTitle}
                 </h3>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  {ORG_BRANDING.ssoGatewayDescription}
+                  {isLocalPortal ? 'Use only the sample accounts and demo password shown on the next page.' : ORG_BRANDING.ssoGatewayDescription}
                 </p>
               </div>
 
-              <a
-                href={import.meta.env.VITE_SSO_PORTAL_URL || 'http://localhost:5174'}
+              {config.SSO_PORTAL_URL ? <a
+                href={config.SSO_PORTAL_URL}
                 className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-all shadow-md shadow-orange-500/20 flex items-center justify-center gap-2"
               >
                 <span>🚀</span>
-                <span>{ORG_BRANDING.ssoLaunchLabel}</span>
-              </a>
+                <span>{isLocalPortal ? 'Launch mock SSO portal' : ORG_BRANDING.ssoLaunchLabel}</span>
+              </a> : <p role="alert">The SSO portal URL is not configured.</p>}
             </div>
 
             {/* Optional Manual Fallback */}

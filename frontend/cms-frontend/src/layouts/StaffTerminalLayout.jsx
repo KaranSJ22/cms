@@ -31,7 +31,7 @@ export default function StaffTerminalLayout() {
   const canteenLabel =
     activeCanteen?.CANTEENNAME ||
     user?.CANTEENROLES?.[0]?.CANTEENNAME ||
-    "Canteen A";
+    (user ? "Assigned canteens" : "Sign in required");
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-slate-950 text-slate-100 select-none font-inter">
@@ -65,7 +65,7 @@ export default function StaffTerminalLayout() {
               Active Operator
             </span>
             <span className="text-xs font-bold text-emerald-400 font-mono">
-              {user?.FULLNAME || user?.LOGINID || "Staff Operator"}
+              {user?.FULLNAME || user?.LOGINID || "Signed out"}
             </span>
           </div>
 

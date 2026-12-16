@@ -13,8 +13,6 @@
      CMSUPDCUST         — Update customer record
      CMSACTCUST         — Activate customer (STATUSID=10)
      CMSDEACTCUST       — Deactivate customer (STATUSID=11)
-     CMSADDPERM         — Add permanent-emp profile
-     CMSUPDPERM         — Update permanent-emp profile
      CMSADDCONT         — Add contractor profile
      CMSUPDCONT         — Update contractor profile
      CMSADDOCE          — Add OCE employee profile
@@ -33,6 +31,7 @@
      CMSREMOVECANROL    — Deactivate canteen role
      CMSASSIGNCONSROL   — Assign consumer role (upsert)
      CMSREMOVECONSROL   — Deactivate consumer role
+     CMSSETDEFCAN       — Set customer default canteen
      CMSADDACCKEY       — Add access key
      CMSUPDACCKEY       — Update access key
      CMSACTACCKEY       — Activate access key (STATUSID=10)

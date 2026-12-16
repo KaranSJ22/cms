@@ -116,8 +116,8 @@ export const reqWalletWithdrawal = async (customerId, amount, requestedBy, remar
  */
 export const approveWalletWithdrawal = async (walletWdId, processedBy, paymentMethod, refNo, remarks) => {
   const { firstRow } = await callSP("CMSAPPWALLETWD", [
-    walletWdId,
-    processedBy,
+    Number(walletWdId),
+    Number(processedBy),
     paymentMethod ?? "CASH",
     refNo ?? null,
     remarks ?? null,
@@ -134,8 +134,8 @@ export const approveWalletWithdrawal = async (walletWdId, processedBy, paymentMe
  */
 export const rejectWalletWithdrawal = async (walletWdId, processedBy, remarks) => {
   const { firstRow } = await callSP("CMSREJWALLETWD", [
-    walletWdId,
-    processedBy,
+    Number(walletWdId),
+    Number(processedBy),
     remarks ?? null,
   ]);
   return firstRow;
@@ -150,8 +150,8 @@ export const rejectWalletWithdrawal = async (walletWdId, processedBy, remarks) =
  */
 export const cancelWalletWithdrawal = async (walletWdId, customerId, remarks = null) => {
   const { firstRow } = await callSP("CMSCANWALLETWD", [
-    walletWdId,
-    customerId ?? null,
+    Number(walletWdId),
+    customerId !== null && customerId !== undefined ? Number(customerId) : null,
     remarks ?? null,
   ]);
   return firstRow;

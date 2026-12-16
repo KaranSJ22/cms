@@ -254,6 +254,7 @@ export const counterLoginController = async (req, res, next) => {
       res,
       {
         token: authResult.TOKEN,
+        mustChangePwd: Boolean(authResult.MUSTCHANGEPWD),
         user: {
           userId: authResult.USER.USERID,
           loginId: authResult.USER.LOGINID,

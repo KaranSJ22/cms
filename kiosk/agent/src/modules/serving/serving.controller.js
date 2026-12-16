@@ -58,7 +58,7 @@ export const serveBookingController = async (req, res, next) => {
     const { bookingId, kioskId } = req.body;
     const staffToken = req.headers.authorization;
     const staffUserId = parseStaffUserId(req);
-    const result = await ServingService.serveBooking(bookingId, kioskId, staffToken, staffUserId);
+    const result = await ServingService.serveBooking(bookingId, kioskId, staffToken, staffUserId, req.body);
     return sendSuccess(res, result, "Booking marked as served successfully");
   } catch (err) {
     next(err);

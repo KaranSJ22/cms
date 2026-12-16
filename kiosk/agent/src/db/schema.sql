@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS cached_customers (
 CREATE INDEX IF NOT EXISTS ix_cust_rfid ON cached_customers(rfid_uid COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS ix_cust_login ON cached_customers(login_id COLLATE NOCASE);
 
+CREATE TABLE IF NOT EXISTS cached_eligibility (
+    customer_id INTEGER PRIMARY KEY,
+    valid_from TEXT NOT NULL,
+    valid_until TEXT NOT NULL
+);
+
 -- 2. Cached Contract & Visitor Wallets (For Local View & Validation)
 CREATE TABLE IF NOT EXISTS cached_wallets (
     customer_id INTEGER PRIMARY KEY,
@@ -88,6 +94,7 @@ CREATE TABLE IF NOT EXISTS outbox_bookings (
     created_at TEXT NOT NULL,
     sync_status TEXT DEFAULT 'PENDING', -- 'PENDING', 'SYNCING', 'SYNCED', 'REJECTED', 'RETRYABLE_ERROR'
     retry_count INTEGER DEFAULT 0,
+    next_attempt_at INTEGER DEFAULT 0,
     synced_at TEXT,
     sync_error TEXT
 );
@@ -140,6 +147,8 @@ CREATE TABLE IF NOT EXISTS cached_today_bookitems (
 CREATE TABLE IF NOT EXISTS outbox_serving_events (
     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_uuid TEXT NOT NULL UNIQUE,     -- UUIDv4 for idempotency
+    next_attempt_at INTEGER DEFAULT 0,
+    retry_count INTEGER DEFAULT 0,
     event_type TEXT NOT NULL,            -- 'SERVE', 'CANCEL', 'WALKIN_SERVE'
     payload_json TEXT NOT NULL,          -- Full event payload
     created_at TEXT NOT NULL,

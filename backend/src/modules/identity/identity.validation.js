@@ -67,29 +67,112 @@ export const createCustomerSchema = z.object({
     ,
 });
 
-export const createPermanentEmployeeSchema = z.object({
+export const preRegisterPermanentEmployeeSchema = z.object({
   body: z
     .object({
-      CUSTOMERID: z.coerce.number().int().positive(),
-
       EMPCODE: z
         .string()
         .trim()
-        .min(2, "Employee code is required")
-        .max(50),
-
-      DEPT: z
-        .string()
-        .trim()
-        .min(2, "Department is required")
-        .max(100),
-
-      DESIG: z
-        .string()
-        .trim()
-        .min(2, "Designation is required")
-        .max(100),
+        .length(7, "Employee code must be strictly 7 characters")
+        .regex(/^[A-Za-z0-9_-]{7}$/, "Invalid employee code format"),
+      DEFAULTCANTEENID: z.coerce.number().int().positive("Valid Default Canteen ID is required").optional(),
+      CANTEENID: z.coerce.number().int().positive("Valid Default Canteen ID is required").optional(),
+      KEYTYPE: z.string().trim().max(30).nullable().optional(),
+      KEYVALUE: z.string().trim().max(255).nullable().optional(),
+    })
+    .refine((data) => Boolean(data.DEFAULTCANTEENID || data.CANTEENID), {
+      message: "DEFAULTCANTEENID or CANTEENID is required",
+      path: ["DEFAULTCANTEENID"],
     }),
+});
+
+export const searchEmployeesSchema = z.object({
+  query: z.object({
+    q: z.string().trim().max(100).optional(),
+  }),
+});
+
+export const createContractEmployeeSchema = z.object({
+  body: z.object({
+    CONTCODE: z
+      .string()
+      .trim()
+      .length(7, "Contract code must be strictly 7 characters")
+      .regex(/^[A-Za-z0-9_-]{7}$/, "CONTCODE contains invalid characters"),
+    FULLNAME: z.string().trim().min(2).max(120),
+    EMAIL: z.string().trim().email().max(120).nullable().optional(),
+    MOBILENO: z.string().trim().min(7).max(20).nullable().optional(),
+    VENDORNAME: z.string().trim().max(150).nullable().optional(),
+    CONTSTART: z.string().trim().nullable().optional(),
+    CONTEND: z.string().trim().nullable().optional(),
+    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+    DISPNAME: z.string().trim().min(2).max(120).nullable().optional(),
+    PASSWORD: z.string().min(6).max(72).optional(),
+    KEYTYPE: z.string().trim().max(30).nullable().optional(),
+    KEYVALUE: z.string().trim().max(255).nullable().optional(),
+    EXPIRESAT: z.string().trim().nullable().optional(),
+  }),
+});
+
+export const updateContractEmployeeSchema = z.object({
+  params: z.object({
+    customerId: z.coerce.number().int().positive(),
+  }),
+  body: z.object({
+    STATUSCODE: z.enum(["ACT", "INACT"]).optional(),
+    VENDORNAME: z.string().trim().max(150).nullable().optional(),
+    CONTSTART: z.string().trim().nullable().optional(),
+    CONTEND: z.string().trim().nullable().optional(),
+    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+  }),
+});
+
+export const listContractEmployeesSchema = z.object({
+  query: z.object({
+    status: z.string().trim().max(20).optional(),
+    canteenId: z.coerce.number().int().positive().optional(),
+  }),
+});
+
+export const createVisitorSchema = z.object({
+  body: z.object({
+    LOGINID: z
+      .string()
+      .trim()
+      .min(3, "LOGINID must be at least 3 characters")
+      .max(50, "LOGINID must be at most 50 characters")
+      .regex(/^[A-Za-z0-9@._-]+$/, "LOGINID contains invalid characters"),
+    VISNAME: z.string().trim().min(2).max(120),
+    VISMOBILE: z.string().trim().min(7).max(20).nullable().optional(),
+    VISORG: z.string().trim().max(150).nullable().optional(),
+    VISPURPOSE: z.string().trim().max(255).nullable().optional(),
+    VISDATE: z.string().trim().min(1, "Visit date is required"),
+    VALIDUNTIL: z.string().trim().min(1, "Valid until is required"),
+    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+    PASSWORD: z.string().min(6).max(72).optional(),
+    KEYTYPE: z.string().trim().max(30).nullable().optional(),
+    KEYVALUE: z.string().trim().max(255).nullable().optional(),
+  }),
+});
+
+export const updateVisitorSchema = z.object({
+  params: z.object({
+    customerId: z.coerce.number().int().positive(),
+  }),
+  body: z.object({
+    VISMOBILE: z.string().trim().min(7).max(20).nullable().optional(),
+    VISORG: z.string().trim().max(150).nullable().optional(),
+    VISPURPOSE: z.string().trim().max(255).nullable().optional(),
+    VALIDUNTIL: z.string().trim().nullable().optional(),
+    STATUSCODE: z.enum(["ACT", "INACT", "A", "I"]).nullable().optional(),
+    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+  }),
+});
+
+export const listVisitorsSchema = z.object({
+  query: z.object({
+    status: z.string().trim().max(20).optional(),
+  }),
 });
 
 export const assignCanteenRoleSchema = z.object({

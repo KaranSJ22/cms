@@ -1,6 +1,7 @@
 import { getDb } from "../../db/sqlite.js";
 import { env } from "../../config/env.js";
 import { KIOSK_QUERIES } from "./kiosk.queries.js";
+import { upsertReconciledWallet } from "../sync/sync.repository.js";
 
 /**
  * Resolves a customer profile from local SQLite cache by RFID UID, Login ID / Employee Code, or Customer ID
@@ -75,8 +76,7 @@ export const getNextDayMenuItems = (servDate, serviceId = null, ctypeCode = null
  * Updates cached wallet balance for a customer
  */
 export const updateWalletBalance = (customerId, balance) => {
-  const db = getDb();
-  db.prepare(KIOSK_QUERIES.UPSERT_WALLET_BALANCE).run(Number(customerId), Number(balance));
+  upsertReconciledWallet(customerId, balance);
 };
 
 /**
@@ -109,10 +109,9 @@ export const upsertCustomerCache = (customer) => {
  */
 export const upsertWalletCache = (customerId, wallet) => {
   if (!wallet) return;
-  const db = getDb();
-  db.prepare(KIOSK_QUERIES.UPSERT_WALLET).run(
-    Number(customerId),
-    Number(wallet.balance ?? wallet.BALANCE ?? 0),
+  upsertReconciledWallet(
+    customerId,
+    wallet.balance ?? wallet.BALANCE ?? 0,
     Number(wallet.statusId ?? wallet.STATUSID ?? 10)
   );
 };

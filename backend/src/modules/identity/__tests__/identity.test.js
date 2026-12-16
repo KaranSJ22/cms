@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterAll } from "vitest";
 import request from "supertest";
 import app from "../../../app.js";
+import { pool } from "../../../db/connection.js";
 import { getAuthHeader } from "../../../test/testHelpers.js";
 
 describe("Identity Module: Security & RBAC Guards", () => {
@@ -69,7 +70,7 @@ describe("Identity Module: Read Master Data (Admin Access)", () => {
 
     const loginIds = res.body.DATA.map((u) => u.LOGINID);
     expect(loginIds).toContain("admin");
-    expect(loginIds).toContain("perm1");
+    expect(loginIds).toContain("P000001");
     expect(loginIds).toContain("mgr1");
   });
 
@@ -247,5 +248,156 @@ describe("Identity Module: Role Governance & Provisioning (Admin Access)", () =>
       .set(authHeader)
       .send({ USERID: 10, ROLEID: 4, CANTEENID: 2 })
       .expect(200);
+  });
+});
+
+describe("Identity Module: SYSADM Employee Search, Contractor & Visitor Management", () => {
+  const createdLogins = [];
+  it("13/14 rejects invalid dates and clears only supplied nullable fields", async () => {
+    const header=await getAuthHeader("admin");
+    const code="Q"+Date.now().toString().slice(-6);
+    createdLogins.push(code);
+    const body={CONTCODE:code,FULLNAME:"QA Boundary",VENDORNAME:"QA vendor",CONTEND:"2028-02-30"};
+    await request(app).post("/api/identity/contract-employees").set(header).send(body).expect(400);
+    const response=await request(app).post("/api/identity/contract-employees").set(header).send({...body,CONTEND:"2028-02-29"}).expect(201);
+    const id=response.body.DATA.CUSTOMERID;
+    await request(app).put("/api/identity/contract-employees/"+id).set(header).send({CONTEND:null}).expect(200);
+    const [rows]=await pool.query("SELECT VENDORNAME, CONTEND FROM CMS_CONTEMP WHERE CUSTOMERID=?", [id]);
+    expect(rows[0].VENDORNAME).toBe("QA vendor");
+    expect(rows[0].CONTEND).toBeNull();
+  });
+
+  afterAll(async () => {
+    for (const loginId of createdLogins) {
+      await pool.query(
+        `DELETE FROM CMS_WALLETTRAN WHERE WALLETID IN (
+           SELECT W.WALLETID FROM CMS_WALLET W
+           JOIN CMS_CUSTOMER C ON C.CUSTOMERID = W.CUSTOMERID
+           JOIN CMS_USER U ON U.USERID = C.USERID WHERE U.LOGINID = ?
+         )`,
+        [loginId]
+      );
+      await pool.query(
+        `DELETE FROM CMS_WALLET WHERE CUSTOMERID IN (
+           SELECT C.CUSTOMERID FROM CMS_CUSTOMER C JOIN CMS_USER U ON U.USERID = C.USERID WHERE U.LOGINID = ?
+         )`,
+        [loginId]
+      );
+      await pool.query(
+        `DELETE FROM CMS_CONTEMP WHERE CUSTOMERID IN (
+           SELECT C.CUSTOMERID FROM CMS_CUSTOMER C JOIN CMS_USER U ON U.USERID = C.USERID WHERE U.LOGINID = ?
+         )`,
+        [loginId]
+      );
+      await pool.query(
+        `DELETE FROM CMS_VISITOR WHERE CUSTOMERID IN (
+           SELECT C.CUSTOMERID FROM CMS_CUSTOMER C JOIN CMS_USER U ON U.USERID = C.USERID WHERE U.LOGINID = ?
+         )`,
+        [loginId]
+      );
+      await pool.query(
+        `DELETE FROM CMS_CUSTOMER WHERE USERID IN (SELECT USERID FROM CMS_USER WHERE LOGINID = ?)`,
+        [loginId]
+      );
+      await pool.query(`DELETE FROM CMS_USER WHERE LOGINID = ?`, [loginId]);
+    }
+  });
+
+  it("GET /api/identity/employees/search - should allow SYSADM to search cowaa.CMS_VEMP", async () => {
+    const authHeader = await getAuthHeader("admin");
+
+    const res = await request(app)
+      .get("/api/identity/employees/search?q=P000001")
+      .set(authHeader);
+
+    expect(res.status).toBe(200);
+    expect(res.body.SUCCESS).toBe(true);
+    expect(Array.isArray(res.body.DATA)).toBe(true);
+    expect(res.body.DATA.some((e) => e.EMPLOYEECODE === "P000001")).toBe(true);
+  });
+
+  it("POST /api/identity/contract-employees - should reject CONTCODE not strictly 7 characters", async () => {
+    const authHeader = await getAuthHeader("admin");
+
+    const res = await request(app)
+      .post("/api/identity/contract-employees")
+      .set(authHeader)
+      .send({
+        CONTCODE: "SHORT",
+        FULLNAME: "Bad Contractor",
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.SUCCESS).toBe(false);
+  });
+
+  it("POST/GET/PUT /api/identity/contract-employees - should allow SYSADM to manage contractors", async () => {
+    const authHeader = await getAuthHeader("admin");
+    const contCode = `CB${Date.now().toString().slice(-5)}`;
+    createdLogins.push(contCode);
+
+    const createRes = await request(app)
+      .post("/api/identity/contract-employees")
+      .set(authHeader)
+      .send({
+        CONTCODE: contCode,
+        FULLNAME: "Contractor Lifecycle",
+        VENDORNAME: "Alpha Services",
+        DEFAULTCANTEENID: 1,
+      });
+
+    expect(createRes.status).toBe(201);
+    const customerId = createRes.body.DATA.CUSTOMERID;
+    expect(createRes.body.DATA.CONTCODE).toBe(contCode);
+    expect(createRes.body.DATA.MUSTCHANGEPWD).toBe(1);
+
+    const listRes = await request(app)
+      .get("/api/identity/contract-employees")
+      .set(authHeader);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.DATA.some((c) => c.CONTCODE === contCode)).toBe(true);
+
+    const updRes = await request(app)
+      .put(`/api/identity/contract-employees/${customerId}`)
+      .set(authHeader)
+      .send({ VENDORNAME: "Updated Alpha Services", DEFAULTCANTEENID: 2 });
+    expect(updRes.status).toBe(200);
+    expect(updRes.body.DATA.VENDORNAME).toBe("Updated Alpha Services");
+  });
+
+  it("POST/GET/PUT /api/identity/visitors - should allow SYSADM to manage portal visitors", async () => {
+    const authHeader = await getAuthHeader("admin");
+    const visLogin = `vis_${Date.now().toString().slice(-5)}`;
+    createdLogins.push(visLogin);
+
+    const createRes = await request(app)
+      .post("/api/identity/visitors")
+      .set(authHeader)
+      .send({
+        LOGINID: visLogin,
+        VISNAME: "Guest Scientist",
+        VISORG: "IIT Research",
+        VISPURPOSE: "Project review",
+        VISDATE: "2026-12-15",
+        VALIDUNTIL: "2026-12-30",
+        DEFAULTCANTEENID: 1,
+      });
+
+    expect(createRes.status).toBe(201);
+    const customerId = createRes.body.DATA.CUSTOMERID;
+    expect(createRes.body.DATA.MUSTCHANGEPWD).toBe(1);
+
+    const listRes = await request(app)
+      .get("/api/identity/visitors")
+      .set(authHeader);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.DATA.some((v) => v.LOGINID === visLogin)).toBe(true);
+
+    const updRes = await request(app)
+      .put(`/api/identity/visitors/${customerId}`)
+      .set(authHeader)
+      .send({ VISORG: "Updated Institute", DEFAULTCANTEENID: 2 });
+    expect(updRes.status).toBe(200);
+    expect(updRes.body.DATA.VISORG).toBe("Updated Institute");
   });
 });

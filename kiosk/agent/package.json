@@ -5,6 +5,8 @@
   "main": "src/server.js",
   "type": "module",
   "scripts": {
+    "test:integration": "node --experimental-test-module-mocks --test test/integration.test.js",
+    "test:access": "node --experimental-test-module-mocks --test test/access.test.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "db:init": "node scripts/init-db.js",

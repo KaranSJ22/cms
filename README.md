@@ -4,6 +4,8 @@ CanteenMitra is a canteen management system designed for ISRO centers. It provid
 
 ---
 
+For local testing on the Sybase migration branch, see the [mock SSO setup and sample accounts](backend/mock-sso/README.md).
+
 ## Architecture and Container Setup
 
 The entire central application runs in isolated Docker containers:

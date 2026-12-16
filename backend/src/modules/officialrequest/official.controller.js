@@ -98,7 +98,7 @@ export const getBookingDetailsController = asyncHandler(async (req, res) => {
 
 /** Lists official catering bookings submitted by the authenticated customer. */
 export const listMyBookingsController = asyncHandler(async (req, res) => {
-  const bookings = await officialService.listMyOfficialBookings(req.user.CUSTOMERID);
+  const bookings = await officialService.listMyOfficialBookings(req.user.CUSTOMERID, req.user);
   return sendSuccess(res, bookings, "My official bookings retrieved");
 });
 

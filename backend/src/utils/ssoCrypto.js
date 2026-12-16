@@ -3,7 +3,7 @@ import { UnauthorizedError } from "../common/errors/appError.js";
 import { env } from "../config/env.js";
 
 const getSecretKey = () => {
-  const key = env.SSO_SECRET_KEY || process.env.SSO_SECRET_KEY || "0123456789abcdef";
+  const key = env.SSO_SECRET_KEY;
   if (!key || Buffer.from(key, "utf8").length !== 16) {
     throw new UnauthorizedError("SSO authentication failed: Invalid or missing SSO secret key configuration");
   }

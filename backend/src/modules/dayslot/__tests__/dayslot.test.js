@@ -161,7 +161,7 @@ describe("Day Slot Module: Dynamic CRUD Lifecycle & Filtering", () => {
 
     // Fetch an active canteen
     const [canteens] = await pool.query(
-      "SELECT CANTEENID FROM CMS_CANTEEN WHERE STATUSID = 10 ORDER BY CANTEENID ASC LIMIT 1"
+      "SELECT CANTEENID FROM CMS_CANTEEN WHERE STATUSID = 10 ORDER BY CANTEENID ASC"
     );
     testCanteenId = canteens[0]?.CANTEENID || 1;
 
@@ -276,7 +276,7 @@ describe("Day Slot Module: Business Rule Invariants", () => {
     managerAuth = await getAuthHeader("mgr1");
 
     const [canteens] = await pool.query(
-      "SELECT CANTEENID FROM CMS_CANTEEN WHERE STATUSID = 10 LIMIT 1"
+      "SELECT CANTEENID FROM CMS_CANTEEN WHERE STATUSID = 10"
     );
     testCanteenId = canteens[0]?.CANTEENID || 1;
 

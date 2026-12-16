@@ -13,13 +13,17 @@ import { useIdentity, useFetchData } from '../hooks/useIdentity';
 import { identityService } from '../api/identityService';
 import { canteenService } from '../../canteen/api/canteenService';
 
+import PeopleDirectory from '../components/PeopleDirectory';
 import { RolesTable } from '../components/RolesTable';
 import { RoleForm } from '../components/RoleForm';
 
 import { PrimaryBtn } from '../../../components/ui/Buttons';
 import PageHeader from '../../../components/common/PageHeader';
 
+const sections = { roles: 'Roles & Permissions', PRM: 'Permanent Employees', CNT: 'Contract Employees', VIS: 'Visitors' };
+
 export default function IdentityPage() {
+  const [section, setSection] = useState('roles');
   const [showModal, setShowModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState(null);
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -42,7 +46,7 @@ export default function IdentityPage() {
     try {
       const data = await identityService.getUserRolesSummary(uid);
       setUserRolesSummary(data);
-    } catch (err) {
+    } catch {
       setUserRolesSummary(null);
     } finally {
       setUserRolesLoading(false);
@@ -123,7 +127,7 @@ export default function IdentityPage() {
       <PageHeader
         pageKey="identity"
         icon={ShieldCheckIcon}
-        actions={
+        actions={section === 'roles' && (
           <div className="flex items-center gap-3">
             <button
               onClick={handleRefreshAll}
@@ -145,9 +149,20 @@ export default function IdentityPage() {
               <span>Assign Role</span>
             </PrimaryBtn>
           </div>
-        }
+        )}
       />
-
+      <nav aria-label="People and access" className="mx-auto max-w-7xl flex flex-wrap gap-1 px-4 sm:px-6 lg:px-8">
+        {Object.entries(sections).map(([key, label]) => (
+          <button key={key} aria-pressed={key === section}
+            onClick={() => { setSection(key); setSuccessMsg(null); }}
+            className={'rounded-lg px-4 py-2.5 text-sm font-semibold ' + (section === key ? "bg-slate-900 text-white" : "bg-white text-slate-600 hover:bg-slate-100")}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {section !== 'roles' ? (
+        <PeopleDirectory key={section} kind={section} canteens={canteens} onChanged={refetchUsers} refreshCanteens={refetchCanteens} />
+      ) : <>
       {successMsg && (
         <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-2">
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs sm:text-sm flex items-center justify-between">
@@ -360,6 +375,7 @@ export default function IdentityPage() {
           </div>
         </div>
       )}
+      </>}
     </div>
   );
 }

@@ -29,6 +29,8 @@ export const logger = pino({
       "req.headers.authorization",
       "req.headers.cookie",
       "body.PASSWORD",
+      "body.CURRENT_PASSWORD",
+      "body.NEW_PASSWORD",
       "body.token",
     ],
     censor: "[REDACTED]",

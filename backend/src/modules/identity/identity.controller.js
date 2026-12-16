@@ -8,7 +8,14 @@ import {
   createUser,
   assignUserRole,
   createCustomer,
-  createPermanentEmployee,
+  searchEmployees,
+  preRegisterPermanentEmployee,
+  listContractEmployees,
+  createContractEmployee,
+  updateContractEmployee,
+  listVisitors,
+  createVisitor,
+  updateVisitor,
   assignCanteenRole,
   removeCanteenRole,
   fetchCanteenRoles,
@@ -55,19 +62,53 @@ export const createCustomerController = asyncHandler(async (req, res) => {
   return sendSuccess(res, data, "Customer created successfully", 201);
 });
 
-/** Creates a permanent employee profile for a customer. */
-export const createPermanentEmployeeController = asyncHandler(
-  async (req, res) => {
-    const data = await createPermanentEmployee(req.validated.body);
+/** Searches HR employee master (`cowaa.CMS_VEMP`) for SYSADM role or pre-registration workflows. */
+export const searchEmployeesController = asyncHandler(async (req, res) => {
+  const data = await searchEmployees(req.validated.query?.q || null);
+  return sendSuccess(res, data, "Employees fetched successfully");
+});
 
-    return sendSuccess(
-      res,
-      data,
-      "Permanent employee profile created successfully",
-      201
-    );
-  }
-);
+/** Pre-registers a verified permanent employee against `cowaa.CMS_VEMP`. */
+export const preRegisterPermanentEmployeeController = asyncHandler(async (req, res) => {
+  const data = await preRegisterPermanentEmployee(req.validated.body, req.user.USERID);
+  return sendSuccess(res, data, "Permanent employee registered successfully", 201);
+});
+
+/** Lists contract employees. */
+export const listContractEmployeesController = asyncHandler(async (req, res) => {
+  const data = await listContractEmployees(req.validated.query);
+  return sendSuccess(res, data, "Contract employees fetched successfully");
+});
+
+/** Creates a contract employee with default initial password (`MUSTCHANGEPWD = 1`). */
+export const createContractEmployeeController = asyncHandler(async (req, res) => {
+  const data = await createContractEmployee(req.validated.body, req.user.USERID);
+  return sendSuccess(res, data, "Contract employee created successfully", 201);
+});
+
+/** Updates a contract employee's vendor, validity, or default canteen. */
+export const updateContractEmployeeController = asyncHandler(async (req, res) => {
+  const data = await updateContractEmployee(req.validated.params.customerId, req.validated.body);
+  return sendSuccess(res, data, "Contract employee updated successfully", 200);
+});
+
+/** Lists registered visitors. */
+export const listVisitorsController = asyncHandler(async (req, res) => {
+  const data = await listVisitors(req.validated.query);
+  return sendSuccess(res, data, "Visitors fetched successfully");
+});
+
+/** Creates a portal visitor account with default initial password (`MUSTCHANGEPWD = 1`). */
+export const createVisitorController = asyncHandler(async (req, res) => {
+  const data = await createVisitor(req.validated.body, req.user.USERID);
+  return sendSuccess(res, data, "Visitor created successfully", 201);
+});
+
+/** Updates a visitor's profile, validity, status, or default canteen. */
+export const updateVisitorController = asyncHandler(async (req, res) => {
+  const data = await updateVisitor(req.validated.params.customerId, req.validated.body);
+  return sendSuccess(res, data, "Visitor updated successfully", 200);
+});
 
 /** Assigns a canteen-scoped role to a user. */
 export const assignCanteenRoleController = asyncHandler(async (req, res) => {

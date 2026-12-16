@@ -8,12 +8,15 @@ export const useServingCounter = () => {
   const [staffSession, setStaffSession] = useState(() => {
     try {
       const stored = localStorage.getItem(SESSION_STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
+      const session = stored ? JSON.parse(stored) : null;
+      return session?.mustChangePwd === false ? session : null;
     } catch {
       return null;
     }
   });
 
+  const [pendingToken, setPendingToken] = useState(null);
+  const [loginNotice, setLoginNotice] = useState("");
   const [selectedCanteen, setSelectedCanteen] = useState(() => {
     if (staffSession?.user?.canteenRoles?.length === 1) {
       const cr = staffSession.user.canteenRoles[0];
@@ -60,8 +63,9 @@ export const useServingCounter = () => {
     }
   }, [staffSession]);
 
-  // Load canteens list on mount
+  // Discover facilities only for an unrestricted shift.
   useEffect(() => {
+    if (!staffSession) return;
     kioskApi
       .counterGetCanteens()
       .then((res) => {
@@ -69,7 +73,7 @@ export const useServingCounter = () => {
         setCanteensList(list);
       })
       .catch(() => {});
-  }, []);
+  }, [staffSession]);
 
   // Load today's slots when selected canteen changes
   useEffect(() => {
@@ -96,6 +100,14 @@ export const useServingCounter = () => {
           : { loginId, password, rfidUid };
       const res = await kioskApi.counterLogin(payload);
       const data = res.data?.DATA || res.data;
+      if (!data?.token || !data?.user || typeof data.mustChangePwd !== "boolean") {
+        throw new Error("The server cannot confirm staff login status. Contact your administrator.");
+      }
+      setLoginNotice("");
+      if (data.mustChangePwd) {
+        setPendingToken(data.token);
+        return;
+      }
       setStaffSession(data);
 
       const roles = data?.user?.canteenRoles || [];
@@ -115,13 +127,36 @@ export const useServingCounter = () => {
   };
 
   // Handle staff logout / shift end
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
+    setPendingToken(null);
+    setLoginNotice("");
+    setCancelModalOpen(false);
+    setOnSpotModalOpen(false);
+    setTodaySlots([]);
+    setActiveSlot(null);
+    setIdentifier("");
     setStaffSession(null);
     setSelectedCanteen(null);
     setOrderData(null);
     setOrderError(null);
     setServeSuccess(null);
     localStorage.removeItem(SESSION_STORAGE_KEY);
+  }, []);
+
+  useEffect(() => {
+    function reauthenticate({ detail }) {
+      if (!staffSession || detail.auth !== "Bearer " + staffSession.token) return;
+      handleLogout();
+      if (detail.required) setPendingToken(staffSession.token);
+      else setLoginNotice("Session expired. Please sign in again.");
+    }
+    window.addEventListener("counter:reauth", reauthenticate);
+    return () => window.removeEventListener("counter:reauth", reauthenticate);
+  }, [staffSession, handleLogout]);
+
+  const finishPasswordChange = (notice) => {
+    handleLogout();
+    setLoginNotice(notice);
   };
 
   // Handle manual or RFID card scan
@@ -173,7 +208,7 @@ export const useServingCounter = () => {
 
     try {
       const bookingId = orderData.HEADER.BOOKID;
-      await kioskApi.counterServe({ bookingId }, staffSession?.token);
+      await kioskApi.counterServe({ bookingId, canteenId:selectedCanteen?.canteenId, daySlotId:activeSlot?.DAYSLOTID }, staffSession?.token);
 
       const bookNo = orderData.HEADER.BOOKNO;
       const customerName = orderData.HEADER.CUSTOMERNAME;
@@ -244,6 +279,7 @@ export const useServingCounter = () => {
   };
 
   return {
+    pendingToken, loginNotice, finishPasswordChange,
     staffSession,
     selectedCanteen,
     setSelectedCanteen,

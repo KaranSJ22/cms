@@ -1,4 +1,4 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection } from "../../db/connection.js";
 
 /**
  * Creates a menu template header using stored procedure `CMSADDMENUTPL`.
@@ -54,14 +54,19 @@ export const updateMenuTemplate = async ({
 /**
  * Retrieves a menu template header and its detail items using stored procedure `CMSGETMENUTPL`.
  * @param {number|string} PMENUTPLID - Menu template ID.
- * @returns {Promise<{HEADER: Object|null, ITEMS: Array<Object>}>} Unwrapped result sets: `allSets[0][0]` (`HEADER`) and `allSets[1]` (`ITEMS`).
+ * @returns {Promise<{HEADER: Object|null, ITEMS: Array<Object>}>} Template header (`CMSGETMENUTPL`) and detail items (`CMSLISTMENUTPLDT`).
  */
 export const getMenuTemplate = async (PMENUTPLID) => {
-  const { allSets } = await callSP("CMSGETMENUTPL", [PMENUTPLID]);
-  return {
-    HEADER: allSets[0]?.[0] || null,
-    ITEMS: allSets[1] || [],
-  };
+  return withConnection(async (conn) => {
+    const { firstRow: HEADER } = await conn.callSP("CMSGETMENUTPL", [PMENUTPLID]);
+    const { firstSet: ITEMS } = HEADER
+      ? await conn.callSP("CMSLISTMENUTPLDT", [PMENUTPLID])
+      : { firstSet: [] };
+    return {
+      HEADER: HEADER || null,
+      ITEMS: ITEMS || [],
+    };
+  });
 };
 
 /**

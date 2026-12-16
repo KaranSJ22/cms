@@ -219,9 +219,9 @@ describe("Wallet Module: Customer Lookup & Wallet Creation Lifecycle", () => {
     }
   });
 
-  it("should resolve Contract Employee (cont1) by login ID and show wallet eligibility with HTTP 200", async () => {
+  it("should resolve Contract Employee (C000001) by login ID and show wallet eligibility with HTTP 200", async () => {
     const res = await request(app)
-      .get("/api/wallets/customer-lookup/cont1")
+      .get("/api/wallets/customer-lookup/C000001")
       .set(managerAuth);
 
     expect(res.status).toBe(200);
@@ -247,9 +247,9 @@ describe("Wallet Module: Customer Lookup & Wallet Creation Lifecycle", () => {
     expect(res.body.DATA.hasWallet).toBe(true);
   });
 
-  it("should resolve Permanent Employee (perm1) and show wallet INELIGIBILITY with HTTP 200", async () => {
+  it("should resolve Permanent Employee (P000001) and show wallet INELIGIBILITY with HTTP 200", async () => {
     const res = await request(app)
-      .get("/api/wallets/customer-lookup/perm1")
+      .get("/api/wallets/customer-lookup/P000001")
       .set(managerAuth);
 
     expect(res.status).toBe(200);
@@ -565,7 +565,7 @@ describe("Wallet Module: Multi-Customer Withdrawal Lifecycle (Request, Cancel, A
        FROM CMS_WALLETTRAN 
        WHERE WALLETID IN (SELECT WALLETID FROM CMS_WALLET WHERE CUSTOMERID = 8)
          AND (TRANSTYPE = 'WITHDRAWAL' OR SOURCECODE = 'WITHDRAWAL')
-       ORDER BY CREATEDAT DESC LIMIT 1`
+       ORDER BY CREATEDAT DESC`
     );
     expect(txns.length).toBe(1);
     expect(Number(txns[0].AMOUNT)).toBe(150.00);

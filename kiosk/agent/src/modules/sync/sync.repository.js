@@ -11,7 +11,7 @@ export const getPendingOutboxChunk = (limit = SYNC_CONFIG.DEFAULT_CHUNK_SIZE) =>
   const db = getDb();
   return db
     .prepare(SYNC_QUERIES.GET_PENDING_OUTBOX_CHUNK)
-    .all(OUTBOX_STATUS.PENDING, OUTBOX_STATUS.RETRYABLE_ERROR, SYNC_CONFIG.MAX_RETRY_COUNT, limit);
+    .all(OUTBOX_STATUS.PENDING, OUTBOX_STATUS.RETRYABLE_ERROR, limit);
 };
 
 /**
@@ -42,7 +42,7 @@ export const applyItemizedResults = (results = []) => {
         updateSuccess.run(OUTBOX_STATUS.SYNCED, now, item.offlineUuid);
       } else if (item.status === OUTBOX_STATUS.REJECTED) {
         const errorMsg = item.message || item.errorCode || "Rejected by central server";
-        updateRejected.run(OUTBOX_STATUS.REJECTED, errorMsg, item.offlineUuid);
+        if (!updateRejected.run(OUTBOX_STATUS.REJECTED, errorMsg, item.offlineUuid).changes) continue;
 
         // Retrieve booking details to clean up locks & local wallet state
         const booking = findBooking.get(item.offlineUuid);
@@ -50,12 +50,7 @@ export const applyItemizedResults = (results = []) => {
           // 1. Release active slot lock so user can try again
           deleteActiveGuard.run(booking.customer_id, booking.service_id, booking.serv_date);
 
-          // 2. If rejected for reasons other than insufficient balance, refund local wallet view
-          const isInsufficientBal =
-            (item.errorCode || "").toUpperCase() === "INSUFFICIENT_WALLET_BALANCE" ||
-            errorMsg.toLowerCase().includes("insufficient");
-
-          if (booking.payment_method === "WALLET" && booking.total_amount > 0 && !isInsufficientBal) {
+          if (booking.payment_method === "WALLET" && booking.total_amount > 0) {
             refundWallet.run(booking.total_amount, booking.customer_id);
           }
         }
@@ -94,7 +89,13 @@ export const getPendingOutboxCount = () => {
 
 const ingestCustomers = (db, customers = []) => {
   const insertCustomer = db.prepare(SYNC_QUERIES.UPSERT_CUSTOMER);
+  db.prepare("DELETE FROM cached_eligibility").run();
+  const eligibility = db.prepare("INSERT OR REPLACE INTO cached_eligibility VALUES (?, ?, ?)");
   for (const c of customers) {
+    if (Number(c.ELIGIBILITYKNOWN) === 1) {
+      eligibility.run(c.CUSTOMERID, (c.FROMDAY || "00000000") + (c.FROMTIME || "00:00:00"),
+        (c.UNTILDAY || "99999999") + (c.UNTILTIME || "23:59:59"));
+    }
     const rawRfid = (c.RFIDUID || c.rfidUid || "").trim();
     const rawLoginId = (c.LOGINID || c.loginId || c.CUSTOMERID || c.customerId || "").toString().trim();
     insertCustomer.run(
@@ -108,22 +109,77 @@ const ingestCustomers = (db, customers = []) => {
   }
 };
 
-const ingestWallets = (db, wallets = []) => {
+const getUnsettledWalletState = (db) => {
   const pendingRows = db.prepare(SYNC_QUERIES.GET_ALL_PENDING_WALLET_DEDUCTIONS).all();
-  const pendingMap = new Map();
-  for (const r of pendingRows) {
-    pendingMap.set(Number(r.customer_id), Number(r.total || 0));
+  const unsettled = new Set();
+  const pendingDebits = new Map();
+
+  for (const row of pendingRows) {
+    const cid = Number(row.customer_id);
+    unsettled.add(cid);
+    pendingDebits.set(cid, (pendingDebits.get(cid) || 0) + Number(row.total || 0));
   }
 
-  const insertWallet = db.prepare(SYNC_QUERIES.UPSERT_WALLET);
+  const events = db
+    .prepare(
+      "SELECT event_type, payload_json FROM outbox_serving_events WHERE sync_status IN ('ERROR','SYNCING','PENDING') AND event_type IN ('CANCEL','WALKIN_SERVE')"
+    )
+    .all();
 
-  for (const w of wallets) {
-    const custId = w.CUSTOMERID || w.customerId;
-    const centralBal = Number(w.BALANCE || w.balance || 0);
-    const pendingAmt = pendingMap.get(Number(custId)) || 0;
-    const effectiveBal = Math.max(0, centralBal - pendingAmt);
+  for (const event of events) {
+    const payload = JSON.parse(event.payload_json);
+    const cid = Number(payload.customerId);
+    if (!Number.isFinite(cid)) continue;
+    unsettled.add(cid);
+    if (event.event_type === "WALKIN_SERVE" && Number(payload.amount) > 0) {
+      pendingDebits.set(cid, (pendingDebits.get(cid) || 0) + Number(payload.amount));
+    }
+  }
 
-    insertWallet.run(custId, effectiveBal, w.STATUSID || w.statusId || 10);
+  return { unsettled, pendingDebits };
+};
+
+const computeReconciledBalance = (central, customerId, existingBalance, { unsettled, pendingDebits }) => {
+  if (!unsettled.has(customerId)) return central;
+  const baseline =
+    existingBalance !== undefined
+      ? Number(existingBalance)
+      : Math.max(0, central - (pendingDebits.get(customerId) || 0));
+  return Math.min(baseline, central);
+};
+
+/**
+ * Reconciles a single customer's cached wallet balance without clobbering unsettled outbox deductions
+ */
+export const upsertReconciledWallet = (customerId, centralBalance, statusId = null) => {
+  const id = Number(customerId);
+  const central = Number(centralBalance);
+  if (!Number.isFinite(id) || !Number.isFinite(central)) return;
+
+  withTransaction((db) => {
+    const state = getUnsettledWalletState(db);
+    const existingRow = db.prepare("SELECT balance, status_id FROM cached_wallets WHERE customer_id = ?").get(id);
+    const balance = computeReconciledBalance(central, id, existingRow?.balance, state);
+    const effectiveStatus = statusId ?? existingRow?.status_id ?? 10;
+    db.prepare(SYNC_QUERIES.UPSERT_WALLET).run(id, balance, effectiveStatus);
+  });
+};
+
+const ingestWallets = (db, wallets = []) => {
+  const state = getUnsettledWalletState(db);
+  const existing = new Map(
+    db.prepare("SELECT customer_id, balance FROM cached_wallets").all().map((row) => [row.customer_id, row.balance])
+  );
+  db.prepare("DELETE FROM cached_wallets").run();
+  const insert = db.prepare(SYNC_QUERIES.UPSERT_WALLET);
+  for (const wallet of wallets) {
+    const id = Number(wallet.CUSTOMERID ?? wallet.customerId);
+    const central = Number(wallet.BALANCE ?? wallet.balance);
+    if (!Number.isFinite(central)) continue;
+    // An unacknowledged debit might already be included in the central balance;
+    // when no local row exists (e.g., invalidated after serving rejection), deduct unsettled debits from central.
+    const balance = computeReconciledBalance(central, id, existing.get(id), state);
+    insert.run(id, balance, wallet.STATUSID ?? wallet.statusId ?? 10);
   }
 };
 
@@ -134,7 +190,7 @@ const ingestDaySlots = (db, daySlots = [], canteenId = 1) => {
       s.DAYSLOTID || s.daySlotId,
       s.CANTEENID || s.canteenId || canteenId,
       s.SERVICEID || s.serviceId,
-      s.SERVNAME || s.serviceName,
+      s.SERVNAME || s.SERVICENAME || s.serviceName,
       s.SERVICEDATE || s.SERVDATE || s.servDate,
       s.STARTTIME || s.startTime,
       s.ENDTIME || s.endTime
@@ -205,6 +261,7 @@ const ingestTodayManifest = (db, todayBookings = [], todayBookItems = []) => {
   const today = getTodayIST();
 
   // Always drop bookings from previous days so stale historical orders never surface on scan
+  db.prepare("DELETE FROM cached_today_bookitems WHERE book_id IN (SELECT book_id FROM cached_today_bookings WHERE serv_date != ?)").run(today);
   db.prepare(SYNC_QUERIES.PRUNE_STALE_TODAY_BOOKINGS).run(today);
 
   if (todayBookings && todayBookings.length) {
@@ -236,11 +293,13 @@ const ingestTodayManifest = (db, todayBookings = [], todayBookItems = []) => {
     }
 
     const placeholders = activeBookIds.map(() => "?").join(",");
+    db.prepare("DELETE FROM cached_today_bookitems WHERE book_id IN (SELECT book_id FROM cached_today_bookings WHERE serv_date=? AND book_id NOT IN ("+placeholders+"))").run(today,...activeBookIds);
     db.prepare(SYNC_QUERIES.BUILD_PRUNE_REMOVED_TODAY_BOOKINGS_SQL(placeholders)).run(
       today,
       ...activeBookIds
     );
   } else {
+    db.prepare("DELETE FROM cached_today_bookitems WHERE book_id IN (SELECT book_id FROM cached_today_bookings WHERE serv_date=?)").run(today);
     db.prepare(SYNC_QUERIES.CLEAR_TODAY_BOOKINGS_FOR_DATE).run(today);
   }
 
@@ -284,19 +343,28 @@ export const upsertDownlinkSnapshot = ({
 }) => {
   return withTransaction((db) => {
     const canteenId = Number(env.CANTEEN_ID || 1);
+    db.exec("DELETE FROM cached_customers");
     ingestCustomers(db, customers);
     ingestWallets(db, wallets);
+    db.exec("DELETE FROM cached_item_prices; DELETE FROM cached_menu_items; DELETE FROM cached_day_slots");
     ingestDaySlots(db, daySlots, canteenId);
     ingestMenuItems(db, menuItems);
     ingestItemPrices(db, itemPrices);
     ingestActivePrebookings(db, activeBookings);
     ingestTodayManifest(db, todayBookings, todayBookItems);
+    const update=db.prepare("UPDATE cached_today_bookings SET status_code=? WHERE book_id=?");
+    for (const row of db.prepare("SELECT event_type,payload_json FROM outbox_serving_events WHERE sync_status IN ('PENDING','ERROR','SYNCING') ORDER BY event_id").all()) {
+      const operation=JSON.parse(row.payload_json);
+      if (row.event_type==="SERVE" || row.event_type==="CANCEL") update.run(row.event_type==="SERVE"?"SRV":"CAN", operation.bookingId);
+    }
   });
 };
 
 /**
  * Reads a metadata value from system_meta table
  */
+export const localChangeCount = () => getDb().prepare("SELECT total_changes() AS count").get().count;
+
 export const getMeta = (key) => {
   const db = getDb();
   try {
@@ -362,6 +430,16 @@ export const applyServingSyncResults = (results = []) => {
       if (res.status === "SYNCED") {
         updateSuccess.run(res.eventUuid);
       } else {
+        const event = db.prepare("SELECT payload_json FROM outbox_serving_events WHERE event_uuid=? AND sync_status='SYNCING'").get(res.eventUuid);
+        if (!event) continue;
+        const payload = JSON.parse(event.payload_json);
+        // The central booking may already have been served or cancelled elsewhere.
+        // Require a fresh snapshot before permitting another offline operation.
+        if (payload.bookingId) {
+          db.prepare("DELETE FROM cached_today_bookitems WHERE book_id=?").run(payload.bookingId);
+          db.prepare("DELETE FROM cached_today_bookings WHERE book_id=?").run(payload.bookingId);
+        }
+        if (payload.customerId) db.prepare("DELETE FROM cached_wallets WHERE customer_id=?").run(payload.customerId);
         updateError.run(res.message || res.errorMessage || "Server sync error", res.eventUuid);
       }
     }

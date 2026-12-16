@@ -42,6 +42,7 @@ fi
 
 SCHEMA_FILES=(
   "schema/00_INIT_DATABASE.sql"
+  "schema/COWAA_VEMP_SCHEMA.sql"
   "schema/USER_SCHEMA.sql"
   "schema/COMMON_SCHEMA.sql"
   "schema/CENTER_SCHEMA.sql"

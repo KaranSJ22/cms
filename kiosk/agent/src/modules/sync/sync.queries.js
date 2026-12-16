@@ -7,7 +7,7 @@ export const SYNC_QUERIES = {
   GET_PENDING_OUTBOX_CHUNK: `
     SELECT * FROM outbox_bookings
     WHERE sync_status IN (?, ?)
-      AND retry_count < ?
+      AND next_attempt_at <= unixepoch()
     ORDER BY created_at ASC
     LIMIT ?
   `,
@@ -27,7 +27,7 @@ export const SYNC_QUERIES = {
   MARK_BOOKING_REJECTED: `
     UPDATE outbox_bookings
     SET sync_status = ?, sync_error = ?
-    WHERE offline_uuid = ?
+    WHERE offline_uuid = ? AND sync_status='SYNCING'
   `,
 
   FIND_BOOKING_FOR_ROLLBACK: `
@@ -49,7 +49,7 @@ export const SYNC_QUERIES = {
 
   BUILD_MARK_RETRYABLE_SQL: (placeholders) => `
     UPDATE outbox_bookings
-    SET sync_status = ?, retry_count = retry_count + 1, sync_error = ?
+    SET sync_status = ?, next_attempt_at=unixepoch()+min(300,5*(1 << min(retry_count,6))), retry_count = retry_count + 1, sync_error = ?
     WHERE offline_uuid IN (${placeholders})
   `,
 
@@ -81,14 +81,14 @@ export const SYNC_QUERIES = {
     SELECT COALESCE(SUM(total_amount), 0) AS total
     FROM outbox_bookings
     WHERE customer_id = ?
-      AND sync_status IN ('PENDING', 'SYNCING')
+      AND sync_status IN ('PENDING', 'SYNCING', 'RETRYABLE_ERROR')
       AND payment_method = 'WALLET'
   `,
 
   GET_ALL_PENDING_WALLET_DEDUCTIONS: `
     SELECT customer_id, SUM(total_amount) AS total
     FROM outbox_bookings
-    WHERE sync_status IN ('PENDING', 'SYNCING')
+    WHERE sync_status IN ('PENDING', 'SYNCING', 'RETRYABLE_ERROR')
       AND payment_method = 'WALLET'
     GROUP BY customer_id
   `,
@@ -230,7 +230,7 @@ export const SYNC_QUERIES = {
   // 4. Uplink Serving Outbox Queries
   GET_PENDING_SERVING_EVENTS: `
     SELECT * FROM outbox_serving_events
-    WHERE sync_status IN ('PENDING', 'ERROR')
+    WHERE sync_status IN ('PENDING', 'ERROR') AND next_attempt_at <= unixepoch()
     ORDER BY event_id ASC
     LIMIT ?
   `,
@@ -249,13 +249,13 @@ export const SYNC_QUERIES = {
 
   MARK_SERVING_EVENT_ERROR: `
     UPDATE outbox_serving_events
-    SET sync_status = 'ERROR', error_message = ?
+    SET sync_status = 'REJECTED', error_message = ?
     WHERE event_uuid = ?
   `,
 
   BUILD_MARK_SERVING_ERROR_SQL: (placeholders) => `
     UPDATE outbox_serving_events
-    SET sync_status = 'ERROR', error_message = ?
+    SET sync_status = 'ERROR', next_attempt_at=unixepoch()+min(300,5*(1 << min(retry_count,6))), retry_count=retry_count+1, error_message = ?
     WHERE event_uuid IN (${placeholders})
   `,
 

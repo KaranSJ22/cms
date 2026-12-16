@@ -1,18 +1,29 @@
 import { env } from "../../config/env.js";
 import { logger } from "../../utils/logger.js";
-import { AppError, DatabaseError, BadRequestError } from "../../common/errors/appError.js";
+import {
+  AppError,
+  DatabaseError,
+  BadRequestError,
+  ConflictError,
+} from "../../common/errors/appError.js";
 
 const VALID_SP_NAME = /^[A-Za-z0-9_]+$/;
 const SAFE_ODBC_PARAM_BYTES = 255;
 
 let dbPool = null;
 
-const getConnectionString = () =>
-  `Driver={Adaptive Server Enterprise};` +
-  `servername=${env.DB_SERVER};` +
-  `Database=${env.DB_NAME};` +
-  `Uid=${env.DB_USER};` +
-  `Pwd=${env.DB_PASSWORD};`;
+const getConnectionString = () => {
+  const hostPart = env.DB_HOST
+    ? `NetworkAddress=${env.DB_HOST},${env.DB_PORT || 5000};`
+    : `servername=${env.DB_SERVER};`;
+  return (
+    `Driver={Adaptive Server Enterprise};` +
+    hostPart +
+    `Database=${env.DB_NAME};` +
+    `Uid=${env.DB_USER};` +
+    `Pwd=${env.DB_PASSWORD};`
+  );
+};
 
 const normalizeParam = (val) => {
   if (val === undefined || val === null) return null;
@@ -52,13 +63,28 @@ const mapSybaseError = (procName, error) => {
 
   const sqlState = error?.state || error?.sqlState || error?.odbcErrors?.[0]?.state;
   const nativeCode = error?.odbcErrors?.[0]?.code;
+  const rawMsg =
+    error?.odbcErrors?.[0]?.message || error?.message || "Business logic rule violation";
+  const cleanMsg = rawMsg.replace(/^(\[[^\]]+\])+\s*/g, "").trim();
+
+  const isDupError =
+    sqlState === "23000" ||
+    nativeCode === 2601 ||
+    nativeCode === 2627 ||
+    error?.odbcErrors?.some((e) => e.state === "23000" || e.code === 2601 || e.code === 2627);
+
+  if (isDupError) {
+    const dupError = new ConflictError(cleanMsg || "Duplicate record");
+    dupError.odbcErrors = error?.odbcErrors;
+    return dupError;
+  }
+
   const isUserError =
     sqlState === "45000" || (typeof nativeCode === "number" && nativeCode >= 20000);
 
   if (isUserError) {
-    const cleanMsg =
-      error?.odbcErrors?.[0]?.message || error?.message || "Business logic rule violation";
-    const opError = new BadRequestError(cleanMsg);
+    const opError = new BadRequestError(cleanMsg || "Business logic rule violation");
+    opError.sqlState = "45000";
     opError.odbcErrors = error?.odbcErrors;
     return opError;
   }
@@ -156,8 +182,30 @@ const executeOnConnection = async (connection, cleanName, boundParams) => {
   }
 };
 
+const sanitizeValue = (val) =>
+  typeof val === "bigint"
+    ? Number.isSafeInteger(Number(val))
+      ? Number(val)
+      : val.toString()
+    : val;
+
+const sanitizeRows = (rows) => {
+  if (!Array.isArray(rows)) return rows;
+  for (let i = 0; i < rows.length; i += 1) {
+    const item = rows[i];
+    if (Array.isArray(item)) {
+      sanitizeRows(item);
+    } else if (item && typeof item === "object") {
+      for (const key of Object.keys(item)) {
+        item[key] = sanitizeValue(item[key]);
+      }
+    }
+  }
+  return rows;
+};
+
 const normalizeResultSets = (rawResult) => {
-  const rows = Array.isArray(rawResult) ? rawResult : [];
+  const rows = sanitizeRows(Array.isArray(rawResult) ? rawResult : []);
   const dataSets = rows.length > 0 && Array.isArray(rows[0]) ? rows : [rows];
   return {
     firstRow: dataSets[0]?.[0] || null,
@@ -255,13 +303,14 @@ export async function withTransaction(callback) {
   const activePool = await initDbPool();
   const conn = await activePool.connect();
   try {
-    await conn.beginTransaction();
+    // ODBC beginTransaction enables chained mode, which ASE rejects for our unchained procedures (7713).
+    await conn.query("BEGIN TRANSACTION");
     const result = await callback(createConnectionScope(conn));
-    await conn.commit();
+    await conn.query("COMMIT TRANSACTION");
     return result;
   } catch (err) {
     try {
-      await conn.rollback();
+      await conn.query("IF @@trancount > 0 ROLLBACK TRANSACTION");
     } catch (rbErr) {
       // Internal SP ROLLBACK resets @@trancount to 0 in ASE; preserve original error
       logger.warn({ err: rbErr }, "Sybase rollback warning (transaction may already be rolled back)");
@@ -286,10 +335,21 @@ export const pool = {
     const activePool = await initDbPool();
     const conn = await activePool.connect();
     try {
-      const res = await conn.query(sql, params);
+      const res = sanitizeRows(await conn.query(sql, params));
+      if (/^\s*INSERT\b/i.test(sql) && Array.isArray(res)) {
+        try {
+          const idRows = sanitizeRows(await conn.query("SELECT @@IDENTITY AS insertId"));
+          if (idRows?.[0]?.insertId != null) {
+            res.insertId = Number(idRows[0].insertId);
+          }
+        } catch {
+          // Ignore if statement did not affect an IDENTITY column
+        }
+      }
       return [res, null];
     } finally {
       await conn.close();
     }
   },
+  end: closePool,
 };

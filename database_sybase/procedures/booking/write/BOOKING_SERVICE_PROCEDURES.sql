@@ -8,7 +8,8 @@ CREATE PROCEDURE dbo.CMSWALKINSERVE
     @PCANTEENID   INT,
     @PSERVICEID   INT,
     @PITEMS       VARCHAR(8000),
-    @PSTAFFUSERID INT
+    @PSTAFFUSERID INT,
+    @POFFLINEUUID VARCHAR(36) = NULL
 AS
 BEGIN
     SET NOCOUNT ON
@@ -65,8 +66,37 @@ BEGIN
         RETURN 1
     END
 
+    -- B. Create temp tables before BEGIN TRANSACTION (ASE rule)
+    CREATE TABLE #TempWalkinReqItems (
+        DAYMENUID INT,
+        REQ_QTY INT
+    )
+    CREATE TABLE #TempWalkinPreparedItems (
+        DAYMENUID INT,
+        MENUITEMID INT,
+        ITEMNAME VARCHAR(100),
+        QTY INT,
+        RATE DECIMAL(12,2),
+        AMOUNT DECIMAL(12,2)
+    )
+
     BEGIN TRANSACTION
 
+    IF @POFFLINEUUID IS NOT NULL
+    BEGIN
+        SELECT @VBOOKINGID=B.BOOKID FROM dbo.CMS_BOOKING B HOLDLOCK
+        WHERE B.CUSTOMERID=@PCUSTOMERID AND B.REMARKS=@POFFLINEUUID
+        IF @VBOOKINGID IS NOT NULL
+        BEGIN
+            COMMIT TRANSACTION
+            SELECT B.BOOKID AS BOOKINGID,B.BOOKNO,'SRV' AS STATUSCODE,'Served' AS STATUSTEXT,B.CUSTOMERID,
+                   C.DISPNAME,CT.CTYPECODE,B.TOTALQTY,B.TOTALAMOUNT,W.BALANCE AS WALLETBALANCE
+            FROM dbo.CMS_BOOKING B JOIN dbo.CMS_CUSTOMER C ON C.CUSTOMERID=B.CUSTOMERID
+            JOIN dbo.CMS_CUSTTYPE CT ON CT.CTYPEID=C.CTYPEID LEFT JOIN dbo.CMS_WALLET W ON W.CUSTOMERID=C.CUSTOMERID
+            WHERE B.BOOKID=@VBOOKINGID
+            RETURN 0
+        END
+    END
     -- A. Verify Customer
     SELECT 
         @VCUSTOMERID = c.CUSTOMERID,
@@ -83,12 +113,6 @@ BEGIN
         RAISERROR 20099 'Customer not found or inactive'
         RETURN 1
     END
-
-    -- B. Parse requested items & resolve prices
-    CREATE TABLE #TempWalkinReqItems (
-        DAYMENUID INT,
-        REQ_QTY INT
-    )
 
     DECLARE @SubStr VARCHAR(8000), @CurObj VARCHAR(8000)
     DECLARE @ObjStart INT, @ObjEnd INT
@@ -149,15 +173,6 @@ BEGIN
         RAISERROR 20120 'Walk-in item IDs and quantities must be positive'
         RETURN 1
     END
-
-    CREATE TABLE #TempWalkinPreparedItems (
-        DAYMENUID INT,
-        MENUITEMID INT,
-        ITEMNAME VARCHAR(100),
-        QTY INT,
-        RATE DECIMAL(12,2),
-        AMOUNT DECIMAL(12,2)
-    )
 
     IF EXISTS (
         SELECT 1 FROM #TempWalkinReqItems R
@@ -343,7 +358,7 @@ BEGIN
     ) VALUES (
         @VBOOKNO, 3, @PCUSTOMERID, @PSERVICEID, @VSERVICEDATE, 32,
         @VBOOKSEQ, @VITEMCOUNT, @VTOTALQTY, @VTOTALAMOUNT,
-        @PSTAFFUSERID, GETDATE(), @PSTAFFUSERID, GETDATE(), 'Counter Walk-In Served', @PSTAFFUSERID
+        @PSTAFFUSERID, GETDATE(), @PSTAFFUSERID, GETDATE(), COALESCE(@POFFLINEUUID,'Counter Walk-In Served'), @PSTAFFUSERID
     )
     SELECT @VERR = @@error
     IF @VERR <> 0
@@ -432,7 +447,7 @@ BEGIN
 
     COMMIT TRANSACTION
 
-    -- Single result set: booking fields repeat on each item row.
+    -- Single result set (RS-0): header only (items fetched via CMSGETBOOKITEMS on same transaction)
     SELECT 
         @VBOOKINGID AS BOOKINGID,
         @VBOOKNO AS BOOKNO,
@@ -443,21 +458,15 @@ BEGIN
         @VCTYPECODE AS CTYPECODE,
         @VTOTALQTY AS TOTALQTY,
         @VTOTALAMOUNT AS TOTALAMOUNT,
-        (CASE WHEN @VIS_WALLET_CUSTOMER = 1 THEN @VBALAFTER ELSE NULL END) AS WALLETBALANCE,
-        W.DAYMENUID AS dayMenuId,
-        W.MENUITEMID AS menuItemId,
-        W.ITEMNAME AS itemName,
-        W.QTY AS qty,
-        W.RATE AS rate,
-        W.AMOUNT AS amount
-    FROM #TempWalkinPreparedItems W
-    ORDER BY W.DAYMENUID, W.MENUITEMID
+        (CASE WHEN @VIS_WALLET_CUSTOMER = 1 THEN @VBALAFTER ELSE NULL END) AS WALLETBALANCE
 
     DROP TABLE #TempWalkinReqItems
     DROP TABLE #TempWalkinPreparedItems
 
     RETURN 0
 END
+GO
+IF OBJECT_ID('dbo.CMSKIOSKSERVEBOOKING') IS NOT NULL DROP PROCEDURE dbo.CMSKIOSKSERVEBOOKING
 GO
 IF OBJECT_ID('dbo.CMSSERVEBOOK') IS NOT NULL DROP PROCEDURE dbo.CMSSERVEBOOK
 GO
@@ -521,7 +530,7 @@ BEGIN
         RETURN 1
     END
 
-    IF DATEDIFF(day, @VSERVICEDATE, GETDATE()) <> 0
+    IF DATEDIFF(day, @VSERVICEDATE, DATEADD(mi, 330, GETUTCDATE())) <> 0
     BEGIN
         ROLLBACK TRANSACTION
         RAISERROR 20524 'Only bookings for today can be served'
@@ -682,7 +691,7 @@ BEGIN
         RETURN 1
     END
 
-    IF DATEDIFF(day, @VSERVICEDATE, GETDATE()) <> 0
+    IF DATEDIFF(day, @VSERVICEDATE, DATEADD(mi, 330, GETUTCDATE())) <> 0
     BEGIN
         ROLLBACK TRANSACTION
         RAISERROR 20531 'Only bookings for today can be served'
@@ -809,7 +818,7 @@ BEGIN
         RETURN 1
     END
 
-    IF DATEDIFF(day, @VSERVICEDATE, GETDATE()) < 0
+    IF DATEDIFF(day, @VSERVICEDATE, DATEADD(mi, 330, GETUTCDATE())) < 0
     BEGIN
         ROLLBACK TRANSACTION
         RAISERROR 20535 'Cannot mark a future booking as no-show'
@@ -893,6 +902,7 @@ BEGIN
         RAISERROR 20480 'Service date and changed-by user are required'
         RETURN 1
     END
+
     BEGIN TRANSACTION
     OPEN noshow_cursor
     FETCH noshow_cursor INTO @VBOOKID

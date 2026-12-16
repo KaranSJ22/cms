@@ -8,7 +8,7 @@ import { toMySQLDateTime } from "../../utils/dateTime.js";
  * @returns {Promise<Array<object>>} Day menu workspace rows
  */
 export const getDayMenuWorkspace = async (DAYSLOTID) => {
-  const { firstSet } = await callSP("CMSGETDMENUWORKSPACE", [DAYSLOTID]);
+  const { firstSet } = await callSP("CMSGETDMENUWORKSPACE", [Number(DAYSLOTID)]);
   return firstSet;
 };
 
@@ -29,9 +29,9 @@ export const replaceDayMenuItems = async ({ DAYSLOTID, ITEMSJSON, CHANGEDBY, REM
     CANCELUNTIL: item.CANCELUNTIL ? toMySQLDateTime(item.CANCELUNTIL) : null,
   }));
   await callSP("CMSREPLACEDMENUITEMS", [
-    DAYSLOTID,
+    Number(DAYSLOTID),
     JSON.stringify(sanitizedItems),
-    CHANGEDBY,
+    Number(CHANGEDBY),
     REMARKS,
   ]);
   return true;
@@ -46,7 +46,7 @@ export const replaceDayMenuItems = async ({ DAYSLOTID, ITEMSJSON, CHANGEDBY, REM
  * @returns {Promise<boolean>} `true` when the SP completes
  */
 export const submitDayMenu = async ({ DAYSLOTID, SUBMITTEDBY }) => {
-  await callSP("CMSSUBMITDMENU", [DAYSLOTID, SUBMITTEDBY, null]);
+  await callSP("CMSSUBMITDMENU", [Number(DAYSLOTID), Number(SUBMITTEDBY), null]);
   return true;
 };
 
@@ -60,7 +60,7 @@ export const submitDayMenu = async ({ DAYSLOTID, SUBMITTEDBY }) => {
  * @returns {Promise<boolean>} `true` when the SP completes
  */
 export const approveDayMenu = async ({ DAYSLOTID, APPROVEDBY, REMARKS = null }) => {
-  await callSP("CMSAPPROVEDMENU", [DAYSLOTID, APPROVEDBY, REMARKS]);
+  await callSP("CMSAPPROVEDMENU", [Number(DAYSLOTID), Number(APPROVEDBY), REMARKS]);
   return true;
 };
 
@@ -74,7 +74,7 @@ export const approveDayMenu = async ({ DAYSLOTID, APPROVEDBY, REMARKS = null }) 
  * @returns {Promise<boolean>} `true` when the SP completes
  */
 export const rejectDayMenu = async ({ DAYSLOTID, REJECTEDBY, REMARKS = null }) => {
-  await callSP("CMSREJECTDMENU", [DAYSLOTID, REJECTEDBY, REMARKS]);
+  await callSP("CMSREJECTDMENU", [Number(DAYSLOTID), Number(REJECTEDBY), REMARKS]);
   return true;
 };
 
@@ -114,7 +114,7 @@ export const viewPublishedMenu = async ({ CANTEENID, SERVDATE, CTYPECODE }) => {
  * @returns {Promise<object|null>} Day menu item record or `null`
  */
 export const getDayMenuById = async (DAYMENUID) => {
-  const { firstRow } = await callSP("CMSGETDAYMENUBYID", [DAYMENUID]);
+  const { firstRow } = await callSP("CMSGETDAYMENUBYID", [Number(DAYMENUID)]);
   return firstRow;
 };
 

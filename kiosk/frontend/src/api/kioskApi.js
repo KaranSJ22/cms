@@ -8,7 +8,20 @@ const client = axios.create({
   timeout: 12000,
 });
 
+// Counter operations include a staff bearer token. Device discovery and public logins do not.
+client.interceptors.response.use(response => response, error => {
+  const auth = error.config?.headers?.Authorization;
+  const required = error.response?.data?.PASSWORD_CHANGE_REQUIRED === true;
+  if (auth && (error.response?.status === 401 || required)) {
+    window.dispatchEvent(new CustomEvent("counter:reauth", { detail: { auth, required } }));
+  }
+  return Promise.reject(error);
+});
+
 export const kioskApi = {
+  changePassword: (token, current, next) => axios.post("/api/auth/change-password", {
+    CURRENT_PASSWORD: current, NEW_PASSWORD: next,
+  }, { headers: { Authorization: "Bearer " + token }, timeout: 10000 }),
   // ------------------------------------------------------------
   // 1. Self-Service Employee Operations
   // ------------------------------------------------------------

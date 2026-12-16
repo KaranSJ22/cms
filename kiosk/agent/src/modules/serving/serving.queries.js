@@ -8,6 +8,10 @@ export const SERVING_QUERIES = {
     SELECT * FROM cached_today_bookings
     WHERE serv_date = ?
       AND (rfid_uid = ? OR login_id = ? OR book_no = ?)
+      AND status_code='CRT' AND day_slot_id IN (
+        SELECT day_slot_id FROM cached_day_slots WHERE canteen_id=? AND (? IS NULL OR day_slot_id=?)
+          AND time('now','+5 hours','+30 minutes') BETWEEN time(start_time) AND time(end_time,'+59 seconds')
+      ) AND customer_id IN (SELECT customer_id FROM cached_customers)
     ORDER BY CASE WHEN status_code = 'CRT' THEN 0 ELSE 1 END ASC, book_id DESC
     LIMIT 1
   `,
@@ -71,10 +75,11 @@ export const SERVING_QUERIES = {
 
   // Query available meal slot items for counter walk-in
   GET_WALKIN_MENU_ITEMS: `
-    SELECT m.*, s.service_id, s.service_name
+    SELECT m.*, s.service_id, s.service_name, p.price
     FROM cached_menu_items m
     JOIN cached_day_slots s ON s.day_slot_id = m.day_slot_id
-    LIMIT 30
+    JOIN cached_item_prices p ON p.day_menu_id=m.day_menu_id AND p.ctype_code=?
+    WHERE s.canteen_id=? AND s.serv_date=? AND time('now','+5 hours','+30 minutes') BETWEEN time(s.start_time) AND time(s.end_time,'+59 seconds')
   `,
 
   // Queue offline walk-in serving event into outbox

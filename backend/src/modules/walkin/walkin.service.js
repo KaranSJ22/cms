@@ -67,7 +67,7 @@ export class WalkinService {
      * @param {number} staffUserId - Authenticated staff user ID.
      * @returns {Promise<Object>} Served booking receipt with line items and updated wallet balance.
      */
-    static async serveWalkin({ customerId, canteenId, serviceId, items }, staffUserId) {
-        return await WalkinRepository.serveWalkin({ customerId, canteenId, serviceId, items }, staffUserId);
+    static async serveWalkin({ customerId, canteenId, serviceId, items, offlineUuid }, staffUserId) {
+        return await WalkinRepository.serveWalkin({ customerId, canteenId, serviceId, items, offlineUuid }, staffUserId);
     }
 }

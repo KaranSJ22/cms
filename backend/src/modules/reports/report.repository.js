@@ -1,16 +1,19 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection } from "../../db/connection.js";
 
 /**
  * Retrieves kitchen preparation summary and customer-type breakdown for a day slot via SP `CMSGETKITCHENSUMMARY`.
  * @param {number} PDAYSLOTID - Day slot identifier.
- * @returns {Promise<{summary: Array<Object>, breakdownByCustomerType: Array<Object>}>} Multi-result-set summary where `allSets[0]` is kitchen item summary rows and `allSets[1]` is customer-type breakdown rows.
+ * @returns {Promise<{summary: Array<Object>, breakdownByCustomerType: Array<Object>}>} Summary rows (`CMSGETKITCHENSUMMARY`) and customer-type breakdown rows (`CMSGETKITSUMTYP`).
  */
 export const getKitchenSummary = async (PDAYSLOTID) => {
-  const { allSets } = await callSP("CMSGETKITCHENSUMMARY", [PDAYSLOTID]);
-  return {
-    summary: allSets[0] || [],
-    breakdownByCustomerType: allSets[1] || [],
-  };
+  return withConnection(async (conn) => {
+    const { firstSet: summary } = await conn.callSP("CMSGETKITCHENSUMMARY", [PDAYSLOTID]);
+    const { firstSet: breakdownByCustomerType } = await conn.callSP("CMSGETKITSUMTYP", [PDAYSLOTID]);
+    return {
+      summary: summary || [],
+      breakdownByCustomerType: breakdownByCustomerType || [],
+    };
+  });
 };
 
 /**

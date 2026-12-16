@@ -1,4 +1,4 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection, withTransaction } from "../../db/connection.js";
 
 /**
  * Retrieves all users using stored procedure `CMSLISTUSER`.
@@ -60,6 +60,7 @@ export const createUserUsingProcedure = async ({
   PWDHASH,
   AUTHPROV = "LOCAL",
   AUTHID = null,
+  MUSTCHANGEPWD = 0,
 }) => {
   const { firstRow } = await callSP("CMSADDUSER", [
     LOGINID,
@@ -69,6 +70,7 @@ export const createUserUsingProcedure = async ({
     PWDHASH,
     AUTHPROV,
     AUTHID,
+    MUSTCHANGEPWD ? 1 : 0,
   ]);
   return firstRow;
 };
@@ -217,13 +219,16 @@ export const removeUserRoleUsingProcedure = async ({ USERID, ROLEID }) => {
  * @param {number|string} USERID - Target user ID.
  * @returns {Promise<{SYSTEMROLES: Array<Object>, CANTEENROLES: Array<Object>}>} Unwrapped result sets: `allSets[0]` (system roles) and `allSets[1]` (canteen roles).
  */
-export const getUserRolesSummary = async (USERID) => {
-  const { allSets } = await callSP("CMSLISTUSERROLES", [Number(USERID)]);
-  return {
-    SYSTEMROLES: allSets[0] || [],
-    CANTEENROLES: allSets[1] || [],
-  };
-};
+export const getUserRolesSummary = async (USERID) =>
+  withConnection(async (conn) => {
+    const uid = Number(USERID);
+    const { firstSet: systemRoles } = await conn.callSP("CMSLISTUSERROL", [uid]);
+    const { firstSet: canteenRoles } = await conn.callSP("CMSLISTCANROL", [uid]);
+    return {
+      SYSTEMROLES: systemRoles || [],
+      CANTEENROLES: canteenRoles || [],
+    };
+  });
 
 /**
  * Finds a customer record linked to a user ID using stored procedure `CMSGETCUSTBYUSER`.
@@ -250,9 +255,10 @@ export const createCustomerUsingProcedure = async ({
   USERID = null,
   CTYPECODE,
   DISPNAME,
-  STATUS = "A",
+  STATUS = "ACT",
   VALIDFROM = null,
   VALIDUNTIL = null,
+  DEFCANTEENID = null,
 }) => {
   const { firstRow } = await callSP("CMSADDCUST", [
     USERID,
@@ -261,6 +267,7 @@ export const createCustomerUsingProcedure = async ({
     STATUS,
     VALIDFROM,
     VALIDUNTIL,
+    DEFCANTEENID,
   ]);
   return firstRow;
 };
@@ -296,25 +303,216 @@ export const findPermanentEmployeeByCustomerId = async (CUSTOMERID) => {
 };
 
 /**
- * Creates a permanent employee profile using stored procedure `CMSADDPERM`.
- * @param {Object} params - Permanent employee payload.
- * @param {number|string} params.CUSTOMERID - Customer ID.
- * @param {string} params.EMPCODE - Employee code.
- * @param {string} params.DEPT - Department name/code.
- * @param {string} params.DESIG - Designation.
- * @returns {Promise<Object|null>} Created permanent employee row containing `PERMEMPID` (`firstRow`).
+ * Pre-registers or resolves a permanent employee against `cowaa.CMS_VEMP` using stored procedure `CMSREGPERM`.
+ * @param {Object} params - Permanent employee registration parameters.
+ * @param {string} params.EMPCODE - 7-character employee code (`LOGINID`).
+ * @param {number|string} params.DEFAULTCANTEENID - Default canteen ID.
+ * @param {string|null} [params.KEYTYPE=null] - Optional access key type.
+ * @param {string|null} [params.KEYVALUE=null] - Optional access key value.
+ * @param {number|null} [params.CREATEDBY=null] - Acting administrator user ID.
+ * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, PERMEMPID, ACCKEYID }`.
  */
-export const createPermanentEmployeeUsingProcedure = async ({
-  CUSTOMERID,
+export const preRegisterPermanentEmployeeUsingProcedure = async ({
   EMPCODE,
-  DEPT,
-  DESIG,
+  DEFAULTCANTEENID,
+  KEYTYPE = null,
+  KEYVALUE = null,
+  CREATEDBY = null,
 }) => {
-  const { firstRow } = await callSP("CMSADDPERM", [
-    CUSTOMERID,
+  const { firstRow } = await callSP("CMSREGPERM", [
     EMPCODE,
-    DEPT,
-    DESIG,
+    Number(DEFAULTCANTEENID),
+    KEYTYPE,
+    KEYVALUE,
+    CREATEDBY,
+  ]);
+  return firstRow;
+};
+
+/**
+ * Searches permanent employee HR master `cowaa.CMS_VEMP` using stored procedure `CMSSEARCHEMP`.
+ * @param {string|null} [query=null] - Optional search keyword (matches code, name, or official email).
+ * @returns {Promise<Array<Object>>} Matching HR employee records enriched with CMS registration status.
+ */
+export const searchEmployeesFromVemp = async (query = null) => {
+  const { firstSet } = await callSP("CMSSEARCHEMP", [query || null]);
+  return firstSet || [];
+};
+
+// The Sybase SYS status for inactive customers (11) is DIS.
+const listStatus = (code) => ["INACT", "I", "DIS"].includes(code) ? "DIS" : code || null;
+
+/**
+ * Lists contract employees using stored procedure `CMSLISTCONT`.
+ * @param {Object} [filters={}] - Optional status/canteen filters.
+ * @param {string|null} [filters.statusCode=null] - Customer status filter (`ACT`/`INACT`).
+ * @param {number|string|null} [filters.canteenId=null] - Default canteen ID filter.
+ * @returns {Promise<Array<Object>>} Contract employee rows (`firstSet`).
+ */
+export const listContractEmployeesFromDb = async ({ statusCode = null, canteenId = null } = {}) => {
+  const { firstSet } = await callSP("CMSLISTCONT", [
+    listStatus(statusCode),
+    canteenId ? Number(canteenId) : null,
+  ]);
+  return firstSet || [];
+};
+
+/**
+ * Retrieves a contractor profile by customer ID using stored procedure `CMSGETCONT`.
+ * @param {number|string} customerId - Customer ID.
+ * @returns {Promise<Object|null>} Contractor profile (`firstRow`).
+ */
+export const findContractorByCustomerId = async (customerId) => {
+  const { firstRow } = await callSP("CMSGETCONT", [Number(customerId)]);
+  return firstRow;
+};
+
+/**
+ * Registers a contract employee (`CONTCODE` = `LOGINID`, 7 chars) with a hashed initial password via `CMSREGCONT`.
+ * @param {Object} params - Contractor registration payload aligned with `CMSREGCONT`.
+ * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, CONTEMPID, WALLETID, ACCKEYID }`.
+ */
+export const registerContractEmployeeUsingProcedure = async ({
+  CONTCODE,
+  PWDHASH,
+  FULLNAME = null,
+  EMAIL = null,
+  MOBILENO = null,
+  VENDORNAME = null,
+  CONTSTART = null,
+  CONTEND = null,
+  DEFAULTCANTEENID = null,
+  DISPNAME = null,
+  KEYTYPE = null,
+  KEYVALUE = null,
+  EXPIRESAT = null,
+  CREATEDBY = null,
+  MUSTCHANGEPWD = 1,
+}) => {
+  const { firstRow } = await callSP("CMSREGCONT", [
+    CONTCODE,
+    PWDHASH,
+    FULLNAME,
+    EMAIL,
+    MOBILENO,
+    VENDORNAME,
+    CONTSTART,
+    CONTEND,
+    DEFAULTCANTEENID ? Number(DEFAULTCANTEENID) : null,
+    DISPNAME,
+    KEYTYPE,
+    KEYVALUE,
+    EXPIRESAT,
+    CREATEDBY ? Number(CREATEDBY) : null,
+    MUSTCHANGEPWD ? 1 : 0,
+  ]);
+  return firstRow;
+};
+
+/**
+ * Updates a contractor profile and customer status together on one connection.
+ * @param {Object} params - Contractor update fields.
+ * @returns {Promise<Object|null>} Updated contractor, or null if not found.
+ */
+export const updateContractEmployeeUsingProcedure = async ({
+  CUSTOMERID, VENDORNAME, CONTSTART, CONTEND, DEFAULTCANTEENID, STATUSCODE, clearFields = [],
+}) => withTransaction(async (conn) => {
+  const id = Number(CUSTOMERID);
+  // Check the subtype before calling the general customer status procedures.
+  const existing = await conn.callSP("CMSGETCONT", [id]);
+  if (!existing.firstRow) return null;
+
+  if (clearFields.length || [VENDORNAME, CONTSTART, CONTEND, DEFAULTCANTEENID].some((value) => value != null)) {
+    await conn.callSP("CMSUPDCONT", [id, VENDORNAME, CONTSTART, CONTEND, DEFAULTCANTEENID, ...(clearFields.length ? [","+clearFields.join(",")+","] : [])]);
+  }
+  if (STATUSCODE) {
+    await conn.callSP(STATUSCODE === "ACT" ? "CMSACTCUST" : "CMSDEACTCUST", [id]);
+  }
+  return (await conn.callSP("CMSGETCONT", [id])).firstRow;
+});
+
+/**
+ * Lists registered visitors using stored procedure `CMSLISTVIS`.
+ * @param {string|null} [statusCode=null] - Optional status filter (`ACT`/`INACT`).
+ * @returns {Promise<Array<Object>>} Visitor profile rows (`firstSet`).
+ */
+export const listVisitorsFromDb = async (statusCode = null) => {
+  const { firstSet } = await callSP("CMSLISTVIS", [listStatus(statusCode)]);
+  return firstSet || [];
+};
+
+/**
+ * Retrieves a visitor profile by customer ID using stored procedure `CMSGETVIS`.
+ * @param {number|string} customerId - Customer ID.
+ * @returns {Promise<Object|null>} Visitor profile (`firstRow`).
+ */
+export const findVisitorByCustomerId = async (customerId) => {
+  const { firstRow } = await callSP("CMSGETVIS", [Number(customerId)]);
+  return firstRow;
+};
+
+/**
+ * Registers a portal visitor with login credentials and default `MUSTCHANGEPWD = 1` via `CMSREGVIS`.
+ * @param {Object} params - Visitor registration payload aligned with `CMSREGVIS`.
+ * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, VISITORID, WALLETID, ACCKEYID }`.
+ */
+export const registerVisitorUsingProcedure = async ({
+  VISNAME,
+  VISMOBILE = null,
+  VISORG = null,
+  VISPURPOSE = null,
+  VISDATE,
+  VALIDUNTIL,
+  KEYTYPE = null,
+  KEYVALUE = null,
+  CREATEDBY,
+  LOGINID,
+  PWDHASH,
+  DEFAULTCANTEENID = null,
+  MUSTCHANGEPWD = 1,
+}) => {
+  const { firstRow } = await callSP("CMSREGVIS", [
+    VISNAME,
+    VISMOBILE,
+    VISORG,
+    VISPURPOSE,
+    VISDATE,
+    VALIDUNTIL,
+    KEYTYPE,
+    KEYVALUE,
+    Number(CREATEDBY),
+    LOGINID,
+    PWDHASH,
+    DEFAULTCANTEENID ? Number(DEFAULTCANTEENID) : null,
+    MUSTCHANGEPWD ? 1 : 0,
+  ]);
+  return firstRow;
+};
+
+/**
+ * Updates visitor profile details and validity using stored procedure `CMSUPDVIS`.
+ * @param {Object} params - Visitor update fields.
+ * @returns {Promise<Object|null>} `{ CUSTOMERID }`.
+ */
+export const updateVisitorUsingProcedure = async ({
+  clearFields = [],
+  CUSTOMERID,
+  VISMOBILE = null,
+  VISORG = null,
+  VISPURPOSE = null,
+  VALIDUNTIL = null,
+  STATUSCODE = null,
+  DEFAULTCANTEENID = null,
+}) => {
+  const { firstRow } = await callSP("CMSUPDVIS", [
+    Number(CUSTOMERID),
+    VISMOBILE,
+    VISORG,
+    VISPURPOSE,
+    VALIDUNTIL,
+    STATUSCODE,
+    DEFAULTCANTEENID ? Number(DEFAULTCANTEENID) : null,
+    ...(clearFields.length ? [","+clearFields.join(",")+","] : []),
   ]);
   return firstRow;
 };

@@ -32,7 +32,9 @@ const defaultLogDir =
  *   DB_POOL_MAX: number,
  *   JWT_SECRET: string,
  *   JWT_EXPIRES_IN: string,
- *   SSO_SECRET_KEY: string
+ *   SSO_SECRET_KEY: string | undefined,
+ *   DEFAULT_TEMP_PASSWORD: string,
+ *   CLIENT_RESET_PWD_SP: string
  * }}
  */
 export const env = {
@@ -45,7 +47,7 @@ export const env = {
 
   DB_DIALECT: (process.env.DB_DIALECT || "mysql").toLowerCase(),
   DB_HOST: process.env.DB_HOST || "localhost",
-  DB_PORT: Number(process.env.DB_PORT) || 3306,
+  DB_PORT: Number(process.env.DB_PORT) || ((process.env.DB_DIALECT || "").toLowerCase() === "sybase" ? 5000 : 3306),
   DB_SERVER: process.env.DB_SERVER || process.env.DB_HOST || "localhost",
   DB_USER: process.env.DB_USER || "root",
   DB_PASSWORD: process.env.DB_PASSWORD || "",
@@ -57,5 +59,7 @@ export const env = {
 
   JWT_SECRET: process.env.JWT_SECRET || "cms_default_jwt_secret_key_change_in_production",
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "8h",
-  SSO_SECRET_KEY: process.env.SSO_SECRET_KEY || "0123456789abcdef",
+  SSO_SECRET_KEY: process.env.SSO_SECRET_KEY,
+  DEFAULT_TEMP_PASSWORD: process.env.DEFAULT_TEMP_PASSWORD || "Welcome@123",
+  CLIENT_RESET_PWD_SP: process.env.CLIENT_RESET_PWD_SP || "",
 };

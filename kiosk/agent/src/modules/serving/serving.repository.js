@@ -1,3 +1,7 @@
+import { checkCachedEligibility } from "../kiosk/eligibility.js";
+import { randomUUID } from "node:crypto";
+import { BadRequestError } from "../../common/errors/appError.js";
+import { env } from "../../config/env.js";
 import { getDb, withTransaction } from "../../db/sqlite.js";
 import { SERVING_QUERIES } from "./serving.queries.js";
 import { getTodayIST } from "../../utils/dateTime.js";
@@ -6,11 +10,11 @@ import { logger } from "../../utils/logger.js";
 /**
  * Looks up today's meal booking in local SQLite manifest by RFID UID, Employee Code/Login ID, or Book No
  */
-export const findTodayBookingByIdentifier = (identifier) => {
+export const findTodayBookingByIdentifier = (identifier, canteenId, daySlotId) => {
   const db = getDb();
   const upper = String(identifier).trim().toUpperCase();
   const today = getTodayIST();
-  return db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING).get(today, upper, upper, upper) || null;
+  return db.prepare(SERVING_QUERIES.FIND_TODAY_BOOKING).get(today, upper, upper, upper, canteenId, daySlotId || null, daySlotId || null) || null;
 };
 
 /**
@@ -112,9 +116,9 @@ export const findWalkinCustomerProfile = (identifier) => {
 /**
  * Retrieves today's available meal slot menu items from local cache
  */
-export const getWalkinSlotMenuItems = () => {
+export const getWalkinSlotMenuItems = (canteenId, type) => {
   const db = getDb();
-  return db.prepare(SERVING_QUERIES.GET_WALKIN_MENU_ITEMS).all();
+  return db.prepare(SERVING_QUERIES.GET_WALKIN_MENU_ITEMS).all(type, canteenId, getTodayIST());
 };
 
 /**
@@ -126,4 +130,45 @@ export const queueWalkinOutboxEvent = (eventUuid, payload) => {
     eventUuid,
     typeof payload === "string" ? payload : JSON.stringify(payload)
   );
-};
+}; 
+
+export function saveOfflineServe(bookingId, kioskId, staffId, selection) {
+  return withTransaction(db => {
+    const row = findTodayBookingById(bookingId);
+    const match = row && findTodayBookingByIdentifier(row.book_no, selection.canteenId || env.CANTEEN_ID, selection.daySlotId || row.day_slot_id);
+    if (!staffId || !match || match.book_id !== bookingId) throw new BadRequestError("This booking cannot be served from the cached manifest.");
+    checkCachedEligibility(row.customer_id);
+    db.prepare(SERVING_QUERIES.MARK_BOOKING_SERVED).run(staffId, bookingId);
+    queueServingOutboxEvent(randomUUID(), {bookingId, kioskId, servedBy:staffId, servedOn:new Date().toISOString()});
+  });
+}
+
+export function saveOfflineCancellation(bookingId, staffId, reason, kioskCode) {
+  return withTransaction(() => {
+    const current = findTodayBookingById(bookingId);
+    if (!staffId || current?.serv_date !== getTodayIST() || current.status_code !== "CRT") throw new BadRequestError("Booking cannot be cancelled offline.");
+    const row = cancelAndRefundTodayBookingLocally(bookingId);
+    queueCancelOutboxEvent(randomUUID(), {bookingId, customerId:row.customer_id, cancelledBy:staffId,cancelReason:reason,kioskCode});
+  });
+}
+
+export function saveOfflineWalkin(uuid, payload) {
+  return withTransaction(db => {
+    const customer = findWalkinCustomerProfile(payload.customerId);
+    if (!customer || !payload.staffUserId) throw new BadRequestError("Connect to CMS to verify this order.");
+    checkCachedEligibility(payload.customerId);
+    const menu = getWalkinSlotMenuItems(payload.canteenId, customer.ctype_code);
+    let amount = 0;
+    for (const item of payload.items) {
+      const dish = menu.find(m => m.day_menu_id === Number(item.dayMenuId) && m.service_id === payload.serviceId);
+      const qty = Number(item.qty ?? 1);
+      if (!dish || !Number.isInteger(qty) || qty < 1 || qty > dish.max_qty) throw new BadRequestError("Item unavailable for this service.");
+      amount += dish.price * qty;
+    }
+    if (amount && ["VIS","CNT"].includes(customer.ctype_code)) {
+      const debit = db.prepare("update cached_wallets set balance=balance-? where customer_id=? and balance>=? and status_id=10").run(amount,payload.customerId,amount);
+      if (!debit.changes) throw new BadRequestError("Insufficient cached wallet balance.");
+    }
+    queueWalkinOutboxEvent(uuid,{...payload,amount});
+  });
+}

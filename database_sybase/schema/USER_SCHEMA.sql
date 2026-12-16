@@ -8,9 +8,9 @@
    - LOGINID maps to cowaa.COMMON_MIS_LOGIN_TB.USER_ID (VARCHAR(7)
      in COWAA, widened to VARCHAR(50) for LOCAL auth flexibility).
    - ISACTIVE TINYINT(1) -> TINYINT (1=Active, 0=Inactive).
-   - AUTHPROV: 'COWAA' for enterprise users, 'LOCAL' for admin.
-   - EMAIL uniqueness enforced via non-unique index + trigger so
-     multiple NULL emails are permitted (MySQL parity).
+   - AUTHPROV: 'SSO' for permanent enterprise users, 'LOCAL' for admin/staff/contract/portal visitor.
+   - Non-NULL EMAIL uniqueness enforced in procedures instead of trigger.
+   - MUSTCHANGEPWD: 1 forces password change on first login (CNT/VIS).
    ============================================================ */
 
 USE CMS_DB
@@ -27,10 +27,11 @@ CREATE TABLE dbo.CMS_USER (
     EMAIL     VARCHAR(120) NULL,
     MOBILENO  VARCHAR(20)  NULL,
     PWDHASH   VARCHAR(255) NULL,
-    AUTHPROV  VARCHAR(20)  DEFAULT 'LOCAL' NOT NULL,
-    AUTHID    VARCHAR(120) NULL,
-    ISACTIVE  TINYINT      DEFAULT 1 NOT NULL,
-    CREATEDBY INT          NULL,
+    AUTHPROV      VARCHAR(20)  DEFAULT 'LOCAL' NOT NULL,
+    AUTHID        VARCHAR(120) NULL,
+    ISACTIVE      TINYINT      DEFAULT 1 NOT NULL,
+    MUSTCHANGEPWD TINYINT      DEFAULT 0 NOT NULL,
+    CREATEDBY     INT          NULL,
     CREATEDAT DATETIME     DEFAULT GETDATE() NOT NULL,
     UPDATEDAT DATETIME     NULL,
     PRIMARY KEY (USERID)
@@ -65,32 +66,9 @@ ALTER TABLE dbo.CMS_USER
     CHECK (ISACTIVE IN (0, 1))
 GO
 
-CREATE TRIGGER dbo.TR_CMS_USER_EMAIL_UQ
-ON dbo.CMS_USER
-FOR INSERT, UPDATE
-AS
-BEGIN
-    IF @@ROWCOUNT = 0 RETURN
-    IF EXISTS (
-        SELECT 1
-        FROM inserted
-        WHERE EMAIL IS NOT NULL
-        GROUP BY EMAIL
-        HAVING COUNT(*) > 1
-    )
-    OR EXISTS (
-        SELECT 1
-        FROM inserted i, dbo.CMS_USER t
-        WHERE i.EMAIL IS NOT NULL
-          AND t.EMAIL = i.EMAIL
-          AND t.USERID <> i.USERID
-    )
-    BEGIN
-        RAISERROR 20001 'Duplicate non-NULL EMAIL violates uniqueness on dbo.CMS_USER.'
-        ROLLBACK TRANSACTION
-        RETURN
-    END
-END
+ALTER TABLE dbo.CMS_USER
+    ADD CONSTRAINT CK_USER_MUSTCHGPWD
+    CHECK (MUSTCHANGEPWD IN (0, 1))
 GO
 
 CREATE TRIGGER dbo.TR_CMS_USER_UPD

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { config } from '../config/app.config'
 import api from '../config/axios'
+import { changePasswordApi, loginApi, ssoLoginApi, registerSsoApi } from '../features/auth/api/authApi'
 import { AuthContext } from './authContextDef'
 
 function getInitialAuthState() {
@@ -61,10 +62,23 @@ export function AuthProvider({ children }) {
   const [loading] = useState(false)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    function requirePassword() {
+      if (!user || user.MUSTCHANGEPWD) return
+      const restricted = { ...user, MUSTCHANGEPWD: true }
+      localStorage.setItem(config.USER_KEY, JSON.stringify({ USER: restricted, CUSTOMER: customer }))
+      setUser(restricted)
+    }
+    window.addEventListener('cms:password-required', requirePassword)
+    return () => window.removeEventListener('cms:password-required', requirePassword)
+  }, [user, customer])
+
   // Automatically enrich CANTEENROLES with canonical CANTEENNAME and CANTEENCODE
   useEffect(() => {
-    if (user?.CANTEENROLES?.length > 0) {
-      api.get('/canteens').then((res) => {
+    const controller = new AbortController()
+    if (!user?.MUSTCHANGEPWD && user?.CANTEENROLES?.length > 0) {
+      api.get('/canteens', { signal: controller.signal }).then((res) => {
+        if (controller.signal.aborted) return
         const canteensList = res.data.DATA || [];
         const canteenMap = new Map(canteensList.map(c => [c.CANTEENID, c]));
 
@@ -97,20 +111,24 @@ export function AuthProvider({ children }) {
           }
         }
       }).catch((err) => {
+        if (controller.signal.aborted) return
         console.warn("Failed to fetch canteen metadata for session:", err?.message);
       });
     }
-  }, [user?.USERID]);
+    return () => controller.abort()
+  }, [user]);
 
-  function setActiveCanteenId(id) {
+  const setActiveCanteenId = useCallback((id) => {
     const numericId = Number(id)
     setActiveCanteenIdState(numericId)
     localStorage.setItem('cms_active_canteen_id', String(numericId))
-  }
+  }, [])
 
   /** Persist auth data to state + localStorage */
   function _persist(data) {
-    const { TOKEN, USER: userData, CUSTOMER: customerData } = data
+    if (!data?.TOKEN || !data.USER) throw new Error('CMS did not return a valid session.')
+    const { TOKEN, CUSTOMER: customerData } = data
+    const userData = { ...data.USER, MUSTCHANGEPWD: Boolean(data.MUSTCHANGEPWD || data.USER.MUSTCHANGEPWD) }
     setToken(TOKEN)
     setUser(userData)
     setCustomer(customerData ?? null)
@@ -128,6 +146,9 @@ export function AuthProvider({ children }) {
       if (defaultCanteen) {
         setActiveCanteenIdState(Number(defaultCanteen))
         localStorage.setItem('cms_active_canteen_id', String(defaultCanteen))
+      } else {
+        setActiveCanteenIdState(null)
+        localStorage.removeItem('cms_active_canteen_id')
       }
     }
   }
@@ -135,16 +156,33 @@ export function AuthProvider({ children }) {
   /** Username/password login → POST /api/auth/login */
   async function login(loginId, password) {
     setError('')
-    const res = await api.post('/auth/login', { LOGINID: loginId, PASSWORD: password })
-    _persist(res.data.DATA)
+    const data = await loginApi(loginId, password)
+    _persist(data)
+    return data.USER
+  }
+
+  async function changePassword(current, next) {
+    const data = await changePasswordApi(current, next)
+    _persist(data)
+    if (activeCanteenId && data.USER.CANTEENROLES?.some(role => role.CANTEENID === activeCanteenId)) {
+      setActiveCanteenId(activeCanteenId)
+    }
   }
 
   /** SSO token login → POST /api/auth/sso */
   async function ssoLogin(ssoToken) {
     setError('')
-    const res = await api.post('/auth/sso', { token: ssoToken })
-    _persist(res.data.DATA)
-    return res.data.DATA
+    const data = await ssoLoginApi(ssoToken)
+    if (data?.REGISTRATION_REQUIRED) {
+      logout()
+      return data
+    }
+    _persist(data)
+    return data
+  }
+
+  async function completeSsoRegistration(registrationToken, canteenId) {
+    _persist(await registerSsoApi(registrationToken, canteenId))
   }
 
   /** Persist updated personal default canteen to DB + refresh session */
@@ -193,7 +231,9 @@ export function AuthProvider({ children }) {
       error,
       setError,
       login,
+      changePassword,
       ssoLogin,
+      completeSsoRegistration,
       logout
     }}>
       {children}

@@ -275,7 +275,10 @@ export const getOfficialBookingById = async (bookingId, user = null) => {
  * @param {number|string} customerId - Customer ID.
  * @returns {Promise<Array<Object>>} Official booking rows.
  */
-export const listMyOfficialBookings = async (customerId) => {
+export const listMyOfficialBookings = async (customerId, user = null) => {
+  if (user && user.CTYPECODE !== "PRM") {
+    throw new ForbiddenError("Only permanent employees can access personal Official Bookings");
+  }
   return await officialRepo.listMyOfficialBookings(customerId);
 };
 
@@ -390,6 +393,10 @@ export const processManagerAction = async ({ bookingId, action, rejReason, manag
  * @returns {Promise<Object>} Updated official booking details.
  */
 export const resubmitOfficialBooking = async (bookingId, updatedData, user) => {
+  if (user?.CTYPECODE !== "PRM") {
+    throw new ForbiddenError("Only permanent employees can resubmit Official Bookings");
+  }
+
   const booking = await officialRepo.getBookingHeaderById(bookingId);
   if (!booking) {
     throw new NotFoundError("Official Booking not found");

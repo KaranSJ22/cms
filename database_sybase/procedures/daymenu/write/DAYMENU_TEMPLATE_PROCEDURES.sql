@@ -248,12 +248,11 @@ BEGIN
                     SET STARTTIME = @DayStartTime, ENDTIME = @DayEndTime, UPDATEDAT = GETDATE()
                     WHERE DAYSLOTID = @DaySlotId
 
-                    SELECT @SlothistId = COALESCE(MAX(SLOTHISTID), 0) + 1 FROM dbo.CMS_SLOTHIST
                     INSERT INTO dbo.CMS_SLOTHIST (
-                        SLOTHISTID, DAYSLOTID, SLOTNO, SERVICEID, CANTEENID, SERVICEDATE, STARTTIME, ENDTIME, 
+                        DAYSLOTID, SLOTNO, SERVICEID, CANTEENID, SERVICEDATE, STARTTIME, ENDTIME, 
                         STATUSID, APPRSTATUSID, CHANGEDBY, CHGREASON
                     ) VALUES (
-                        @SlothistId, @DaySlotId, @SlotNo, @PSERVICEID, @PCANTEENID, @ServDate, @DayStartTime, @DayEndTime, 
+                        @DaySlotId, @SlotNo, @PSERVICEID, @PCANTEENID, @ServDate, @DayStartTime, @DayEndTime, 
                         @ExistingStatusId, @ExistingApprStatusId, @PUSERID, 'Bulk Timing Adjustment'
                     )
                     SELECT @TimingUpdated = 1
@@ -284,13 +283,12 @@ BEGIN
                     UPDATEDAT = GETDATE()
                 WHERE DAYSLOTID = @DaySlotId
 
-                SELECT @SlothistId = COALESCE(MAX(SLOTHISTID), 0) + 1 FROM dbo.CMS_SLOTHIST
                 INSERT INTO dbo.CMS_SLOTHIST (
-                    SLOTHISTID, DAYSLOTID, SLOTNO, SERVICEID, CANTEENID, SERVICEDATE,
+                    DAYSLOTID, SLOTNO, SERVICEID, CANTEENID, SERVICEDATE,
                     STARTTIME, ENDTIME, STATUSID, APPRSTATUSID, MENUSUBMITTEDBY, MENUSUBMITTEDAT,
                     MENUAPPROVEDBY, MENUAPPROVEDAT, CHANGEDBY, CHGREASON
                 ) VALUES (
-                    @SlothistId, @DaySlotId, @SlotNo, @PSERVICEID, @PCANTEENID, @ServDate, @DayStartTime, @DayEndTime,
+                    @DaySlotId, @SlotNo, @PSERVICEID, @PCANTEENID, @ServDate, @DayStartTime, @DayEndTime,
                     10, @PTARGETAPPRSTATUS,
                     CASE WHEN @PTARGETAPPRSTATUS IN (21, 22) THEN @PUSERID ELSE NULL END,
                     CASE WHEN @PTARGETAPPRSTATUS IN (21, 22) THEN GETDATE() ELSE NULL END,
@@ -326,13 +324,12 @@ BEGIN
             SELECT @DaySlotId = @@IDENTITY
             SELECT @IsNewSlot = 1
 
-            SELECT @SlothistId = COALESCE(MAX(SLOTHISTID), 0) + 1 FROM dbo.CMS_SLOTHIST
             INSERT INTO dbo.CMS_SLOTHIST (
-                SLOTHISTID, DAYSLOTID, SLOTNO, SERVICEID, CANTEENID, SERVICEDATE,
+                DAYSLOTID, SLOTNO, SERVICEID, CANTEENID, SERVICEDATE,
                 STARTTIME, ENDTIME, STATUSID, APPRSTATUSID, MENUSUBMITTEDBY, MENUSUBMITTEDAT,
                 MENUAPPROVEDBY, MENUAPPROVEDAT, CHANGEDBY, CHGREASON
             ) VALUES (
-                @SlothistId, @DaySlotId, @SlotNo, @PSERVICEID, @PCANTEENID, @ServDate, @DayStartTime, @DayEndTime,
+                @DaySlotId, @SlotNo, @PSERVICEID, @PCANTEENID, @ServDate, @DayStartTime, @DayEndTime,
                 10, @PTARGETAPPRSTATUS,
                 CASE WHEN @PTARGETAPPRSTATUS IN (21, 22) THEN @PUSERID ELSE NULL END,
                 CASE WHEN @PTARGETAPPRSTATUS IN (21, 22) THEN GETDATE() ELSE NULL END,

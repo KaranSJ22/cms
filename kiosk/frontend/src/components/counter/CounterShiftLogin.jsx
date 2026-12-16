@@ -7,6 +7,7 @@ export default function CounterShiftLogin({
   selectedCanteen,
   onSelectCanteen,
   onLogin,
+  notice,
   canteensList = [],
   onExitMode,
 }) {
@@ -36,6 +37,7 @@ export default function CounterShiftLogin({
   // Background RFID card scan listener (Staff badge tap)
   useEffect(() => {
     const handleWindowKeyDown = (e) => {
+      if (e.target instanceof HTMLInputElement && !e.target.readOnly) return;
       const now = Date.now();
       const isRapid = now - lastKeyTimeRef.current < 80;
       lastKeyTimeRef.current = now;
@@ -101,7 +103,7 @@ export default function CounterShiftLogin({
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     const cleanId = loginId.trim();
-    const cleanPwd = password.trim();
+    const cleanPwd = password;
 
     if (!cleanId) {
       showError("Please enter Staff Login ID or tap badge");
@@ -213,7 +215,7 @@ export default function CounterShiftLogin({
               Login
             </h2>
             <p className="text-[11px] text-slate-400 font-mono mb-2">
-              Enter your credentials
+              {notice || "Enter your credentials"}
             </p>
 
             {/* Error banner if active */}

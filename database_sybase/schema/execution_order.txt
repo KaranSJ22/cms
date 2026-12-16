@@ -1,4 +1,5 @@
 0: 00_INIT_DATABASE.sql (Pre-flight CMS_DB selection and context verification)
+0b: COWAA_VEMP_SCHEMA.sql (Temporary cowaa.VIAD_EMPLOYEE, cowaa.TBAD_EMPPHONENUMBER dummy tables + cowaa.CMS_VEMP view)
 1: USER_SCHEMA.sql (CMS_USER; self-referential FK only)
 2: COMMON_SCHEMA.sql (CMS_STATUS, CMS_AUTONOS, CMS_CUSTTYPE; depends on CMS_USER)
 3: CENTER_SCHEMA.sql (CMS_CENTER; depends on CMS_STATUS, CMS_USER)

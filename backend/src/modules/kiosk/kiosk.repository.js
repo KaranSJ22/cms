@@ -1,4 +1,4 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection } from "../../db/connection.js";
 
 /**
  * Resolves user and customer records by Login ID or RFID Access Key using stored procedures `CMSLOGININFO` and fallback `CMSFINDCUSTBYIDENTIFIER`.
@@ -194,25 +194,28 @@ export const getCurrentSlot = async (canteenId = null, kioskId = null) => {
  * @param {number|string|null} [canteenId=null] - Optional canteen ID.
  * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
  * @param {number|string|null} [daySlotId=null] - Optional day slot ID.
- * @returns {Promise<{HEADER: Object, ITEMS: Array<Object>}|null>} Unwrapped result sets: `allSets[0][0]` (`HEADER`) and `allSets[1]` (`ITEMS`), or `null` if not found.
+ * @returns {Promise<{HEADER: Object, ITEMS: Array<Object>}|null>} Booking header (`CMSKIOSKRESOLVEBOOKING`) and items (`CMSKSKBOOKITEMS`), or `null` if not found.
  */
 export const resolveKioskBooking = async (identifier, canteenId = null, kioskId = null, daySlotId = null) => {
   const trimmed = (identifier || "").trim();
-  const { allSets } = await callSP("CMSKIOSKRESOLVEBOOKING", [
-    trimmed,
-    canteenId ? Number(canteenId) : null,
-    kioskId ? Number(kioskId) : null,
-    daySlotId ? Number(daySlotId) : null,
-  ]);
+  return withConnection(async (conn) => {
+    const { firstRow: header } = await conn.callSP("CMSKIOSKRESOLVEBOOKING", [
+      trimmed,
+      canteenId ? Number(canteenId) : null,
+      kioskId ? Number(kioskId) : null,
+      daySlotId ? Number(daySlotId) : null,
+    ]);
 
-  if (!allSets || allSets.length < 2 || !allSets[0] || allSets[0].length === 0) {
-    return null;
-  }
+    if (!header) {
+      return null;
+    }
 
-  return {
-    HEADER: allSets[0][0],
-    ITEMS: allSets[1] || [],
-  };
+    const { firstSet: items } = await conn.callSP("CMSKSKBOOKITEMS", [header.BOOKID]);
+    return {
+      HEADER: header,
+      ITEMS: items || [],
+    };
+  });
 };
 
 /**
@@ -236,20 +239,29 @@ export const serveKioskBooking = async (bookingId, userId, kioskId = null) => {
  * @param {string} identifier - Employee code, login ID, or RFID key.
  * @param {number|string|null} [canteenId=null] - Optional canteen ID.
  * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
- * @returns {Promise<{customer: Object|null, todayBookings: Array<Object>, upcomingBookings: Array<Object>}>} Unwrapped result sets: `allSets[0][0]` (`customer`), `allSets[1]` (`todayBookings`), and `allSets[2]` (`upcomingBookings`).
+ * @returns {Promise<{customer: Object|null, todayBookings: Array<Object>, upcomingBookings: Array<Object>}>} Customer profile (`CMSKIOSKSCANSELFSERVICE`), today's bookings (`CMSKSKSCANBKTDY`), and upcoming bookings (`CMSKSKSCANBKUPC`).
  */
 export const scanSelfServiceAtomic = async (identifier, canteenId = null, kioskId = null) => {
-  const { allSets } = await callSP("CMSKIOSKSCANSELFSERVICE", [
-    identifier ? String(identifier).trim() : "",
-    canteenId ? Number(canteenId) : null,
-    kioskId ? Number(kioskId) : null,
-  ]);
+  return withConnection(async (conn) => {
+    const { firstRow: customer } = await conn.callSP("CMSKIOSKSCANSELFSERVICE", [
+      identifier ? String(identifier).trim() : "",
+      canteenId ? Number(canteenId) : null,
+      kioskId ? Number(kioskId) : null,
+    ]);
 
-  return {
-    customer: allSets[0]?.[0] || null,
-    todayBookings: allSets[1] || [],
-    upcomingBookings: allSets[2] || [],
-  };
+    if (!customer) {
+      return { customer: null, todayBookings: [], upcomingBookings: [] };
+    }
+
+    const { firstSet: todayBookings } = await conn.callSP("CMSKSKSCANBKTDY", [customer.CUSTOMERID]);
+    const { firstSet: upcomingBookings } = await conn.callSP("CMSKSKSCANBKUPC", [customer.CUSTOMERID]);
+
+    return {
+      customer,
+      todayBookings: todayBookings || [],
+      upcomingBookings: upcomingBookings || [],
+    };
+  });
 };
 
 /**
@@ -416,24 +428,33 @@ export const getTodaySlots = async (canteenId) => {
  * Retrieves the master data bootstrap snapshot for offline kiosk terminals using stored procedure `CMSKIOSKGETBOOTSTRAP`.
  * @param {number|string} [canteenId=1] - Canteen ID.
  * @param {string|null} [today=null] - Target IST date (`YYYY-MM-DD`).
- * @returns {Promise<Object>} Unwrapped result sets: `allSets[0][0].LAST_CHANGE` (`lastChange`), `allSets[1]` (`customers`), `allSets[2]` (`wallets`), `allSets[3]` (`daySlots`), `allSets[4]` (`menuItems`), `allSets[5]` (`activeBookings`), `allSets[6]` (`todayBookings`), `allSets[7]` (`todayBookItems`), and `allSets[8]` (`itemPrices`).
+ * @returns {Promise<Object>} Aggregated offline bootstrap payload fetched via `CMSKIOSKGETBOOTSTRAP` and `CMSKSKBS*` single-result-set procedures.
  */
 export const getBootstrapPackage = async (canteenId = 1, today = null) => {
-  const { allSets } = await callSP("CMSKIOSKGETBOOTSTRAP", [
-    Number(canteenId) || 1,
-    today || null,
-  ]);
-  return {
-    lastChange: allSets[0]?.[0]?.LAST_CHANGE || null,
-    customers: allSets[1] || [],
-    wallets: allSets[2] || [],
-    daySlots: allSets[3] || [],
-    menuItems: allSets[4] || [],
-    activeBookings: allSets[5] || [],
-    todayBookings: allSets[6] || [],
-    todayBookItems: allSets[7] || [],
-    itemPrices: allSets[8] || [],
-  };
+  const targetCanteenId = Number(canteenId) || 1;
+  const targetDate = today || null;
+  return withConnection(async (conn) => {
+    const { firstRow: meta } = await conn.callSP("CMSKIOSKGETBOOTSTRAP", [targetCanteenId, targetDate]);
+    const { firstSet: customers } = await conn.callSP("CMSKSKBSCUST", []);
+    const { firstSet: wallets } = await conn.callSP("CMSKSKBSWALLET", []);
+    const { firstSet: daySlots } = await conn.callSP("CMSKSKBSSLOT", [targetCanteenId, targetDate]);
+    const { firstSet: menuItems } = await conn.callSP("CMSKSKBSMENU", [targetCanteenId, targetDate]);
+    const { firstSet: activeBookings } = await conn.callSP("CMSKSKBSACTBK", [targetCanteenId, targetDate]);
+    const { firstSet: todayBookings } = await conn.callSP("CMSKSKBSTDYBK", [targetCanteenId, targetDate]);
+    const { firstSet: todayBookItems } = await conn.callSP("CMSKSKBSTDYITM", [targetCanteenId, targetDate]);
+
+    return {
+      lastChange: meta?.LAST_CHANGE || null,
+      customers: customers || [],
+      wallets: wallets || [],
+      daySlots: daySlots || [],
+      menuItems: menuItems || [],
+      activeBookings: activeBookings || [],
+      todayBookings: todayBookings || [],
+      todayBookItems: todayBookItems || [],
+      itemPrices: (await conn.callSP("CMSKSKBSPRICE", [targetCanteenId,targetDate])).firstSet || [],
+    };
+  });
 };
 
 /**

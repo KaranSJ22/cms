@@ -1,19 +1,24 @@
 import { useEffect, useState, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
 import { ORG_BRANDING } from '../../../config/siteContent';
+import { config } from '../../../config/app.config';
 
 export default function SsoCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { ssoLogin } = useAuth();
+  const { ssoLogin, completeSsoRegistration } = useAuth();
 
-  const [status, setStatus] = useState('processing'); // 'processing' | 'success' | 'error'
+  const [status, setStatus] = useState('processing');
+  const [registration, setRegistration] = useState(null);
+  const [canteenId, setCanteenId] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const attemptedRef = useRef(false);
 
-  const token = searchParams.get('token');
-  const ssoPortalUrl = import.meta.env.VITE_SSO_PORTAL_URL || 'http://localhost:5174';
+  const { state } = useLocation();
+  const token = searchParams.get('token') || state?.ssoToken;
+  const canteens = registration?.CANTEENS || [];
 
   useEffect(() => {
     if (attemptedRef.current) return;
@@ -25,15 +30,17 @@ export default function SsoCallbackPage() {
       return;
     }
 
+    // Remove both the redirect query and manual input from browser history.
+    navigate('/sso/callback', { replace: true });
     async function authenticate() {
       try {
-        await ssoLogin(token);
-        setStatus('success');
-
-        // Allow user to briefly see the success animation before entering
-        setTimeout(() => {
-          navigate('/', { replace: true });
-        }, 600);
+        const result = await ssoLogin(token);
+        if (result.REGISTRATION_REQUIRED) {
+          setRegistration(result);
+          setStatus('registration');
+        } else {
+          setStatus('success');
+        }
       } catch (err) {
         setStatus('error');
         const apiError = err.response?.data?.MESSAGE || err.response?.data?.message || err.message || 'SSO Authentication failed or token expired.';
@@ -43,6 +50,34 @@ export default function SsoCallbackPage() {
 
     authenticate();
   }, [token, ssoLogin, navigate]);
+
+  useEffect(() => {
+    if (status !== 'success') return;
+    const timer = setTimeout(() => navigate('/', { replace: true }), 600);
+    return () => clearTimeout(timer);
+  }, [status, navigate]);
+
+  async function register(event) {
+    event.preventDefault();
+    if (submitting || !canteenId) return;
+    setSubmitting(true);
+    setErrorMessage('');
+    try {
+      await completeSsoRegistration(registration.REGISTRATION_TOKEN, canteenId);
+      setRegistration(null);
+      setStatus('success');
+    } catch (err) {
+      if (err.response?.status === 401) {
+        setRegistration(null);
+        setStatus('error');
+        setErrorMessage('Your registration has expired. Sign in through SSO again.');
+      } else {
+        setErrorMessage(err.response?.data?.MESSAGE || err.message || 'Registration failed. Please try again.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#0A0F1D] text-slate-100 flex items-center justify-center p-4 font-inter relative overflow-hidden">
@@ -69,10 +104,46 @@ export default function SsoCallbackPage() {
                 Verifying SSO Credentials
               </h2>
               <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Decrypting 5-minute security assertion and authenticating session...
+                Checking your employee account…
               </p>
             </div>
           </div>
+        )}
+
+        {status === 'registration' && (
+          <form className="space-y-5 text-left" onSubmit={register}>
+            <div>
+              <h1 className="text-xl font-bold text-white">Choose your default canteen</h1>
+              <p className="mt-2 text-sm text-slate-300">
+                {registration.EMPLOYEE.EMPLOYEENAME} · {registration.EMPLOYEE.EMPCODE}
+              </p>
+              <p className="text-xs text-slate-400">{registration.EMPLOYEE.DIVNFULLNAME}</p>
+            </div>
+            {canteens.length ? (
+              <div>
+                <label htmlFor="defaultCanteen" className="block text-sm font-semibold mb-2">Default canteen</label>
+                <select id="defaultCanteen" required value={canteenId} disabled={submitting}
+                  onChange={(event) => setCanteenId(event.target.value)}
+                  className="w-full bg-slate-950 border border-slate-600 rounded-xl p-3 text-sm focus:border-orange-400">
+                  <option value="" disabled>Select a canteen</option>
+                  {canteens.map(({ CANTEENID, CANTEENNAME, CENTERNAME }) => (
+                    <option key={CANTEENID} value={CANTEENID}>
+                      {CANTEENNAME}{CENTERNAME ? ' · ' + CENTERNAME : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <p role="alert" className="text-sm text-amber-300">No active canteens are available. Contact the CMS administrator and sign in again later.</p>
+            )}
+            {errorMessage && <p role="alert" className="text-sm text-rose-300">{errorMessage}</p>}
+            <button type="submit" disabled={!canteenId || submitting}
+              className="w-full py-3 rounded-xl text-sm font-bold bg-orange-500 text-slate-950 hover:bg-orange-400 disabled:opacity-50">
+              {submitting ? 'Registering…' : 'Complete registration'}
+            </button>
+            <button type="button" disabled={submitting} onClick={() => navigate('/login', { replace: true })}
+              className="block mx-auto text-sm text-slate-300 hover:text-white">Back to login</button>
+          </form>
         )}
 
         {status === 'success' && (
@@ -100,18 +171,18 @@ export default function SsoCallbackPage() {
               <h2 className="text-xl font-bold font-grotesk text-white">
                 SSO Verification Failed
               </h2>
-              <p className="text-xs text-rose-300/90 mt-1.5 bg-rose-950/40 p-3 rounded-xl border border-rose-900/50">
+              <p role="alert" className="text-xs text-rose-300/90 mt-1.5 bg-rose-950/40 p-3 rounded-xl border border-rose-900/50">
                 {errorMessage}
               </p>
             </div>
 
             <div className="pt-2 flex flex-col gap-2">
-              <a
-                href={ssoPortalUrl}
+              {config.SSO_PORTAL_URL && <a
+                href={config.SSO_PORTAL_URL}
                 className="w-full py-3 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white transition-all shadow-lg shadow-orange-600/20 block"
               >
-                {ORG_BRANDING.ssoReturnLabel}
-              </a>
+                {config.IS_LOCAL_SSO ? 'Return to mock SSO portal' : ORG_BRANDING.ssoReturnLabel}
+              </a>}
               <button
                 onClick={() => navigate('/login', { replace: true })}
                 className="w-full py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 bg-slate-800/50 hover:bg-slate-800 transition-all"

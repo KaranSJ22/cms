@@ -1,0 +1,40 @@
+import process from "node:process";
+import {test,expect} from "@playwright/test";
+import {randomBytes} from "node:crypto";
+test("SYSADM registers a contractor who must change their password", async({page,request})=>{
+ const code="Q"+randomBytes(3).toString("hex").toUpperCase();
+ await page.goto("/identity");
+ const signIn=async(id,pwd)=>{
+ await page.getByLabel(/login id/i).fill(id); await page.getByLabel(/^password/i).fill(pwd);
+ await page.getByRole("button",{name:"Sign In to Portal"}).click();
+ };
+ await signIn("admin","admin123");
+ await page.getByRole("button",{name:"Contract Employees",exact:true}).click();
+ await page.getByRole("button",{name:"Add contractor"}).click();
+ const dialog=page.getByRole("dialog");
+ await dialog.getByLabel(/Contract code/).fill(code);await dialog.getByLabel(/Full name/).fill("QA Contractor");
+ await dialog.getByRole("button",{name:"Create",exact:true}).click();
+ await expect(page.getByRole("row").filter({hasText:code})).toContainText("Password change required");
+ await page.getByRole("button",{name:"Sign out"}).click();
+ await signIn(code,process.env.DEFAULT_TEMP_PASSWORD || "Welcome@123");
+ await expect(page).toHaveURL(/change-password$/);await page.reload();
+ await page.getByLabel(/^Current password/i).fill(process.env.DEFAULT_TEMP_PASSWORD || "Welcome@123");
+ const next=randomBytes(12).toString("hex");
+ await page.getByLabel(/^New password/i).fill(next);await page.getByLabel(/^Confirm new/i).fill(next);
+ await page.getByLabel(/^Current password/i).fill("incorrect-current-password");
+ await page.getByRole("button",{name:"Save password"}).click();
+ await expect(page.getByText("Current password is incorrect")).toBeVisible();
+ await page.getByLabel(/^Current password/i).fill(process.env.DEFAULT_TEMP_PASSWORD || "Welcome@123");
+ await page.getByRole("button",{name:"Save password"}).click();
+ await expect(page).not.toHaveURL(/change-password$/);
+ const login=await request.post("/api/auth/login",{data:{LOGINID:code,PASSWORD:next}});
+ expect((await login.json()).DATA.MUSTCHANGEPWD).toBe(false);
+});
+test("the reset dialog explains an unconfigured recovery service", async ({page}) => {
+  await page.goto("/login");
+  await page.getByRole("button",{name:"Forgot password?"}).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/Login ID/).fill("qa-local");
+  await dialog.getByRole("button",{name:"Request reset"}).click();
+  await expect(dialog.getByRole("status")).toContainText("Password reset is currently unavailable");
+});

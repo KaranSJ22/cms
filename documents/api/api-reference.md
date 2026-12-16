@@ -75,7 +75,8 @@ Defined in `backend/src/utils/apiResponse.js` and `backend/src/middlewares/error
 | Method | Path | Auth / Guard | Validation | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/login` | Public (Rate-limited) | `loginSchema` | Login with `LOGINID` + `PASSWORD`; returns JWT + user claims. |
-| `POST` | `/api/auth/sso` | Public | `ssoLoginSchema` | Authenticate external SSO token against `SSO_SECRET_KEY`. |
+| `POST` | `/api/auth/sso` | Public | `ssoLoginSchema` | Returns a CMS session or `REGISTRATION_REQUIRED`, a 15-minute `REGISTRATION_TOKEN`, `EMPLOYEE` and active `CANTEENS` in `DATA`. |
+| `POST` | `/api/auth/register` | Registration token in body or Bearer header | `completeSsoRegistrationSchema` | Registers the employee with `DEFAULTCANTEENID` and returns a CMS session (201). |
 | `POST` | `/api/auth/rfid` | Public | `rfidLoginSchema` | Authenticate/resolve session via RFID access key (`CMSVALIDATEACCKEY`). |
 | `PUT` | `/api/auth/default-canteen` | `authenticate` | `updateDefaultCanteenSchema` | Persist user's `DEFAULTCANTEENID` (`CMSUPDUSERDEFAULTCANTEEN`). |
 

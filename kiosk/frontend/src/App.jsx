@@ -11,6 +11,7 @@ import MiniWalletTab from "./components/MiniWalletTab";
 import ConfirmationModal from "./components/ConfirmationModal";
 
 // Staff Serving Counter Components
+import CounterPasswordChange from "./components/counter/CounterPasswordChange";
 import CounterShiftLogin from "./components/counter/CounterShiftLogin";
 import CounterTopBar from "./components/counter/CounterTopBar";
 import CounterScanHero from "./components/counter/CounterScanHero";
@@ -34,6 +35,9 @@ export default function App() {
   // MODE 1: STAFF SERVING COUNTER
   // ------------------------------------------------------------
   if (terminalMode === "STAFF_COUNTER") {
+    if (counter.pendingToken) {
+      return <CounterPasswordChange token={counter.pendingToken} onFinish={counter.finishPasswordChange} />;
+    }
     // If not logged in or no canteen chosen, show Shift Login / Canteen Picker
     if (!counter.staffSession || !counter.selectedCanteen) {
       return (
@@ -42,6 +46,7 @@ export default function App() {
           selectedCanteen={counter.selectedCanteen}
           onSelectCanteen={counter.setSelectedCanteen}
           onLogin={counter.handleLogin}
+          notice={counter.loginNotice}
           canteensList={counter.canteensList}
           onExitMode={() => setTerminalMode("SELF_SERVICE")}
         />

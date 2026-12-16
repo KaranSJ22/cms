@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { usePermissions } from '../../hooks/usePermissions'
 import { ROLE_META } from '../../utils/constants'
@@ -11,6 +12,7 @@ import {
 
 export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen }) {
   const { user, customer, logout } = useAuth()
+  const location = useLocation()
   const perms = usePermissions()
 
   // Real-time IST Clock
@@ -138,6 +140,12 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
               {displayId && <span className="text-slate-400"> · ID: {displayId}</span>}
             </div>
           </div>
+
+          {user?.AUTHPROV === 'LOCAL' && (
+            <Link to="/change-password" state={{ from: location }} className="text-xs font-semibold text-orange-300 hover:text-orange-200">
+              Change password
+            </Link>
+          )}
 
           {/* Sign Out Button */}
           <button

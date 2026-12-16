@@ -10,6 +10,7 @@ export const errorHandler = (err, req, res, next) => {
     return res.status(err.statusCode).json({
       SUCCESS: false,
       MESSAGE: err.message,
+      ...(err.passwordChangeRequired && { PASSWORD_CHANGE_REQUIRED: true }),
       CORRELATION_ID: correlationId,
     });
   }

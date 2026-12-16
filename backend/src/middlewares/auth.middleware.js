@@ -52,15 +52,37 @@ export const authenticate = (req, res, next) => {
 
     const decoded = jwt.verify(token, env.JWT_SECRET);
 
+    if (decoded.PURPOSE === "SSO_REGISTRATION") {
+      return res.status(401).json({
+        SUCCESS: false,
+        MESSAGE: "Registration token cannot be used as a session token",
+        CORRELATION_ID: req.id || null,
+      });
+    }
+
     req.user = {
       USERID: decoded.USERID,
       LOGINID: decoded.LOGINID,
       CUSTOMERID: decoded.CUSTOMERID || null,
       CTYPECODE: decoded.CTYPECODE || null,
       DEFAULTCANTEENID: decoded.DEFAULTCANTEENID ? Number(decoded.DEFAULTCANTEENID) : null,
+      MUSTCHANGEPWD: Boolean(decoded.MUSTCHANGEPWD),
       SYSTEMROLES: asStringArray(decoded.SYSTEMROLES),
       CANTEENROLES: asCanteenRoles(decoded.CANTEENROLES),
     };
+
+    const fullPath = `${req.baseUrl || ""}${req.path || ""}`.toLowerCase();
+    const isPasswordChangeAllowedRoute =
+      fullPath.endsWith("/auth/change-password") || fullPath.endsWith("/api/me") || fullPath === "/me";
+
+    if (req.user.MUSTCHANGEPWD && !isPasswordChangeAllowedRoute) {
+      return res.status(403).json({
+        SUCCESS: false,
+        MESSAGE: "Password change required before accessing this resource",
+        PASSWORD_CHANGE_REQUIRED: true,
+        CORRELATION_ID: req.id || null,
+      });
+    }
 
     next();
   } catch (error) {
@@ -88,15 +110,18 @@ export const optionalAuthenticate = (req, res, next) => {
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
       const decoded = jwt.verify(token, env.JWT_SECRET);
-      req.user = {
-        USERID: decoded.USERID,
-        LOGINID: decoded.LOGINID,
-        CUSTOMERID: decoded.CUSTOMERID || null,
-        CTYPECODE: decoded.CTYPECODE || null,
-        DEFAULTCANTEENID: decoded.DEFAULTCANTEENID ? Number(decoded.DEFAULTCANTEENID) : null,
-        SYSTEMROLES: asStringArray(decoded.SYSTEMROLES),
-        CANTEENROLES: asCanteenRoles(decoded.CANTEENROLES),
-      };
+      if (decoded.PURPOSE !== "SSO_REGISTRATION") {
+        req.user = {
+          USERID: decoded.USERID,
+          LOGINID: decoded.LOGINID,
+          CUSTOMERID: decoded.CUSTOMERID || null,
+          CTYPECODE: decoded.CTYPECODE || null,
+          DEFAULTCANTEENID: decoded.DEFAULTCANTEENID ? Number(decoded.DEFAULTCANTEENID) : null,
+          MUSTCHANGEPWD: Boolean(decoded.MUSTCHANGEPWD),
+          SYSTEMROLES: asStringArray(decoded.SYSTEMROLES),
+          CANTEENROLES: asCanteenRoles(decoded.CANTEENROLES),
+        };
+      }
     }
     next();
   } catch {

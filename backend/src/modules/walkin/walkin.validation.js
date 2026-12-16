@@ -41,6 +41,7 @@ export const walkinValidation = {
     // POST /api/walkin/serve
     serveWalkin: z.object({
         body: z.object({
+            offlineUuid: z.string().uuid().optional(),
             customerId: z.coerce.number().int().positive("Customer ID is required"),
             canteenId: z.coerce.number().int().positive("Canteen ID is required"),
             serviceId: z.coerce.number().int().positive("Service ID is required"),

@@ -1,11 +1,26 @@
 import crypto from "crypto";
 import { centralClient } from "../sync/sync.client.js";
 import * as ServingRepository from "./serving.repository.js";
-import { BadRequestError, NotFoundError, UnauthorizedError, ForbiddenError } from "../../common/errors/appError.js";
+import { BadRequestError, NotFoundError, UnauthorizedError, AppError } from "../../common/errors/appError.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../utils/logger.js";
 
-const ALLOWED_STAFF_ROLES = ["CNTSTF", "CNTMGR", "CTNMNG", "CNTAST", "CTNAST", "SYSADM"];
+import { requireConnectivityFailure } from "../sync/connectivity.js";
+
+export async function changeStaffPassword(authorization, { CURRENT_PASSWORD, NEW_PASSWORD } = {}) {
+  if (!/^Bearer \S+$/.test(authorization || "")) throw new UnauthorizedError("Sign in again.");
+  if (!CURRENT_PASSWORD || !NEW_PASSWORD) throw new BadRequestError("Both passwords are required.");
+  try {
+    await centralClient.post("/auth/change-password", { CURRENT_PASSWORD, NEW_PASSWORD }, {
+      headers: { Authorization: authorization },
+      timeout: 8000,
+    });
+  } catch (err) {
+    requireConnectivityFailure(err);
+    if (err.response?.status === 400) throw new BadRequestError(err.response.data?.MESSAGE);
+    throw new AppError("Connect to CMS to change your password. If the request timed out, sign in again.", 503);
+  }
+}
 
 /**
  * 1. Staff Shift Login
@@ -13,7 +28,7 @@ const ALLOWED_STAFF_ROLES = ["CNTSTF", "CNTMGR", "CTNMNG", "CNTAST", "CTNAST", "
  */
 export const staffLogin = async (loginId, password, rfidUid) => {
   const cleanId = (loginId || "").trim();
-  const cleanPwd = (password || "").trim();
+  const cleanPwd = password;
   const cleanRfid = (rfidUid || "").trim();
 
   if (!cleanId && !cleanRfid) {
@@ -38,10 +53,8 @@ export const staffLogin = async (loginId, password, rfidUid) => {
 
     return data;
   } catch (err) {
-    if (err.response?.status === 401 || err.response?.status === 403) {
-      throw new UnauthorizedError(err.response?.data?.MESSAGE || "Invalid Staff Badge, Login ID or Password");
-    }
-    throw new BadRequestError(err.message || "Failed to authenticate staff with central server");
+    requireConnectivityFailure(err);
+    throw new AppError(err.response?.data?.MESSAGE || "Connect to CMS to sign in.", err.response?.status || 503);
   }
 };
 
@@ -85,11 +98,12 @@ export const resolveServingBooking = async (
       };
     }
   } catch (err) {
+    requireConnectivityFailure(err);
     logger.warn({ err: err.message }, "Central resolve timed out or failed; falling back to SQLite");
   }
 
   // 2. Offline Fallback: Local SQLite cached_today_bookings
-  const header = ServingRepository.findTodayBookingByIdentifier(cleanId);
+  const header = ServingRepository.findTodayBookingByIdentifier(cleanId, effectiveCanteenId, daySlotId);
   if (!header) {
     throw new NotFoundError(
       `No active booking found for "${cleanId}" in today's local canteen manifest.`
@@ -122,7 +136,7 @@ export const resolveServingBooking = async (
 /**
  * 3. Mark Booking as Served (Online-First with Outbox fallback)
  */
-export const serveBooking = async (bookingId, kioskId, staffToken, staffUserId) => {
+export const serveBooking = async (bookingId, kioskId, staffToken, staffUserId, selection = {}) => {
   const cleanBookId = Number(bookingId);
   const effectiveKioskId = kioskId ? Number(kioskId) : Number(env.KIOSK_ID || 1);
 
@@ -145,21 +159,11 @@ export const serveBooking = async (bookingId, kioskId, staffToken, staffUserId) 
       isLiveOnline: true,
     };
   } catch (err) {
+    requireConnectivityFailure(err);
     logger.warn({ err: err.message }, "Central serve failed; queuing to offline serving outbox");
 
     // 2. Offline Fallback
-    const eventUuid = crypto.randomUUID();
-
-    // Mark served locally to prevent duplicate collection
-    ServingRepository.markBookingServedLocally(cleanBookId, staffUserId || 1);
-
-    // Queue in outbox_serving_events
-    ServingRepository.queueServingOutboxEvent(eventUuid, {
-      bookingId: cleanBookId,
-      kioskId: effectiveKioskId,
-      servedBy: staffUserId || 1,
-      servedOn: new Date().toISOString(),
-    });
+    ServingRepository.saveOfflineServe(cleanBookId, effectiveKioskId, staffUserId, selection);
 
     return {
       bookId: cleanBookId,
@@ -195,37 +199,12 @@ export const cancelCounterBooking = async (bookingId, cancelReason, staffToken, 
       message: res.data?.MESSAGE || "Booking cancelled and refunded successfully",
     };
   } catch (err) {
-    // If central explicitly rejected with 4xx business error (e.g., already served), propagate it
-    const statusCode = err.response?.status;
-    if (statusCode && statusCode >= 400 && statusCode < 500) {
-      const msg = err.response?.data?.MESSAGE || err.response?.data?.message || "Failed to cancel booking";
-      throw new BadRequestError(msg);
-    }
+    requireConnectivityFailure(err);
 
     logger.warn({ err: err.message, bookingId: cleanBookId }, "Central counter cancel failed or offline; falling back to SQLite Outbox");
 
     // Offline Fallback: Mark cancelled and refund wallet locally in SQLite
-    const localBooking = ServingRepository.cancelAndRefundTodayBookingLocally(cleanBookId);
-    if (!localBooking) {
-      throw new NotFoundError(`Booking #${cleanBookId} was not found in today's local manifest to cancel offline.`);
-    }
-    if (localBooking.alreadyServed) {
-      throw new BadRequestError("Cannot cancel an order that has already been served.");
-    }
-    if (localBooking.alreadyCancelled) {
-      throw new BadRequestError("This order has already been cancelled.");
-    }
-
-    // Enqueue cancel event into outbox_serving_events for uplink sync
-    const eventUuid = crypto.randomUUID();
-    ServingRepository.queueCancelOutboxEvent(eventUuid, {
-      bookingId: cleanBookId,
-      customerId: localBooking.customer_id,
-      cancelledBy: staffUserId || 1,
-      cancelReason: reason,
-      kioskCode: env.KIOSK_CODE,
-      timestamp: new Date().toISOString(),
-    });
+    ServingRepository.saveOfflineCancellation(cleanBookId, staffUserId, reason, env.KIOSK_CODE);
 
     return {
       bookingId: cleanBookId,
@@ -257,8 +236,10 @@ export const lookupWalkinCustomer = async (queryStr, staffToken) => {
         timeout: 2000,
       });
       customer = empRes.data?.DATA || empRes.data;
-    } catch {
-      // Ignore and try visitor lookup
+    } catch (err) {
+      if (err.response?.status !== 404) {
+        requireConnectivityFailure(err);
+      }
     }
 
     if (!customer) {
@@ -269,8 +250,8 @@ export const lookupWalkinCustomer = async (queryStr, staffToken) => {
           timeout: 2000,
         });
         customer = visRes.data?.DATA || visRes.data;
-      } catch {
-        // Ignore
+      } catch (err) {
+        requireConnectivityFailure(err);
       }
     }
 
@@ -290,6 +271,7 @@ export const lookupWalkinCustomer = async (queryStr, staffToken) => {
       }
     }
   } catch (err) {
+    requireConnectivityFailure(err);
     logger.warn({ err: err.message }, "Central walkin customer lookup failed; falling back to local SQLite");
   }
 
@@ -337,10 +319,11 @@ export const getWalkinMenu = async (canteenId, ctypeCode = "PRM", staffToken) =>
       isSpecial: Boolean(it.ISSPECIAL || it.isSpecial),
     }));
   } catch (err) {
+    requireConnectivityFailure(err);
     logger.warn({ err: err.message }, "Central walkin menu failed; falling back to local SQLite");
 
     // Local fallback from cached_menu_items
-    const rows = ServingRepository.getWalkinSlotMenuItems();
+    const rows = ServingRepository.getWalkinSlotMenuItems(effectiveCanteenId, ctypeCode);
 
     return rows.map((it) => ({
       dayMenuId: it.day_menu_id,
@@ -349,7 +332,7 @@ export const getWalkinMenu = async (canteenId, ctypeCode = "PRM", staffToken) =>
       serviceName: it.service_name,
       menuItemId: it.menu_item_id,
       itemName: it.item_name,
-      price: ctypeCode === "PRM" ? 0.0 : Number(it.rate || 0),
+      price: Number(it.price),
       isBase: Boolean(it.is_base),
       isSpecial: Boolean(it.is_special),
     }));
@@ -368,11 +351,12 @@ export const serveWalkinOrder = async (payload, staffToken, staffUserId) => {
 
   const effectiveCanteenId = canteenId ? Number(canteenId) : Number(env.CANTEEN_ID || 1);
 
-  // 1. Direct Central Call
+  const eventUuid = crypto.randomUUID();
   try {
     const res = await centralClient.post(
       "/walkin/serve",
       {
+        offlineUuid: eventUuid,
         customerId: Number(customerId),
         canteenId: effectiveCanteenId,
         serviceId: Number(serviceId),
@@ -392,13 +376,13 @@ export const serveWalkinOrder = async (payload, staffToken, staffUserId) => {
       isLiveOnline: true,
     };
   } catch (err) {
+    requireConnectivityFailure(err);
     logger.warn({ err: err.message }, "Central walkin serve failed; saving to local outbox");
 
     // 2. Offline Fallback
-    const eventUuid = crypto.randomUUID();
     const offlineBookNo = `WI-OFF-${Date.now().toString().slice(-4)}`;
 
-    ServingRepository.queueWalkinOutboxEvent(eventUuid, {
+    ServingRepository.saveOfflineWalkin(eventUuid, {
       offlineUuid: eventUuid,
       customerId: Number(customerId),
       canteenId: effectiveCanteenId,

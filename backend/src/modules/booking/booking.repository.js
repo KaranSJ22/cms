@@ -1,18 +1,23 @@
-import { callSP } from "../../db/connection.js";
+import { callSP, withConnection } from "../../db/connection.js";
 
 /**
- * Fetches a single booking header and line items via `CMSGETBOOK`.
+ * Fetches a single booking header and line items via `CMSGETBOOK` and `CMSGETBOOKITEMS`.
  *
  * @param {number|string} bookingId - Booking ID
- * @returns {Promise<{HEADER: object|null, ITEMS: Array<object>}>} `allSets[0][0]` is the booking header and `allSets[1]` is the list of booking items
+ * @returns {Promise<{HEADER: object|null, ITEMS: Array<object>}>} Booking header and item list
  */
-export const getBooking = async (bookingId) => {
-  const { allSets } = await callSP("CMSGETBOOK", [bookingId]);
-  return {
-    HEADER: allSets[0]?.[0] || null,
-    ITEMS: allSets[1] || [],
-  };
-};
+export const getBooking = async (bookingId) =>
+  withConnection(async (conn) => {
+    const { firstRow: header } = await conn.callSP("CMSGETBOOK", [bookingId]);
+    if (!header) {
+      return { HEADER: null, ITEMS: [] };
+    }
+    const { firstSet: items } = await conn.callSP("CMSGETBOOKITEMS", [bookingId]);
+    return {
+      HEADER: header,
+      ITEMS: items || [],
+    };
+  });
 
 /**
  * Fetches kitchen preparation item totals for a day slot via `CMSLISTKITCHENPREP`.
@@ -310,57 +315,61 @@ export const resolveBookingByIdentifier = async (
   serviceId = null,
   kioskId = null,
   daySlotId = null
-) => {
-  const trimmed = (identifier || "").trim();
-  const { allSets } = await callSP("CMSKIOSKRESOLVEBOOKING", [
-    trimmed,
-    canteenId ? Number(canteenId) : null,
-    kioskId ? Number(kioskId) : null,
-    daySlotId ? Number(daySlotId) : null,
-  ]);
+) =>
+  withConnection(async (conn) => {
+    const trimmed = (identifier || "").trim();
+    const { firstRow: header } = await conn.callSP("CMSKIOSKRESOLVEBOOKING", [
+      trimmed,
+      canteenId ? Number(canteenId) : null,
+      kioskId ? Number(kioskId) : null,
+      daySlotId ? Number(daySlotId) : null,
+    ]);
 
-  if (!allSets || allSets.length < 2 || !allSets[0] || allSets[0].length === 0) {
-    return null;
-  }
+    if (!header) {
+      return null;
+    }
 
-  return {
-    HEADER: allSets[0][0],
-    ITEMS: allSets[1] || [],
-  };
-};
+    const { firstSet: items } = await conn.callSP("CMSKSKBOOKITEMS", [header.BOOKID]);
+    return {
+      HEADER: header,
+      ITEMS: items || [],
+    };
+  });
 
 /**
- * Finds an active confirmed pre-booking header and items in a meal slot context via `CMSGETACTIVEBOOKINGCTX`.
+ * Finds an active confirmed pre-booking header and items in a meal slot context via `CMSGETACTIVEBOOKINGCTX` and `CMSGETCTXITEMS`.
  *
  * @param {object} params - Lookup context
  * @param {number} params.customerId - Customer ID
  * @param {number|null} [params.canteenId=null] - Optional canteen ID
  * @param {number} params.serviceId - Service ID
  * @param {string} params.serviceDate - Service date (`YYYY-MM-DD`)
- * @returns {Promise<{HEADER: object, ITEMS: Array<object>}|null>} `allSets[0][0]` is the active booking header and `allSets[1]` is its items, or `null` if none exists
+ * @returns {Promise<{HEADER: object, ITEMS: Array<object>}|null>} Active booking header and items, or `null` if none exists
  */
 export const getActiveBookingContext = async ({
   customerId,
   canteenId = null,
   serviceId,
   serviceDate,
-}) => {
-  const { allSets } = await callSP("CMSGETACTIVEBOOKINGCTX", [
-    Number(customerId),
-    canteenId ? Number(canteenId) : null,
-    Number(serviceId),
-    serviceDate,
-  ]);
+}) =>
+  withConnection(async (conn) => {
+    const { firstRow: header } = await conn.callSP("CMSGETACTIVEBOOKINGCTX", [
+      Number(customerId),
+      canteenId ? Number(canteenId) : null,
+      Number(serviceId),
+      serviceDate,
+    ]);
 
-  if (!allSets || !allSets[0] || allSets[0].length === 0) {
-    return null;
-  }
+    if (!header) {
+      return null;
+    }
 
-  return {
-    HEADER: allSets[0][0],
-    ITEMS: allSets[1] || [],
-  };
-};
+    const { firstSet: items } = await conn.callSP("CMSGETCTXITEMS", [header.BOOKID]);
+    return {
+      HEADER: header,
+      ITEMS: items || [],
+    };
+  });
 
 /**
  * Atomically adds an item to an active booking with price check, capacity check, and wallet settlement via `CMSADDBOOKINGITEM`.
@@ -550,20 +559,25 @@ export const getBookingPrintReport = async ({
   fromDate,
   toDate,
   statusCodes = "CRT",
-}) => {
-  const { allSets } = await callSP("CMSPRINTBOOKINGREPORT", [
-    Number(canteenId),
-    serviceId ? Number(serviceId) : null,
-    fromDate,
-    toDate,
-    statusCodes || "CRT",
-  ]);
-
-  return {
-    meta: allSets[0]?.[0] || null,
-    rows: allSets[1] || [],
-  };
-};
+}) =>
+  withConnection(async (conn) => {
+    const args = [
+      Number(canteenId),
+      serviceId ? Number(serviceId) : null,
+      fromDate,
+      toDate,
+      statusCodes || "CRT",
+    ];
+    const { firstRow: meta } = await conn.callSP("CMSPRINTBOOKINGREPORT", args);
+    if (!meta) {
+      return { meta: null, rows: [] };
+    }
+    const { firstSet: rows } = await conn.callSP("CMSPRTBKROWS", args);
+    return {
+      meta,
+      rows: rows || [],
+    };
+  });
 
 /**
  * Fetches today's meal slots for a canteen via `CMSLISTTODAYMEALSLOTS`.

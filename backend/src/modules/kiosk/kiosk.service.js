@@ -277,7 +277,10 @@ export const bookNextDay = async (data, kiosk = null) => {
 
   // Resolve user id from customer record
   const customerRow = await getCustomerUser(data.CUSTOMERID);
-  const userId = customerRow?.USERID || 1; // Fallback to system admin if customer has no user account
+  const userId = customerRow?.USERID || data.STAFFUSERID || kiosk?.staffUserId || null;
+  if (!userId) {
+    throw new BadRequestError("Customer account is not linked to a user for self-service booking");
+  }
 
   const remarks = offlineUuid
     ? `KIOSK_ONLINE [${kioskCode}:${offlineUuid}]`
@@ -528,7 +531,7 @@ export const getTodaySlots = async (canteenId) => {
  * @param {string|null} [since=null] - Optional ISO timestamp for conditional 304 check.
  * @returns {Promise<Object>} Bootstrap payload or `{ notModified: true, lastModified }` when unchanged.
  */
-export const getBootstrapPackage = async (canteenId = 1, since = null) => {
+export const getBootstrapPackage = async (canteenId = 1) => {
   const effectiveCanteenId = Number(canteenId) || 1;
   const today = getTodayIST();
 
@@ -540,22 +543,7 @@ export const getBootstrapPackage = async (canteenId = 1, since = null) => {
     ? lastChangeDate.toISOString() 
     : new Date().toISOString();
 
-  // If client provided 'since' from the same IST day and master data has not changed since then, return 304 Not Modified
-  if (since && lastChangeDate && !isNaN(lastChangeDate.getTime())) {
-    const sinceDate = new Date(since);
-    const todayMidnightUtcMs = new Date(`${today}T00:00:00+05:30`).getTime();
-    if (
-      !isNaN(sinceDate.getTime()) &&
-      sinceDate.getTime() >= todayMidnightUtcMs &&
-      lastChangeDate.getTime() <= sinceDate.getTime()
-    ) {
-      return {
-        notModified: true,
-        lastModified: lastModifiedIso,
-      };
-    }
-  }
-
+  // Wallet and eligibility changes are not all represented by the master timestamp.
   return {
     notModified: false,
     lastModified: lastModifiedIso,
@@ -605,11 +593,12 @@ export const syncOfflineBatch = async ({ kioskCode, batchId, items = [] }, kiosk
 
       // Secondary check: check if already booked for this customer + service + date
       if (!existingBooking) {
-        existingBooking = await KioskRepository.checkBookingExists({
+        const competing = await KioskRepository.checkBookingExists({
           customerId,
           serviceId,
           serviceDate: toMySQLDate(servDate),
         });
+        if (competing) throw new BadRequestError("Another booking exists for this service.");
       }
 
       if (existingBooking) {
@@ -744,7 +733,7 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
               dayMenuId: Number(i.dayMenuId),
               qty: Number(i.qty || 1),
             })),
-            remarks: `OFFLINE_WALKIN [${kioskCode || "K1"}:${targetUuid}]`,
+            offlineUuid: targetUuid,
           },
           effectiveUserId
         );
@@ -752,7 +741,7 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
         results.push({
           eventUuid,
           status: "SYNCED",
-          bookId: result.bookId,
+          bookId: result.bookingId,
           bookNo: result.bookNo,
           message: "Walk-in serving synchronized successfully",
         });

@@ -9,7 +9,7 @@ describe("Day Menu Module: Security & RBAC Guards", () => {
 
   beforeAll(async () => {
     const [slots] = await pool.query(
-      "SELECT DAYSLOTID FROM CMS_DAYSLOT ORDER BY DAYSLOTID ASC LIMIT 1"
+      "SELECT DAYSLOTID FROM CMS_DAYSLOT ORDER BY DAYSLOTID ASC"
     );
     if (slots.length > 0) {
       sharedSlotId = slots[0].DAYSLOTID;
@@ -123,7 +123,7 @@ describe("Day Menu Module: Input Validation", () => {
 
   beforeAll(async () => {
     const [slots] = await pool.query(
-      "SELECT DAYSLOTID FROM CMS_DAYSLOT ORDER BY DAYSLOTID ASC LIMIT 1"
+      "SELECT DAYSLOTID FROM CMS_DAYSLOT ORDER BY DAYSLOTID ASC"
     );
     if (slots.length > 0) {
       sharedSlotId = slots[0].DAYSLOTID;
@@ -187,6 +187,7 @@ describe("Day Menu Module: Input Validation", () => {
 
 describe("Day Menu Module: Dynamic Lifecycle & Multi-Customer-Type Published Pricing", () => {
   let managerAuth;
+  let assistantAuth;
   let permAuth;
   let contAuth;
   let oceAuth;
@@ -203,6 +204,7 @@ describe("Day Menu Module: Dynamic Lifecycle & Multi-Customer-Type Published Pri
 
   beforeAll(async () => {
     managerAuth = await getAuthHeader("mgr1");
+    assistantAuth = await getAuthHeader("asst1");
     permAuth = await getAuthHeader("perm1"); // PRM
     contAuth = await getAuthHeader("cont1"); // CNT
     oceAuth = await getAuthHeader("oce1");   // OCE
@@ -303,7 +305,7 @@ describe("Day Menu Module: Dynamic Lifecycle & Multi-Customer-Type Published Pri
   it("should allow submitting the day menu for manager approval with HTTP 200", async () => {
     const res = await request(app)
       .post(`/api/day-menus/slots/${testDaySlotId}/submit`)
-      .set(managerAuth);
+      .set(assistantAuth);
 
     expect(res.status).toBe(200);
     expect(res.body.SUCCESS).toBe(true);
@@ -351,7 +353,7 @@ describe("Day Menu Module: Dynamic Lifecycle & Multi-Customer-Type Published Pri
     // 1. Re-submit menu (transitions from REJ to PEN)
     const submitRes = await request(app)
       .post(`/api/day-menus/slots/${testDaySlotId}/submit`)
-      .set(managerAuth);
+      .set(assistantAuth);
     expect(submitRes.status).toBe(200);
 
     // 2. Approve menu (transitions from PEN to APR)
