@@ -666,7 +666,7 @@ Configuration is managed centrally in `src/config/env.js`, sourced from environm
 | `DB_SSL` | `false` | Enables SSL/TLS for database connections when set to `"true"`. |
 | `DB_CONNECTION_LIMIT` | `25` | Maximum concurrent connections in the `mysql2` pool. |
 | `JWT_SECRET` | `cms_default_jwt_secret_key_...` | Cryptographic secret key used to sign and verify session JWTs. |
-| `JWT_EXPIRES_IN`| `8h` | Lifetime of issued JWT tokens (e.g. `8h`, `1d`). |
+| `JWT_EXPIRES_IN`| `5m` | Lifetime of issued JWT tokens (e.g. `5m` in production). |
 | `SSO_SECRET_KEY` | Required for SSO | Shared 16-byte AES key for decrypting SSO tokens. See the [local mock setup](../../backend/mock-sso/README.md). |
 
 ---

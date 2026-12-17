@@ -16,7 +16,7 @@
 
 ## 2. Authentication, Headers & Rate Limiting
 
-- **Bearer JWT:** Protected routes require `Authorization: Bearer <token>` (verified by `authenticate` in `src/middlewares/auth.middleware.js`). Tokens are signed with `env.JWT_SECRET` (default expiry `8h` in Docker / `1d` in `backend/.env.example`).
+- **Bearer JWT:** Protected routes require `Authorization: Bearer <token>` (verified by `authenticate` in `src/middlewares/auth.middleware.js`). Tokens are signed with `env.JWT_SECRET` (default expiry `5m`).
 - **Role Guards (`src/middlewares/role.middleware.js`):**
   - `SYSADM`: System-level administrator (`SYSTEMROLES` contains `SYSADM`, or root `USERID === 1` / `LOGINID === 'admin'`).
   - `CNTMGR`, `CNTAST`, `CNTSTF`: Canteen-scoped operational roles (`CANTEENROLES`), checked either across any assigned canteen (`authorizeAnyCanteenRole`) or against a resolved resource canteen (`authorizeCanteenRoles`).

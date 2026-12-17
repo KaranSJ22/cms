@@ -51,7 +51,7 @@ const generateLoginResponse = (user, CONSUMERROLES, CANTEENROLES) => {
     tokenPayload,
     env.JWT_SECRET,
     {
-      expiresIn: env.JWT_EXPIRES_IN || "15m",
+      expiresIn: env.JWT_EXPIRES_IN || "5m",
     }
   );
 

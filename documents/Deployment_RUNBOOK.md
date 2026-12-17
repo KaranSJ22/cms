@@ -61,7 +61,7 @@ All three files below have **one `USE cowaa` statement at the very top**. Change
    - `PORT=8080`
    - `FRONTEND_URL=https://<intranet-domain>`
    - `DB_DIALECT=sybase`, `DB_HOST=<sybase_host>`, `DB_SERVER=<sybase_server>`, `DB_PORT=5000`, `DB_NAME=cowaa`, `DB_USER=<db_user>`, `DB_PASSWORD=<db_pwd>`
-   - `JWT_SECRET=<strong_random_secret>`, `JWT_EXPIRES_IN=8h`
+   - `JWT_SECRET=<strong_random_secret>`, `JWT_EXPIRES_IN=5m`
    - `SSO_SECRET_KEY=<16_byte_key_shared_with_your_SSO_server>`
    - `DEFAULT_TEMP_PASSWORD=<initial_temp_password_for_contractors_and_visitors>`
    - `NOSHOW_SWEEP_ENABLED=true`, `NOSHOW_SWEEP_TIME_IST=00:15`, `NOSHOW_SWEEP_USER_ID=1`
