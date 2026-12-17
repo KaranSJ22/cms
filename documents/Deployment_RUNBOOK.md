@@ -1,5 +1,6 @@
 # CMS Production Deployment Guide (3-Phase Setup)
 
+0. **Phase 0 — Repo Clone** git clone -b migration https://github.com/KaranSJ22/cms.git 
 1. **Phase 1 — Database** (2 master SQL files + 1 minimal seed file)
 2. **Phase 2 — Backend** (Node.js + PM2 + Sybase ODBC)
 3. **Phase 3 — Frontend & Onboarding** (React build + Nginx + SSO / Admin setup)
@@ -24,7 +25,7 @@ npm ci
 
 ## Phase 1 — Database Setup (Sybase ASE 16)
 
-All three files below have **one `USE cowaa` statement at the very top**. Change `cowaa` on that first `USE` line if your database name differs (note that `CMS_VEMP` reads HR tables `cowaa.VIAD_EMPLOYEE` and `cowaa.TBAD_EMPPHONENUMBER`).
+All three files below have **one `USE cowaa` statement at the very top**. Change `cowaa` on that first `USE` line if database name differs (note that `CMS_VEMP` reads tables `cowaa.VIAD_EMPLOYEE` and `cowaa.TBAD_EMPPHONENUMBER`).
 
 1. **Create all schemas, triggers, and `CMS_VEMP` view:**
    ```bash
@@ -34,7 +35,7 @@ All three files below have **one `USE cowaa` statement at the very top**. Change
    ```bash
    isql -U <db_user> -P "<db_pwd>" -S <sybase_server> -w 1000 -i database_sybase/procedures/RUN_ALL_PROCEDURES.sql
    ```
-3. **Generate a `bcrypt` hash for your `SYSADM` (`admin`) password and inject it into the minimal seed file:**
+3. **Generate a `bcrypt` hash for  `SYSADM` (`admin`) password and inject it into the minimal seed file:**
    ```bash
    cd backend
    HASH=$(node --input-type=module -e "import bcrypt from 'bcrypt'; console.log(await bcrypt.hash('YourStrongAdminPassword', 10));")
@@ -64,7 +65,7 @@ All three files below have **one `USE cowaa` statement at the very top**. Change
    - `SSO_SECRET_KEY=<16_byte_key_shared_with_your_SSO_server>`
    - `DEFAULT_TEMP_PASSWORD=<initial_temp_password_for_contractors_and_visitors>`
    - `NOSHOW_SWEEP_ENABLED=true`, `NOSHOW_SWEEP_TIME_IST=00:15`, `NOSHOW_SWEEP_USER_ID=1`
-   - *(If your `.env` is encrypted on disk, decrypt it into memory and pass those environment variables to PM2.)*
+   - *(If  `.env` is encrypted on disk, decrypt it into memory and pass those environment variables to PM2.)*
 2. Start the backend with PM2 using `backend/ecosystem.config.cjs`:
    ```bash
    cd backend
@@ -104,10 +105,10 @@ All three files below have **one `USE cowaa` statement at the very top**. Change
 ## Post-Setup Flow (SSO, Admin & Staff)
 
 1. **`SYSADM` initial setup**: Log in at `/login` using `admin` and the password you hashed in Phase 1, then:
-   - Register active **Canteen(s)** under your Center (**Canteen Facilities**).
+   - Register active **Canteen(s)** under  Center (**Canteen Facilities**).
    - Create meal services, menu catalog items, and price bands.
    - Manually create & assign **Manager (`CNTMGR`)**, **Assistant (`CNTAST`)**, and **Staff (`CNTSTF`)** roles for each canteen.
    - Add **Contract Employees** (they are forced to change their initial password on first login).
 2. **Permanent Employees (SSO)**:
-   - Configure your existing SSO application to redirect authenticated employees to `https://<intranet-domain>/sso/callback?token=<encrypted_token>` (encrypted with the shared `SSO_SECRET_KEY`).
+   - Configure  existing SSO application to redirect authenticated employees to `https://<intranet-domain>/sso/callback?token=<encrypted_token>` (encrypted with the shared `SSO_SECRET_KEY`).
    - On first login, the employee selects their default canteen and CMS creates their `CMS_USER`, `CMS_CUSTOMER`, and `CMS_PERMEMP` rows in **one database transaction**.
