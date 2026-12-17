@@ -37,6 +37,7 @@ export default function RechargeForm({
             <input
               type="number"
               min="100"
+              max="9999999999.99"
               step="1"
               value={topupAmount}
               onChange={(e) => setTopupAmount(e.target.value)}
@@ -64,6 +65,7 @@ export default function RechargeForm({
             </label>
             <input
               type="text"
+              maxLength={80}
               value={topupRefNo}
               onChange={(e) => setTopupRefNo(e.target.value)}
               placeholder="e.g. REC-9921"
@@ -78,6 +80,7 @@ export default function RechargeForm({
           </label>
           <input
             type="text"
+            maxLength={500}
             value={topupRemarks}
             onChange={(e) => setTopupRemarks(e.target.value)}
             placeholder="Cash received at counter"

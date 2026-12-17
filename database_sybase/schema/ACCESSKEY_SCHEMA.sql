@@ -9,7 +9,7 @@
    - UNIQUE index on KEYVALUE enforces one token per card.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_ACCKEY') IS NOT NULL

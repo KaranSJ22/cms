@@ -207,20 +207,26 @@ export default function KioskDevicesPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (!formData.DEVICECODE.trim()) {
-      setFormError('Terminal Device Code is required.');
+    if (formData.DEVICECODE.trim().length < 3) {
+      setFormError('Terminal Device Code must be at least 3 characters.');
       return;
     }
-    if (!formData.DEVICENAME.trim()) {
-      setFormError('Terminal Device Name is required.');
+    if (formData.DEVICENAME.trim().length < 2) {
+      setFormError('Terminal Device Name must be at least 2 characters.');
       return;
     }
     if (!formData.CANTEENID) {
       setFormError('Assigned Canteen is required.');
       return;
     }
-    if (!formData.IPADDRESS.trim()) {
-      setFormError('Static IP Address is required.');
+    const trimmedIp = formData.IPADDRESS.trim();
+    if (trimmedIp.length < 7 || trimmedIp.length > 45) {
+      setFormError('Please enter a valid IPv4/IPv6 address.');
+      return;
+    }
+    const trimmedMac = formData.MACADDRESS.trim();
+    if (trimmedMac && !/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(trimmedMac)) {
+      setFormError('Invalid MAC address format (e.g. AA:BB:CC:11:22:33).');
       return;
     }
 
@@ -628,6 +634,8 @@ export default function KioskDevicesPage() {
                   <input
                     type="text"
                     required
+                    minLength={3}
+                    maxLength={30}
                     value={formData.DEVICECODE}
                     onChange={(e) => setFormData({ ...formData, DEVICECODE: e.target.value.toUpperCase() })}
                     placeholder="e.g. KSK-COUNTER-01"
@@ -644,6 +652,8 @@ export default function KioskDevicesPage() {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={100}
                     value={formData.DEVICENAME}
                     onChange={(e) => setFormData({ ...formData, DEVICENAME: e.target.value })}
                     placeholder="e.g. Main Canteen Counter 1"
@@ -698,6 +708,8 @@ export default function KioskDevicesPage() {
                   <input
                     type="text"
                     required
+                    minLength={7}
+                    maxLength={45}
                     value={formData.IPADDRESS}
                     onChange={(e) => setFormData({ ...formData, IPADDRESS: e.target.value })}
                     placeholder="e.g. 192.168.1.50"
@@ -713,6 +725,8 @@ export default function KioskDevicesPage() {
                   </label>
                   <input
                     type="text"
+                    maxLength={17}
+                    pattern="^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$"
                     value={formData.MACADDRESS}
                     onChange={(e) => setFormData({ ...formData, MACADDRESS: e.target.value })}
                     placeholder="e.g. B8:27:EB:01:23:45"
@@ -729,6 +743,7 @@ export default function KioskDevicesPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={150}
                   value={formData.LOCATION}
                   onChange={(e) => setFormData({ ...formData, LOCATION: e.target.value })}
                   placeholder="e.g. Dining Hall A, Serving Window #2"

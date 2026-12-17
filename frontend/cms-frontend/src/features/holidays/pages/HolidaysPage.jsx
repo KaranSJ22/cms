@@ -13,7 +13,9 @@ import {
 import { holidayApi } from '../api/holidayApi';
 import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
 import { formatDate, formatFullDate } from '../../../utils/date';
+import { usePermissions } from '../../../hooks/usePermissions';
 import PageHeader from '../../../components/common/PageHeader';
+import { DateInput } from '../../../components/ui/DateInput';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -21,6 +23,7 @@ const MONTH_NAMES = [
 ];
 
 export default function HolidaysPage() {
+  const { isAdmin } = usePermissions();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [holidays, setHolidays] = useState([]);
@@ -137,6 +140,7 @@ export default function HolidaysPage() {
 
   // Modal Handlers
   const handleOpenAdd = () => {
+    if (!isAdmin) return;
     setEditingHoliday(null);
     setFormError(null);
     setFormData({
@@ -149,6 +153,7 @@ export default function HolidaysPage() {
   };
 
   const handleOpenEdit = (holiday) => {
+    if (!isAdmin) return;
     setEditingHoliday(holiday);
     setFormError(null);
     setFormData({
@@ -162,10 +167,11 @@ export default function HolidaysPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!isAdmin) return;
     setFormError(null);
 
     if (!formData.PHOLIDAYDATE) {
-      setFormError('Holiday date is required (YYYY-MM-DD).');
+      setFormError('Holiday date is required.');
       return;
     }
     if (!formData.PHOLIDAYNAME.trim()) {
@@ -203,6 +209,7 @@ export default function HolidaysPage() {
   };
 
   const handleDeactivate = async (holiday) => {
+    if (!isAdmin) return;
     const id = holiday.HOLIDAYID || holiday.PHOLIDAYID;
     if (!window.confirm(`Are you sure you want to remove "${holiday.HOLIDAYNAME}" from the holiday calendar?`)) {
       return;
@@ -250,10 +257,12 @@ export default function HolidaysPage() {
               <span className="hidden sm:inline">Refresh</span>
             </button>
 
-            <PrimaryBtn onClick={handleOpenAdd} className="!w-auto">
-              <PlusIcon className="w-4 h-4" />
-              <span>Add Holiday</span>
-            </PrimaryBtn>
+            {isAdmin && (
+              <PrimaryBtn onClick={handleOpenAdd} className="!w-auto">
+                <PlusIcon className="w-4 h-4" />
+                <span>Add Holiday</span>
+              </PrimaryBtn>
+            )}
           </div>
         }
       />
@@ -400,7 +409,9 @@ export default function HolidaysPage() {
               <p className="text-xs text-slate-400 mt-1">
                 {searchQuery || selectedMonth !== 'ALL' || selectedType !== 'ALL'
                   ? 'Try clearing the search query or adjusting your filters.'
-                  : 'Add the first official holiday for this calendar year.'}
+                  : isAdmin
+                  ? 'Add the first official holiday for this calendar year.'
+                  : 'No official holidays have been published for this calendar year.'}
               </p>
             </div>
           ) : (
@@ -413,7 +424,7 @@ export default function HolidaysPage() {
                     <th className="py-3 px-4">Classification</th>
                     <th className="py-3 px-4">Recurrence</th>
                     <th className="py-3 px-4">Canteen Service Impact</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    {isAdmin && <th className="py-3 px-4 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
@@ -477,25 +488,27 @@ export default function HolidaysPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => handleOpenEdit(holiday)}
-                              title="Edit Holiday"
-                              className="p-1.5 text-slate-500 hover:text-blue-900 hover:bg-slate-100 rounded transition-colors"
-                            >
-                              <PencilSquareIcon className="w-4 h-4" />
-                            </button>
+                        {isAdmin && (
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => handleOpenEdit(holiday)}
+                                title="Edit Holiday"
+                                className="p-1.5 text-slate-500 hover:text-blue-900 hover:bg-slate-100 rounded transition-colors"
+                              >
+                                <PencilSquareIcon className="w-4 h-4" />
+                              </button>
 
-                            <button
-                              onClick={() => handleDeactivate(holiday)}
-                              title="Delete Holiday"
-                              className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
+                              <button
+                                onClick={() => handleDeactivate(holiday)}
+                                title="Delete Holiday"
+                                className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -507,7 +520,7 @@ export default function HolidaysPage() {
       </div>
 
       {/* ── Modal: Register / Edit Holiday ── */}
-      {showModal && (
+      {isAdmin && showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 bg-slate-900 border-b border-slate-800 text-white">
@@ -536,8 +549,7 @@ export default function HolidaysPage() {
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider font-grotesk mb-1">
                   Holiday Date *
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   required
                   value={formData.PHOLIDAYDATE}
                   onChange={(e) => setFormData({ ...formData, PHOLIDAYDATE: e.target.value })}
@@ -552,6 +564,7 @@ export default function HolidaysPage() {
                 <input
                   type="text"
                   required
+                  maxLength={100}
                   value={formData.PHOLIDAYNAME}
                   onChange={(e) => setFormData({ ...formData, PHOLIDAYNAME: e.target.value })}
                   placeholder="e.g. Republic Day, Independence Day, Diwali"

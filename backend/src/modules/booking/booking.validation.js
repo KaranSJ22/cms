@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { getTodayIST } from "../../utils/dateTime.js";
+import { calendarDateSchema, tinyintFlagSchema } from "../../utils/validation.js";
+
+const dateSchema = calendarDateSchema("Invalid date format (YYYY-MM-DD)");
 
 export const getKitchenPrepSchema = z.object({
   query: z.object({
@@ -11,7 +14,7 @@ export const getActiveBookingSchema = z.object({
   query: z.object({
     canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
     serviceId: z.coerce.number().int().positive("Service ID must be a positive integer"),
-    serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+    serviceDate: dateSchema,
     customerId: z.coerce.number().int().positive().optional(),
   }),
 });
@@ -21,7 +24,7 @@ export const createBookingSchema = z.object({
     PBOOKTYPECODE: z.enum(["PB", "KS"]),
     PCUSTOMERID: z.number().int().positive(),
     PSERVICEID: z.number().int().positive(),
-    PSERVICEDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+    PSERVICEDATE: dateSchema,
     PITEMSJSON: z
       .array(
         z.object({
@@ -143,12 +146,22 @@ export const noShowBookingSchema = z.object({
   }).optional().default({}),
 });
 
+export const runNoShowSweepSchema = z.object({
+  body: z
+    .object({
+      PSERVICEDATE: dateSchema.optional().nullable(),
+      PSERVICEID: z.number().int().positive("Service ID must be positive").optional().nullable(),
+    })
+    .optional()
+    .default({}),
+});
+
 export const toggleKioskSchema = z.object({
   params: z.object({
     dayMenuId: z.string().regex(/^\d+$/, "Day Menu ID must be a positive integer"),
   }),
   body: z.object({
-    PISKIOSK: z.number().int().min(0).max(1),
+    PISKIOSK: tinyintFlagSchema,
   }),
 });
 
@@ -160,11 +173,16 @@ export const scanRfidSchema = z.object({
 });
 
 export const getWeeklyPublishedMenuSchema = z.object({
-  query: z.object({
-    canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid start date (YYYY-MM-DD)"),
-    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid end date (YYYY-MM-DD)"),
-  }),
+  query: z
+    .object({
+      canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
+      startDate: calendarDateSchema("Invalid start date (YYYY-MM-DD)"),
+      endDate: calendarDateSchema("Invalid end date (YYYY-MM-DD)"),
+    })
+    .refine((q) => q.endDate >= q.startDate, {
+      message: "endDate cannot be before startDate",
+      path: ["endDate"],
+    }),
 });
 
 export const createWeeklyBookingBatchSchema = z.object({
@@ -174,7 +192,7 @@ export const createWeeklyBookingBatchSchema = z.object({
     PBOOKINGSJSON: z
       .array(
         z.object({
-          SERVICEDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+          SERVICEDATE: dateSchema,
           SERVICEID: z.number().int().positive(),
           ITEMS: z
             .array(
@@ -192,19 +210,24 @@ export const createWeeklyBookingBatchSchema = z.object({
 });
 
 export const getBookingPrintReportSchema = z.object({
-  query: z.object({
-    canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
-    serviceId: z.coerce.number().int().positive().optional(),
-    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid fromDate (YYYY-MM-DD)").optional(),
-    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid toDate (YYYY-MM-DD)").optional(),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date (YYYY-MM-DD)").optional(),
-    statusCodes: z
-      .string()
-      .trim()
-      .max(50)
-      .regex(/^(CRT|SRV|NOS)(,(CRT|SRV|NOS))*$/, "Invalid booking status filter")
-      .optional(),
-  }),
+  query: z
+    .object({
+      canteenId: z.coerce.number().int().positive("Canteen ID must be a positive integer"),
+      serviceId: z.coerce.number().int().positive().optional(),
+      fromDate: calendarDateSchema("Invalid fromDate (YYYY-MM-DD)").optional(),
+      toDate: calendarDateSchema("Invalid toDate (YYYY-MM-DD)").optional(),
+      date: dateSchema.optional(),
+      statusCodes: z
+        .string()
+        .trim()
+        .max(50)
+        .regex(/^(CRT|SRV|NOS)(,(CRT|SRV|NOS))*$/, "Invalid booking status filter")
+        .optional(),
+    })
+    .refine((q) => !q.fromDate || !q.toDate || q.toDate >= q.fromDate, {
+      message: "toDate cannot be before fromDate",
+      path: ["toDate"],
+    }),
 });
 
 export const getCounterSlotsSchema = z.object({

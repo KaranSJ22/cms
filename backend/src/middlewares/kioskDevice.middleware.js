@@ -22,10 +22,8 @@ export function clearKioskCache() {
  * @returns {string} Normalized IPv4/IPv6 client address (or empty string if unavailable).
  */
 export function getClientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  let ip = forwarded
-    ? String(forwarded).split(",")[0].trim()
-    : req.ip || req.socket?.remoteAddress || "";
+  // Rely on Express req.ip (governed by app.set("trust proxy", ...)) instead of trusting raw X-Forwarded-For from arbitrary LAN peers
+  let ip = req.ip || req.socket?.remoteAddress || "";
   if (ip.startsWith("::ffff:")) {
     ip = ip.substring(7);
   }

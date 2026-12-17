@@ -1,11 +1,14 @@
 import { z } from "zod";
+import { calendarDateSchema, tinyintFlagSchema } from "../../utils/validation.js";
+
+const holidayDateSchema = calendarDateSchema("Invalid date format (YYYY-MM-DD)");
 
 export const addHolidaySchema = z.object({
   body: z.object({
-    PHOLIDAYDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+    PHOLIDAYDATE: holidayDateSchema,
     PHOLIDAYNAME: z.string().trim().min(1).max(100),
-    PHOLIDAYTYPE: z.string().trim().max(20).default("NATIONAL"),
-    PISRECURRING: z.number().int().min(0).max(1).default(0),
+    PHOLIDAYTYPE: z.string().trim().min(1).max(20).default("NATIONAL"),
+    PISRECURRING: tinyintFlagSchema.default(0),
   }),
 });
 
@@ -14,10 +17,10 @@ export const updateHolidaySchema = z.object({
     id: z.string().regex(/^\d+$/, "Holiday ID must be a positive integer"),
   }),
   body: z.object({
-    PHOLIDAYDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
+    PHOLIDAYDATE: holidayDateSchema,
     PHOLIDAYNAME: z.string().trim().min(1).max(100),
-    PHOLIDAYTYPE: z.string().trim().max(20).default("NATIONAL"),
-    PISRECURRING: z.number().int().min(0).max(1).default(0),
+    PHOLIDAYTYPE: z.string().trim().min(1).max(20).default("NATIONAL"),
+    PISRECURRING: tinyintFlagSchema.default(0),
     PSTATUSCODE: z.enum(["ACT", "DIS"]).default("ACT"),
   }),
 });

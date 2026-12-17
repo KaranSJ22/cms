@@ -21,11 +21,14 @@ export function CustomerForm({ onSubmit, loading, onCancel }) {
       newErrors.USERID = 'User ID must be a valid number';
     }
 
-    if (!formData.DISPNAME || formData.DISPNAME.length < 2 || formData.DISPNAME.length > 120) {
+    const trimmedName = (formData.DISPNAME || '').trim();
+    if (trimmedName.length < 2 || trimmedName.length > 120) {
       newErrors.DISPNAME = 'Display Name must be between 2 and 120 characters';
     }
 
-    // Optional date validation could be added here to ensure VALIDUNTIL > VALIDFROM
+    if (formData.VALIDFROM && formData.VALIDUNTIL && new Date(formData.VALIDUNTIL) < new Date(formData.VALIDFROM)) {
+      newErrors.VALIDUNTIL = 'Valid Until cannot be before Valid From';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -62,6 +65,8 @@ export function CustomerForm({ onSubmit, loading, onCancel }) {
         <FieldLabel>User ID (Optional linked user)</FieldLabel>
         <LightInput 
           type="number"
+          min="1"
+          step="1"
           value={formData.USERID} 
           onChange={(val) => handleChange('USERID', val)} 
           placeholder="e.g. 1" 
@@ -90,6 +95,9 @@ export function CustomerForm({ onSubmit, loading, onCancel }) {
           value={formData.DISPNAME} 
           onChange={(val) => handleChange('DISPNAME', val)} 
           placeholder="Jane Doe or Organization Name" 
+          minLength={2}
+          maxLength={120}
+          required
         />
         {errors.DISPNAME && <ErrMsg>{errors.DISPNAME}</ErrMsg>}
       </div>
@@ -101,11 +109,10 @@ export function CustomerForm({ onSubmit, loading, onCancel }) {
           onChange={(e) => handleChange('STATUS', e.target.value)}
           className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-900 text-[0.82rem] outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 transition-all"
         >
-          <option value="A">Active (A)</option>
-          <option value="D">Deleted (D)</option>
-          <option value="P">Pending (P)</option>
-          <option value="EXP">Expired (EXP)</option>
+          <option value="ACT">Active (ACT)</option>
+          <option value="INACT">Inactive (INACT)</option>
           <option value="BLK">Blocked (BLK)</option>
+          <option value="SUSP">Suspended (SUSP)</option>
         </select>
       </div>
 
@@ -122,9 +129,11 @@ export function CustomerForm({ onSubmit, loading, onCancel }) {
         <FieldLabel>Valid Until (Optional)</FieldLabel>
         <LightInput 
           type="datetime-local"
+          min={formData.VALIDFROM || undefined}
           value={formData.VALIDUNTIL} 
           onChange={(val) => handleChange('VALIDUNTIL', val)} 
         />
+        {errors.VALIDUNTIL && <ErrMsg>{errors.VALIDUNTIL}</ErrMsg>}
       </div>
 
       <div className="flex items-center gap-3 mt-4">

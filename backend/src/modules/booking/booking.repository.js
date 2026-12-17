@@ -278,6 +278,30 @@ export const noShowBooking = async ({
 };
 
 /**
+ * Marks all expired uncollected (`CRT`) bookings on or before `PSERVICEDATE` as no-show via `CMSNOSHOWBOOK`.
+ *
+ * @param {object} params - Batch no-show parameters
+ * @param {string} params.PSERVICEDATE - Cutoff service date (`YYYY-MM-DD` in IST)
+ * @param {number|null} [params.PSERVICEID=null] - Optional service ID filter
+ * @param {number} [params.PCHANGEDBY=1] - Staff/system user ID performing the sweep
+ * @returns {Promise<{ PROCESSED_COUNT: number }>} Processed booking count summary
+ */
+export const runNoShowBatch = async ({
+  PSERVICEDATE,
+  PSERVICEID = null,
+  PCHANGEDBY = 1,
+}) => {
+  const { firstRow } = await callSP("CMSNOSHOWBOOK", [
+    PSERVICEDATE,
+    PSERVICEID,
+    PCHANGEDBY,
+  ]);
+  return {
+    PROCESSED_COUNT: Number(firstRow?.PROCESSED_COUNT ?? 0),
+  };
+};
+
+/**
  * Toggles kiosk availability for a day menu item via `CMSTOGGLEKIOSK`.
  *
  * @param {object} params - Toggle payload

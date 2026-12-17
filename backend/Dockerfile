@@ -18,9 +18,8 @@ RUN npm install -g pm2
 COPY package*.json ./
 RUN npm install --omit=dev --no-audit
 
-# 4. Copy application source, startup scripts, PM2 config, and env template
+# 4. Copy application source, PM2 config, and env template
 COPY src/ ./src/
-COPY scripts/ ./scripts/
 COPY ecosystem.config.cjs ./
 COPY .env.example ./.env
 

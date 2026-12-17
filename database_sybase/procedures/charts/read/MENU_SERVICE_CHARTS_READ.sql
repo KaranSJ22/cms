@@ -3,7 +3,7 @@
    Read-only menu, service and kitchen chart procedures
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSCHARTTOPITEMS') IS NOT NULL DROP PROCEDURE dbo.CMSCHARTTOPITEMS

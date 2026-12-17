@@ -13,7 +13,7 @@
      TMS_TSSTOMER draft).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_USERROLE') IS NOT NULL

@@ -1,8 +1,8 @@
 import {
-  CalendarDaysIcon,
   QueueListIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
+import { DateInput } from "../../../../components/ui/DateInput";
 
 export default function PrepFilterBar({
   selectedDate,
@@ -48,25 +48,13 @@ export default function PrepFilterBar({
           </button>
 
           {/* High-contrast Date Input Capsule */}
-          <div
-            onClick={(e) => {
-              const input = e.currentTarget.querySelector('input[type="date"]');
-              if (
-                input &&
-                typeof input.showPicker === "function" &&
-                e.target !== input
-              ) {
-                input.showPicker();
-              }
-            }}
-            className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-300 rounded-xl shadow-xs cursor-pointer focus-within:ring-2 focus-within:ring-orange-500/30 focus-within:border-orange-500"
-          >
-            <CalendarDaysIcon className="w-4 h-4 text-orange-500 shrink-0 pointer-events-none" />
-            <input
-              type="date"
+          <div className="flex items-center px-3 py-1.5 bg-white border border-slate-300 rounded-xl shadow-xs focus-within:ring-2 focus-within:ring-orange-500/30 focus-within:border-orange-500">
+            <DateInput
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer"
+              wrapperClassName="w-32"
+              iconClassName="text-orange-500"
+              className="w-full bg-transparent text-xs font-bold text-slate-900 outline-none"
             />
           </div>
         </div>

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { DECIMAL_10_2_MAX, calendarDateSchema, calendarDateTimeSchema, tinyintFlagSchema } from "../../utils/validation.js";
+
+const priceSchema = z.coerce.number().min(0, "Amount cannot be negative").max(DECIMAL_10_2_MAX, "Amount exceeds DECIMAL(10,2) limit");
+const dateSchema = calendarDateSchema("Target Date must be in YYYY-MM-DD format");
+const eventDateTimeSchema = calendarDateTimeSchema("Valid event date and time is required");
 
 export const idParamSchema = z.object({
   params: z.object({
@@ -39,44 +44,66 @@ export const updateServiceSchema = z.object({
 });
 
 export const createComboSchema = z.object({
-  body: z.object({
-    OFFSERVID: z.coerce.number().int().positive("Official Service ID is required"),
-    COMBONAME: z.string().trim().min(2, "Combo name must be at least 2 characters").max(100),
-    DESCR: z.string().trim().max(255).optional().nullable(),
-    GROSSPRICE: z.coerce.number().min(0, "Gross price cannot be negative").optional(),
-    HANDLINGCHARGE: z.coerce.number().min(0, "Handling charge cannot be negative").default(0),
-    COMBOPRICE: z.coerce.number().min(0, "Combo price cannot be negative"),
-    ITEMS: z
-      .array(
-        z.object({
-          MENUITEMID: z.coerce.number().int().positive("Valid menu item ID required"),
-          QTY: z.coerce.number().int().min(1, "Quantity must be at least 1").default(1),
-        })
-      )
-      .min(1, "Combo must contain at least one menu item"),
-  }),
+  body: z
+    .object({
+      OFFSERVID: z.coerce.number().int().positive("Official Service ID is required"),
+      COMBONAME: z.string().trim().min(2, "Combo name must be at least 2 characters").max(100),
+      DESCR: z.string().trim().max(255).optional().nullable(),
+      GROSSPRICE: priceSchema.optional(),
+      HANDLINGCHARGE: priceSchema.default(0),
+      COMBOPRICE: priceSchema,
+      ITEMS: z
+        .array(
+          z.object({
+            MENUITEMID: z.coerce.number().int().positive("Valid menu item ID required"),
+            QTY: z.coerce.number().int().min(1, "Quantity must be at least 1").default(1),
+          })
+        )
+        .min(1, "Combo must contain at least one menu item"),
+    })
+    .refine(
+      (data) =>
+        data.GROSSPRICE === undefined ||
+        Math.abs(data.COMBOPRICE - (data.GROSSPRICE + data.HANDLINGCHARGE)) <= 0.01,
+      {
+        message: "COMBOPRICE must equal GROSSPRICE + HANDLINGCHARGE",
+        path: ["COMBOPRICE"],
+      }
+    ),
 });
 
 export const updateComboSchema = z.object({
   params: z.object({
     id: z.coerce.number().int().positive("Invalid Combo ID"),
   }),
-  body: z.object({
-    COMBONAME: z.string().trim().min(2).max(100).optional(),
-    DESCR: z.string().trim().max(255).optional().nullable(),
-    GROSSPRICE: z.coerce.number().min(0).optional(),
-    HANDLINGCHARGE: z.coerce.number().min(0).optional(),
-    COMBOPRICE: z.coerce.number().min(0).optional(),
-    STATUSID: z.coerce.number().int().optional(),
-    ITEMS: z
-      .array(
-        z.object({
-          MENUITEMID: z.coerce.number().int().positive(),
-          QTY: z.coerce.number().int().min(1).default(1),
-        })
-      )
-      .optional(),
-  }),
+  body: z
+    .object({
+      COMBONAME: z.string().trim().min(2).max(100).optional(),
+      DESCR: z.string().trim().max(255).optional().nullable(),
+      GROSSPRICE: priceSchema.optional(),
+      HANDLINGCHARGE: priceSchema.optional(),
+      COMBOPRICE: priceSchema.optional(),
+      STATUSID: z.coerce.number().int().optional(),
+      ITEMS: z
+        .array(
+          z.object({
+            MENUITEMID: z.coerce.number().int().positive(),
+            QTY: z.coerce.number().int().min(1).default(1),
+          })
+        )
+        .optional(),
+    })
+    .refine(
+      (data) =>
+        data.GROSSPRICE === undefined ||
+        data.HANDLINGCHARGE === undefined ||
+        data.COMBOPRICE === undefined ||
+        Math.abs(data.COMBOPRICE - (data.GROSSPRICE + data.HANDLINGCHARGE)) <= 0.01,
+      {
+        message: "COMBOPRICE must equal GROSSPRICE + HANDLINGCHARGE",
+        path: ["COMBOPRICE"],
+      }
+    ),
 });
 
 export const createBookingSchema = z.object({
@@ -86,9 +113,7 @@ export const createBookingSchema = z.object({
     OFFCOMBOID: z.coerce.number().int().positive("Combo selection is required"),
     PURPOSE: z.string().trim().min(3, "Purpose must be at least 3 characters").max(255),
     VENUE: z.string().trim().min(2, "Venue must be at least 2 characters").max(255),
-    EVENTDATETIME: z.string().refine((val) => !isNaN(Date.parse(val)), {
-      message: "Valid event date and time is required",
-    }),
+    EVENTDATETIME: eventDateTimeSchema,
     QUANTITY: z.coerce.number().int().min(1, "Quantity must be at least 1"),
     NOOFPEOPLE: z.coerce.number().int().min(1, "Number of people must be at least 1"),
     APPRLVL: z.enum(["L1", "L2"], {
@@ -106,12 +131,7 @@ export const resubmitBookingSchema = z.object({
     OFFCOMBOID: z.coerce.number().int().positive().optional(),
     PURPOSE: z.string().trim().min(3).max(255).optional(),
     VENUE: z.string().trim().min(2).max(255).optional(),
-    EVENTDATETIME: z
-      .string()
-      .refine((val) => !isNaN(Date.parse(val)), {
-        message: "Valid event date and time is required",
-      })
-      .optional(),
+    EVENTDATETIME: eventDateTimeSchema.optional(),
     QUANTITY: z.coerce.number().int().min(1).optional(),
     NOOFPEOPLE: z.coerce.number().int().min(1).optional(),
     APPRLVL: z.enum(["L1", "L2"]).optional(),
@@ -169,23 +189,28 @@ export const levelMappingSchema = z.object({
     APPRLVL: z.enum(["L1", "L2"], {
       errorMap: () => ({ message: "Classification must be L1 or L2" }),
     }),
-    ISACTIVE: z.coerce.number().int().min(0).max(1).default(1),
+    ISACTIVE: tinyintFlagSchema.default(1),
   }),
 });
 
 export const kitchenConfirmedQuerySchema = z.object({
-  query: z.object({
-    canteenId: z.coerce.number().int().positive("Canteen ID is required"),
-    date: z.string().optional(),
-    fromDate: z.string().optional(),
-    toDate: z.string().optional(),
-  }),
+  query: z
+    .object({
+      canteenId: z.coerce.number().int().positive("Canteen ID is required"),
+      date: dateSchema.optional(),
+      fromDate: dateSchema.optional(),
+      toDate: dateSchema.optional(),
+    })
+    .refine((q) => !q.fromDate || !q.toDate || q.toDate >= q.fromDate, {
+      message: "toDate cannot be before fromDate",
+      path: ["toDate"],
+    }),
 });
 
 export const kitchenPrepSummaryQuerySchema = z.object({
   query: z.object({
     canteenId: z.coerce.number().int().positive("Canteen ID is required"),
-    date: z.string().min(10, "Date (YYYY-MM-DD) is required"),
+    date: dateSchema,
   }),
 });
 
@@ -203,7 +228,7 @@ export const updateFulfillmentSchema = z.object({
 export const updateDishPrepSchema = z.object({
   body: z.object({
     CANTEENID: z.coerce.number().int().positive("Valid Canteen ID is required"),
-    DATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Target Date must be in YYYY-MM-DD format"),
+    DATE: dateSchema,
     MENUITEMID: z.coerce.number().int().positive("Valid Menu Item ID is required"),
     STATUS: z.enum(["PENDING", "COOKING", "READY"], {
       errorMap: () => ({ message: "Status must be PENDING, COOKING, or READY" }),

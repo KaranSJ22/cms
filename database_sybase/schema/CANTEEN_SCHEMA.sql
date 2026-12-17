@@ -9,7 +9,7 @@
      prevents duplicate canteen codes within the same campus.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_CANTEEN') IS NOT NULL

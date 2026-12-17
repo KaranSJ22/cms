@@ -3,12 +3,14 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger, logStream } from "./utils/logger.js";
 import { initDbPool, testDbConnection, closePool } from "./db/connection.js";
+import { startNoShowSweepJob, stopNoShowSweepJob } from "./jobs/noShowSweep.job.js";
 
 const server = app.listen(env.PORT, "0.0.0.0", async () => {
   logger.info(`CMS backend server running on port ${env.PORT}`);
   try {
     await initDbPool();
     await testDbConnection();
+    startNoShowSweepJob();
   } catch (err) {
     logger.warn({ err }, "Initial DB connection verification warning");
   }
@@ -24,6 +26,7 @@ let isShuttingDown = false;
 const gracefulShutdown = async (signal) => {
   if (isShuttingDown) return;
   isShuttingDown = true;
+  stopNoShowSweepJob();
   logger.info(`${signal} received. Initiating graceful shutdown...`);
 
   // Close idle keep-alive connections immediately so server.close doesn't hang

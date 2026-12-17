@@ -372,7 +372,7 @@ export default function OfficialServicesManagerPage() {
         />
       ) : (
         /* VIEW 2: SERVICES & COMBOS OVERVIEW LIST */
-        <div>
+        <div className="space-y-6">
           {/* Top Bar */}
           <PageHeader
             pageKey="official-services"

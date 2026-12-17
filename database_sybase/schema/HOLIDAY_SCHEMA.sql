@@ -11,7 +11,7 @@
    - HOLIDAYTYPE defaults to 'NATIONAL' (no enum CHECK in MySQL).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_HOLIDAY') IS NOT NULL

@@ -1,7 +1,11 @@
 import express from "express";
 
 import { authenticate } from "../../middlewares/auth.middleware.js";
-import { authorizeAnyCanteenRole } from "../../middlewares/role.middleware.js";
+import {
+  authorizeAnyCanteenRole,
+  authorizeCanteenRoles,
+  getResourceCanteenId,
+} from "../../middlewares/role.middleware.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import {
   createDaySlotSchema,
@@ -40,11 +44,14 @@ router.get(
   getDaySlotController
 );
 
+const getCanteenFromDaySlot = async (req) => getResourceCanteenId("DAYSLOT", req.params.id);
+
 router.post(
   "/",
   authenticate,
   authorizeAnyCanteenRole("CNTMGR", "CNTAST"),
   validate(createDaySlotSchema),
+  authorizeCanteenRoles(["CNTMGR", "CNTAST"]),
   createDaySlotController
 );
 
@@ -53,6 +60,7 @@ router.put(
   authenticate,
   authorizeAnyCanteenRole("CNTMGR", "CNTAST"),
   validate(updateDaySlotSchema),
+  authorizeCanteenRoles(["CNTMGR", "CNTAST"], getCanteenFromDaySlot),
   updateDaySlotController
 );
 

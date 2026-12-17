@@ -2,7 +2,7 @@
    MENUTEMPLATE_READ_PROCEDURES.sql — Sybase ASE 16
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSGETMENUTPL') IS NOT NULL DROP PROCEDURE dbo.CMSGETMENUTPL

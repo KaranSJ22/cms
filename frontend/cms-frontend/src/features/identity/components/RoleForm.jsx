@@ -127,6 +127,10 @@ export function RoleForm({
       newErrors.CANTEENIDS = 'Please select at least one canteen for this role';
     }
 
+    if (formData.VALIDFROM && formData.VALIDUNTIL && new Date(formData.VALIDUNTIL) < new Date(formData.VALIDFROM)) {
+      newErrors.VALIDUNTIL = 'Valid Until cannot be before Valid From';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -356,9 +360,11 @@ export function RoleForm({
         <FieldLabel>Valid Until (Optional)</FieldLabel>
         <LightInput
           type="datetime-local"
+          min={formData.VALIDFROM || undefined}
           value={formData.VALIDUNTIL}
           onChange={(val) => handleChange('VALIDUNTIL', val)}
         />
+        {errors.VALIDUNTIL && <ErrMsg>{errors.VALIDUNTIL}</ErrMsg>}
       </div>
 
       <div className="flex items-center gap-3 mt-4">

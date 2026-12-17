@@ -17,6 +17,7 @@ import {
   FireIcon,
 } from "@heroicons/react/24/outline";
 import PageHeader from "../../../components/common/PageHeader";
+import { formatDateTime } from "../../../utils/date";
 
 export default function OfficialBookingsMonitorPage() {
   const navigate = useNavigate();
@@ -214,7 +215,7 @@ export default function OfficialBookingsMonitorPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600 pt-1">
                   <div className="flex items-center gap-1.5">
                     <ClockIcon className="w-4 h-4 text-slate-400" />
-                    <span>{new Date(r.EVENTDATETIME).toLocaleString()}</span>
+                    <span>{formatDateTime(r.EVENTDATETIME)}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <MapPinIcon className="w-4 h-4 text-slate-400" />
@@ -301,6 +302,7 @@ export default function OfficialBookingsMonitorPage() {
                 </label>
                 <textarea
                   rows="3"
+                  maxLength={500}
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="e.g. Kitchen at maximum capacity on this date / Ingredients unavailable"

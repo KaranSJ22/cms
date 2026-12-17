@@ -8,11 +8,11 @@ import { fetchWithdrawals } from "../wallet/api/walletApi";
 import { today } from "../../utils/date";
 import PageHeader from "../../components/common/PageHeader";
 import { ORG_BRANDING } from "../../config/siteContent";
+import { DateInput } from "../../components/ui/DateInput";
 import {
   ArrowPathIcon,
   PrinterIcon,
   ComputerDesktopIcon,
-  CalendarDaysIcon,
   ChevronRightIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
@@ -122,13 +122,13 @@ export default function CanteenDashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             {/* Date Selector */}
             <div className="bg-slate-950 border border-slate-700 px-3 py-1.5 rounded-md flex items-center gap-2 text-xs">
-              <CalendarDaysIcon className="w-4 h-4 text-orange-400" />
               <span className="text-[0.65rem] uppercase font-bold text-slate-400">Date:</span>
-              <input
-                type="date"
+              <DateInput
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+                wrapperClassName="w-28"
+                iconClassName="text-orange-400"
+                className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
               />
             </div>
 

@@ -10,6 +10,7 @@ import { testDbConnection } from "./db/connection.js";
 import { requestLogger } from "./middlewares/requestLogger.middleware.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import { detectKiosk } from "./middlewares/kioskDevice.middleware.js";
+import { ForbiddenError } from "./common/errors/appError.js";
 
 /**
  * Configured Express application instance for the Canteen Management System (CMS) API.
@@ -21,12 +22,11 @@ import { detectKiosk } from "./middlewares/kioskDevice.middleware.js";
  */
 const app = express();
 
-app.set("trust proxy", 1);
+app.set("trust proxy", env.TRUST_PROXY);
 
 app.use(helmet());
 
-const allowedOrigins = [
-  ...((env.FRONTEND_URL || "").split(",").map((o) => o.trim()).filter(Boolean)),
+const DEV_ORIGINS = [
   "http://localhost",
   "http://127.0.0.1",
   "http://localhost:80",
@@ -37,25 +37,31 @@ const allowedOrigins = [
   "http://localhost:5175",
 ];
 
+const LAN_ORIGIN_REGEX =
+  /^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
+
+const configuredOrigins = (env.FRONTEND_URL || "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  ...(env.NODE_ENV !== "production" ? DEV_ORIGINS : []),
+]);
+
+const isOriginAllowed = (origin) =>
+  !origin ||
+  allowedOrigins.has(origin) ||
+  (env.NODE_ENV === "development" && LAN_ORIGIN_REGEX.test(origin));
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-      if (!origin) return callback(null, true);
-
-      // Allow if origin is explicitly in allowed list or is any Vercel domain
-      if (
-        allowedOrigins.includes(origin) ||
-        /\.vercel\.app$/.test(origin) ||
-        (env.NODE_ENV === "development" &&
-          /^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(
-            origin
-          ))
-      ) {
+      if (isOriginAllowed(origin)) {
         return callback(null, true);
       }
-
-      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+      return callback(new ForbiddenError(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true,
     allowedHeaders: [

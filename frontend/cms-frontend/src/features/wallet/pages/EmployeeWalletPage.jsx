@@ -8,6 +8,7 @@ import {
   cancelWithdrawal,
 } from "../api/walletApi";
 import { formatINR } from "../../../utils/formatters";
+import { formatDate } from "../../../utils/date";
 import PageHeader from "../../../components/common/PageHeader";
 
 export default function EmployeeWalletPage() {
@@ -273,7 +274,7 @@ export default function EmployeeWalletPage() {
                         {formatINR(w.AMOUNT || w.WITHDRAWAMT)}
                       </td>
                       <td className="p-3.5 text-slate-500 font-mono">
-                        {w.CREATEDAT || w.REQUESTEDAT ? new Date(w.CREATEDAT || w.REQUESTEDAT).toLocaleDateString() : "—"}
+                        {w.CREATEDAT || w.REQUESTEDAT ? formatDate(w.CREATEDAT || w.REQUESTEDAT) : "—"}
                       </td>
                       <td className="p-3.5">
                         <span
@@ -369,7 +370,7 @@ export default function EmployeeWalletPage() {
                       </td>
                       <td className="p-3.5 font-mono font-bold text-slate-700">{formatINR(tx.BALAFTER)}</td>
                       <td className="p-3.5 text-slate-500 font-mono">
-                        {tx.CREATEDAT ? new Date(tx.CREATEDAT).toLocaleDateString() : "—"}
+                        {tx.CREATEDAT ? formatDate(tx.CREATEDAT) : "—"}
                       </td>
                       <td className="p-3.5 text-slate-600 max-w-xs truncate">{tx.REMARKS || "—"}</td>
                     </tr>
@@ -476,6 +477,7 @@ export default function EmployeeWalletPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={500}
                   value={wdRemarks}
                   onChange={(e) => setWdRemarks(e.target.value)}
                   placeholder="e.g. Resignation settlement, cash refund"

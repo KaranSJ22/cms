@@ -6,7 +6,7 @@
              without violating FK constraints (no TRUNCATE TABLE).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.TMP_SEED_ONE_STATUS') IS NOT NULL

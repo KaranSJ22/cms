@@ -8,6 +8,7 @@ import {
   getCounterCurrentSlot,
 } from "../../booking/api/bookingApi";
 import { canteenService } from "../../canteen/api/canteenService";
+import { formatDate } from "../../../utils/date";
 import {
   STAFF_ROLES,
   isSysAdmin,
@@ -241,7 +242,7 @@ export function useServingTerminal() {
 
     if (isFutureBookingHeader(activeBooking)) {
       setError({
-        message: `Cannot dispense future booking before scheduled service date (${activeBooking.HEADER.SERVICEDATE?.slice(0, 10)}).`,
+        message: `Cannot dispense future booking before scheduled service date (${formatDate(activeBooking.HEADER.SERVICEDATE)}).`,
       });
       return;
     }
@@ -276,7 +277,7 @@ export function useServingTerminal() {
 
     if (isFutureBookingHeader(activeBooking)) {
       setError({
-        message: `Cannot dispense item from future booking before scheduled date (${activeBooking.HEADER.SERVICEDATE?.slice(0, 10)}).`,
+        message: `Cannot dispense item from future booking before scheduled date (${formatDate(activeBooking.HEADER.SERVICEDATE)}).`,
       });
       return;
     }

@@ -111,6 +111,7 @@ export default function ServiceForm({
             <input
               type="text"
               name="SERVCODE"
+              maxLength={20}
               value={formData.SERVCODE}
               onChange={handleChange}
               disabled={isEditMode}
@@ -134,6 +135,7 @@ export default function ServiceForm({
             <input
               type="text"
               name="SERVNAME"
+              maxLength={100}
               value={formData.SERVNAME}
               onChange={handleChange}
               placeholder="e.g., Breakfast"
@@ -220,6 +222,7 @@ export default function ServiceForm({
                 <input
                   type="text"
                   name="CHGREASON"
+                  maxLength={255}
                   value={formData.CHGREASON}
                   onChange={handleChange}
                   placeholder="Reason for modification"

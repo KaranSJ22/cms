@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
 import { menuTemplateApi } from '../api/menuTemplateApi';
 import { getServices } from '../../services/api/servicesApi';
+import { DateInput } from '../../../components/ui/DateInput';
 
 export function BulkGenerateModal({ isOpen, onClose, canteenId, onComplete }) {
   const [serviceId, setServiceId] = useState('');
@@ -26,6 +27,10 @@ export function BulkGenerateModal({ isOpen, onClose, canteenId, onComplete }) {
   const handleGenerate = async () => {
     if (!serviceId || !startDate || !endDate) {
       setError("Please select service, start date, and end date.");
+      return;
+    }
+    if (endDate < startDate) {
+      setError("End date cannot be before start date.");
       return;
     }
     try {
@@ -85,26 +90,23 @@ export function BulkGenerateModal({ isOpen, onClose, canteenId, onComplete }) {
             <label htmlFor="start-date" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
               Start Date
             </label>
-            <input
+            <DateInput
               id="start-date"
-              type="date"
               value={startDate}
-              style={{ colorScheme: 'light' }}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none [color-scheme:light] transition-shadow"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-shadow"
             />
           </div>
           <div>
             <label htmlFor="end-date" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
               End Date
             </label>
-            <input
+            <DateInput
               id="end-date"
-              type="date"
+              min={startDate || undefined}
               value={endDate}
-              style={{ colorScheme: 'light' }}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none [color-scheme:light] transition-shadow"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-shadow"
             />
           </div>
         </div>

@@ -32,6 +32,15 @@ export const getTodayIST = () => {
 };
 
 /**
+ * Returns yesterday's calendar date in IST formatted as `'YYYY-MM-DD'`.
+ *
+ * @returns {string} Yesterday's date in IST (`YYYY-MM-DD`).
+ */
+export const getYesterdayIST = () => {
+  return dayjs().tz(TIMEZONE_IST).subtract(1, "day").format("YYYY-MM-DD");
+};
+
+/**
  * Returns tomorrow's calendar date in IST formatted as `'YYYY-MM-DD'`.
  *
  * @returns {string} Tomorrow's date in IST (`YYYY-MM-DD`).

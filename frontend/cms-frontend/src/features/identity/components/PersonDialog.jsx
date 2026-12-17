@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { localDate } from '../directoryDate'
 import { PrimaryBtn } from '../../../components/ui/Buttons'
+import { DateInput, DateTimeInput } from '../../../components/ui/DateInput'
 import { identityService as service } from '../api/identityService'
 
 const inputStyle = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 bg-white font-normal text-sm text-slate-900 focus:outline-orange-500'
@@ -15,6 +16,7 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
   const [busy, setBusy] = useState(false)
   const permanent = kind === 'PRM'
   const contractor = kind === 'CNT'
+  const visitor = kind === 'VIS'
   const creating = action === 'create'
   const statusOnly = action === 'deactivate' || action === 'reactivate'
   const title = actionLabels[action] + ' ' + nouns[kind]
@@ -26,6 +28,15 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
   function field(name, label, options = {}) {
     const { type = 'text', ...props } = options
     const value = type.startsWith('date') ? localDate(row[name], type === 'datetime-local') : row[name] ?? ''
+    if (type === 'date' || type === 'datetime-local') {
+      const DateComp = type === 'datetime-local' ? DateTimeInput : DateInput
+      return (
+        <label className="block text-sm font-semibold text-slate-700">
+          {label}{props.required && ' *'}
+          <DateComp name={name} defaultValue={value} className={inputStyle} {...props} />
+        </label>
+      )
+    }
     return (
       <label className="block text-sm font-semibold text-slate-700">
         {label}{props.required && ' *'}
@@ -61,12 +72,18 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
     setBusy(true)
     setError('')
     try {
-      if (permanent) await service.preRegister(payload)
-      else if (creating) await (contractor ? service.createContractor : service.createVisitor)(payload)
-      else await update(row.CUSTOMERID, payload)
-      const id = row.EMPLOYEECODE || row.LOGINID || payload.CONTCODE || payload.LOGINID
-      onSaved(id + (creating ? ' created. A password change is required at first login.'
-        : permanent ? ' registered for SSO.' : statusOnly ? ' ' + action + 'd.' : ' updated.'))
+      let savedRecord = null
+      if (permanent) savedRecord = await service.preRegister(payload)
+      else if (creating) savedRecord = await (contractor ? service.createContractor : service.createVisitor)(payload)
+      else savedRecord = await update(row.CUSTOMERID, payload)
+      if (visitor && creating) {
+        const custId = savedRecord?.CUSTOMERID
+        onSaved(`${payload.VISNAME} created${custId != null ? ` (Customer ID: ${custId})` : ''} for kiosk and RFID use.`)
+      } else {
+        const id = row.EMPLOYEECODE || row.CONTCODE || row.LOGINID || payload.CONTCODE || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')
+        onSaved(id + (creating ? ' created. A password change is required at first login.'
+          : permanent ? ' registered for SSO.' : statusOnly ? ' ' + action + 'd.' : ' updated.'))
+      }
     } catch (err) {
       setError(err.response?.data?.MESSAGE || 'Could not save this account. Please retry.')
     } finally {
@@ -81,36 +98,38 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
         <header className="bg-slate-900 px-6 py-5 text-white">
           <h2 className="font-bold text-xl" id="person-title">{title}</h2>
           {!creating && <p className="mt-1 text-sm text-slate-300">
-            {row.EMPLOYEENAME || row.FULLNAME || row.VISNAME} · {row.EMPLOYEECODE || row.LOGINID}
+            {row.EMPLOYEENAME || row.FULLNAME || row.VISNAME} · {row.EMPLOYEECODE || row.CONTCODE || row.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')}
           </p>}
         </header>
         {statusOnly ? (
           <p className="p-6 text-sm">{action === 'deactivate'
-            ? 'Disable future sign-ins for this account? Its history and wallet will be retained.'
+            ? (visitor
+              ? 'Disable kiosk and RFID access for this visitor? Their history and wallet will be retained.'
+              : 'Disable future sign-ins for this account? Its history and wallet will be retained.')
             : 'Enable this account again? Existing validity dates still apply.'}</p>
         ) : (
           <div className="p-6 space-y-4">
-            {creating && <p className="rounded-lg bg-blue-50 text-sm text-blue-900 p-3">CMS assigns the configured temporary password. The user must change it at first login.</p>}
+            {creating && contractor && <p className="rounded-lg bg-blue-50 text-sm text-blue-900 p-3">CMS assigns the configured temporary password. The user must change it at first login.</p>}
+            {creating && visitor && <p className="rounded-lg bg-blue-50 text-sm text-blue-900 p-3">A Customer ID is generated automatically on save. Visitors use the kiosk or an RFID pass and do not receive a login ID or password.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               {creating && contractor && <>
                 {field('CONTCODE', 'Contract code (7 characters)', { required: true, pattern: '[A-Za-z0-9_\\-]{7}', maxLength: 7 })}
                 {field('FULLNAME', 'Full name', { required: true, minLength: 2, maxLength: 120 })}
                 {field('EMAIL', 'Email', { type: 'email', maxLength: 120 })}
-                {field('MOBILENO', 'Mobile', { type: 'tel', minLength: 7, maxLength: 20 })}
+                {field('MOBILENO', 'Mobile', { type: 'tel', minLength: 10, maxLength: 10, pattern: '[6-9][0-9]{9}', placeholder: '10-digit mobile' })}
               </>}
               {contractor && <>
                 {field('VENDORNAME', 'Vendor', { maxLength: 150 })}
                 {field('CONTSTART', 'Contract start', { type: 'date' })}
                 {field('CONTEND', 'Contract end', { type: 'date' })}
               </>}
-              {creating && kind === 'VIS' && <>
-                {field('LOGINID', 'Login ID (3–50 characters)', { required: true, minLength: 3, maxLength: 50, pattern: '[A-Za-z0-9@._\\-]+' })}
+              {creating && visitor && <>
                 {field('VISNAME', 'Visitor name', { required: true, minLength: 2, maxLength: 120 })}
                 {field('VISDATE', 'Visit date', { required: true, type: 'date' })}
               </>}
-              {kind === 'VIS' && <>
+              {visitor && <>
                 {field('VALIDUNTIL', 'Valid until (IST)', { required: true, type: 'datetime-local' })}
-                {field('VISMOBILE', 'Mobile', { type: 'tel', minLength: 7, maxLength: 20 })}
+                {field('VISMOBILE', 'Mobile', { type: 'tel', minLength: 10, maxLength: 10, pattern: '[6-9][0-9]{9}', placeholder: '10-digit mobile' })}
                 {field('VISORG', 'Organization', { maxLength: 150 })}
                 {field('VISPURPOSE', 'Visit purpose', { maxLength: 255 })}
               </>}
@@ -125,7 +144,16 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
             {(creating || permanent) && <details>
               <summary className="cursor-pointer text-sm font-semibold text-blue-800">Optional access key</summary>
               <div className="mt-3 grid sm:grid-cols-2 gap-3">
-                {field('KEYTYPE', 'Key type', { maxLength: 30, placeholder: 'EMPCARD' })}
+                <label className="text-sm font-semibold text-slate-700">Key type
+                  <select name="KEYTYPE" defaultValue="" className={inputStyle}>
+                    <option value="">Select type</option>
+                    <option value="EMPCARD">Employee Card (EMPCARD)</option>
+                    <option value="RFID">RFID Badge (RFID)</option>
+                    <option value="QR">QR Code (QR)</option>
+                    <option value="VISPASS">Visitor Pass (VISPASS)</option>
+                    <option value="TEMPTOKEN">Temporary Token (TEMPTOKEN)</option>
+                  </select>
+                </label>
                 {field('KEYVALUE', 'Key value', { maxLength: 255 })}
                 {contractor && field('EXPIRESAT', 'Key expires (IST)', { type: 'datetime-local' })}
               </div>

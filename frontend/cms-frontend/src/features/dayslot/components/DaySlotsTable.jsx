@@ -1,4 +1,5 @@
 import ServerPagination from '../../../components/common/ServerPagination';
+import { formatDate } from '../../../utils/date';
 
 export default function DaySlotsTable({ daySlots, onEdit, pagination, onPageChange, onPageSizeChange }) {
   if (!daySlots || daySlots.length === 0) {
@@ -8,16 +9,6 @@ export default function DaySlotsTable({ daySlots, onEdit, pagination, onPageChan
       </div>
     );
   }
-
-  const formatDate = (dateString) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-IN", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">

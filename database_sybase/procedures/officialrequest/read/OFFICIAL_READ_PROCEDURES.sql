@@ -19,7 +19,7 @@
      14. CMSOFFGETCOMBOHEADER   — Combo header for validation & RBAC
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 /* ============================================================

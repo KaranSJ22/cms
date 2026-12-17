@@ -4,7 +4,7 @@
    Booking History, Kitchen Summaries, and Payroll Recovery Reports
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 /* ============================================================

@@ -1,4 +1,5 @@
 import { formatINR } from "../../../../utils/formatters";
+import { formatDate } from "../../../../utils/date";
 
 export default function CustomerTxnLedger({
   walletTransactions,
@@ -62,7 +63,7 @@ export default function CustomerTxnLedger({
                     </td>
                     <td className="p-3 text-slate-500 font-mono">
                       {tx.CREATEDAT
-                        ? new Date(tx.CREATEDAT).toLocaleDateString()
+                        ? formatDate(tx.CREATEDAT)
                         : "—"}
                     </td>
                     <td className="p-3 text-slate-500 max-w-xs truncate">

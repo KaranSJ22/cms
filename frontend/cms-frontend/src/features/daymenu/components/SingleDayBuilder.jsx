@@ -265,8 +265,9 @@ export default function SingleDayBuilder({
                       <input
                         type="number"
                         min="1"
+                        step="1"
                         value={state.MAXQTY}
-                        onChange={(e) => updateItemField(item.MENUITEMID, 'MAXQTY', Number(e.target.value))}
+                        onChange={(e) => updateItemField(item.MENUITEMID, 'MAXQTY', Math.max(1, parseInt(e.target.value, 10) || 1))}
                         className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-md outline-none focus:border-blue-500 transition-colors"
                       />
                     </div>
@@ -274,10 +275,11 @@ export default function SingleDayBuilder({
                       <label className="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Avail Qty (Opt)</label>
                       <input
                         type="number"
-                        min="1"
+                        min="0"
+                        step="1"
                         placeholder="Unlimited"
                         value={state.AVAILQTY}
-                        onChange={(e) => updateItemField(item.MENUITEMID, 'AVAILQTY', e.target.value)}
+                        onChange={(e) => updateItemField(item.MENUITEMID, 'AVAILQTY', e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
                         className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-md outline-none focus:border-blue-500 transition-colors"
                       />
                     </div>

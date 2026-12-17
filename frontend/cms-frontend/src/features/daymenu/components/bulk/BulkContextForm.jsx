@@ -1,4 +1,5 @@
-import { getMonday } from '../../../../utils/date';
+import { getMonday, formatDate } from '../../../../utils/date';
+import { DateInput } from '../../../../components/ui/DateInput';
 
 /**
  * Step 1 Context Form: Canteen, Service, Week Start (Monday), and Service Hours
@@ -89,21 +90,19 @@ export default function BulkContextForm({
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                 Week of (Mon – Sun)
               </label>
-              <input
+              <DateInput
                 id="bulk-startdate"
-                type="date"
                 value={startDate}
                 min={getMonday(new Date().toISOString().slice(0, 10))}
-                style={{ colorScheme: 'light' }}
                 onChange={(e) => {
                   const monday = getMonday(e.target.value);
                   onStartDateChange(monday);
                 }}
-                className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 [color-scheme:light]"
+                className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
               />
               {startDate && weekDates.length === 7 && (
                 <span className="block text-[11px] text-blue-600 font-medium mt-1 truncate">
-                  {weekDates[0]} (Mon) → {weekDates[6]} (Sun)
+                  {formatDate(weekDates[0])} (Mon) → {formatDate(weekDates[6])} (Sun)
                 </span>
               )}
             </div>

@@ -1,3 +1,5 @@
+import { DateInput, DateTimeInput } from './DateInput';
+
 /** Generic form field label - high legibility uppercase */
 export function FieldLabel({ children, required }) {
   return (
@@ -26,7 +28,7 @@ export function PreviewItem({ label, value }) {
 /**
  * Login page form field (white-on-dark style)
  */
-export function FormField({ id, label, type, value, onChange, placeholder, autoComplete, required }) {
+export function FormField({ id, label, type, value, onChange, placeholder, autoComplete, required, ...props }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-grotesk text-[0.68rem] font-bold tracking-[0.1em] uppercase text-slate-300">
@@ -41,6 +43,7 @@ export function FormField({ id, label, type, value, onChange, placeholder, autoC
         autoComplete={autoComplete}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
+        {...props}
         className="
           bg-slate-950 border border-slate-700 rounded-md
           px-3.5 py-2 text-white text-[0.85rem] font-inter
@@ -89,7 +92,7 @@ export function PanelField({ label, children, hint, required }) {
 /**
  * Text input styled for dark slide panels
  */
-export function PanelInput({ value, onChange, placeholder, required, maxLength, type = 'text' }) {
+export function PanelInput({ value, onChange, placeholder, required, maxLength, type = 'text', ...props }) {
   return (
     <input
       type={type}
@@ -98,6 +101,7 @@ export function PanelInput({ value, onChange, placeholder, required, maxLength, 
       maxLength={maxLength}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
+      {...props}
       className="cms-input-dark"
     />
   )
@@ -106,13 +110,26 @@ export function PanelInput({ value, onChange, placeholder, required, maxLength, 
 /**
  * Input styled for light/white form panels (Wallet, Bookings filter)
  */
-export function LightInput({ value, onChange, placeholder, type = 'text', className = '' }) {
+export function LightInput({ value, onChange, placeholder, type = 'text', className = '', ...props }) {
+  if (type === 'date' || type === 'datetime-local') {
+    const Comp = type === 'datetime-local' ? DateTimeInput : DateInput;
+    return (
+      <Comp
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        {...props}
+        className={`cms-input-light ${className}`}
+      />
+    );
+  }
   return (
     <input
       type={type}
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
+      {...props}
       className={`cms-input-light ${className}`}
     />
   )

@@ -15,6 +15,7 @@ PASSWORD="${SYBASE_PASSWORD:-}"
 SERVER_NAME="${DSQUERY:-}"
 ISQL_BIN="${ISQL_BIN:-}"
 DRY_RUN=0
+SKIP_SCHEMAS=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -22,6 +23,7 @@ while [[ $# -gt 0 ]]; do
     -P|--password) PASSWORD="$2"; shift 2 ;;
     -S|--server) SERVER_NAME="$2"; shift 2 ;;
     --isql) ISQL_BIN="$2"; shift 2 ;;
+    --skip-schemas) SKIP_SCHEMAS=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
@@ -69,7 +71,6 @@ PROCEDURE_FILES=(
   "procedures/common/write/AUTO_NUMBER_PROCEDURES.sql"
   "procedures/common/write/STATUS_PROCEDURES.sql"
   "procedures/common/write/CUSTOMER_TYPE_PROCEDURES.sql"
-  "procedures/common/write/COMMON_WRITE_PROCEDURES.sql"
   "procedures/common/read/COMMON_READ_PROCEDURES.sql"
   "procedures/identity/write/ROLE_PROCEDURES.sql"
   "procedures/identity/write/USER_PROCEDURES.sql"
@@ -77,7 +78,6 @@ PROCEDURE_FILES=(
   "procedures/identity/write/EMPLOYEE_PROCEDURES.sql"
   "procedures/identity/write/VISITOR_PROCEDURES.sql"
   "procedures/identity/write/ACCESS_KEY_PROCEDURES.sql"
-  "procedures/identity/write/IDENTITY_WRITE_PROCEDURES.sql"
   "procedures/identity/read/IDENTITY_READ_PROCEDURES.sql"
   "procedures/canteen/write/CENTER_PROCEDURES.sql"
   "procedures/canteen/write/CANTEEN_PROCEDURES.sql"
@@ -144,10 +144,14 @@ run_sql() {
   fi
 }
 
-echo "=== PHASE 1: SCHEMAS (${#SCHEMA_FILES[@]} files) ==="
-for f in "${SCHEMA_FILES[@]}"; do
-  run_sql "$f"
-done
+if [[ $SKIP_SCHEMAS -eq 0 ]]; then
+  echo "=== PHASE 1: SCHEMAS (${#SCHEMA_FILES[@]} files) ==="
+  for f in "${SCHEMA_FILES[@]}"; do
+    run_sql "$f"
+  done
+else
+  echo "=== PHASE 1: SCHEMAS (skipped via --skip-schemas) ==="
+fi
 
 echo "=== PHASE 2: STORED PROCEDURES (${#PROCEDURE_FILES[@]} files) ==="
 for f in "${PROCEDURE_FILES[@]}"; do
@@ -162,7 +166,7 @@ if [[ $DRY_RUN -eq 0 ]]; then
   if [[ -n "$SERVER_NAME" ]]; then
     local_args+=(-S "$SERVER_NAME")
   fi
-  printf "USE CMS_DB\nGO\nSELECT COUNT(*) AS proc_count FROM sysobjects WHERE type = 'P'\nGO\n" | "$ISQL_BIN" "${local_args[@]}"
+  printf "USE cowaa\nGO\nSELECT COUNT(*) AS proc_count FROM sysobjects WHERE type = 'P'\nGO\n" | "$ISQL_BIN" "${local_args[@]}"
 fi
 
 echo "Deployment completed successfully."

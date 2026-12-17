@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { DECIMAL_10_2_MAX, calendarDateSchema, tinyintFlagSchema } from "../../utils/validation.js";
 
-const priceSchema = z.coerce.number();
+const dateSchema = calendarDateSchema("Invalid date format");
 
 export const menuIdSchema = z.object({
   params: z
@@ -18,7 +19,7 @@ export const priceReadinessSchema = z.object({
     ,
   query: z
     .object({
-      serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format").optional(),
+      serviceDate: dateSchema.optional(),
     })
     ,
 });
@@ -31,21 +32,18 @@ export const createMenuSchema = z.object({
       ITEMNAME: z.string().trim().min(1).max(100),
       ITEMDESCR: z.string().trim().max(255).nullable().optional(),
       DESCR: z.string().trim().max(255).nullable().optional(),
-      ISSPECIAL: z.coerce.number().int().optional(),
+      ISSPECIAL: tinyintFlagSchema.optional(),
       SERVICEID: z.coerce.number().int().positive().nullable().optional(),
-      OFFSER: z.coerce.number().int().min(0).max(1).default(0).optional(),
-      ISOFFSER: z.coerce.number().int().min(0).max(1).optional(),
+      OFFSER: tinyintFlagSchema.default(0).optional(),
+      ISOFFSER: tinyintFlagSchema.optional(),
       PRICING: z
         .object({
-          EFFFROM: z
-            .string()
-            .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format")
-            .optional(),
+          EFFFROM: dateSchema.optional(),
           PRICES: z
             .array(
               z.object({
-                CTYPECODE: z.string().min(1),
-                PRICE: z.coerce.number().positive("Price must be greater than 0"),
+                CTYPECODE: z.enum(["PRM", "CNT", "VIS", "OCE", "OFF", "OFR"]),
+                PRICE: z.coerce.number().positive("Price must be greater than 0").max(DECIMAL_10_2_MAX, "Price exceeds DECIMAL(10,2) limit"),
               })
             )
             .min(1),
@@ -65,10 +63,10 @@ export const updateMenuSchema = z.object({
       ITEMNAME: z.string().trim().min(1).max(100),
       ITEMDESCR: z.string().trim().max(255).nullable().optional(),
       DESCR: z.string().trim().max(255).nullable().optional(),
-      ISSPECIAL: z.coerce.number().int().optional(),
+      ISSPECIAL: tinyintFlagSchema.optional(),
       SERVICEID: z.coerce.number().int().positive().nullable().optional(),
-      OFFSER: z.coerce.number().int().min(0).max(1).optional(),
-      ISOFFSER: z.coerce.number().int().min(0).max(1).optional(),
+      OFFSER: tinyintFlagSchema.optional(),
+      ISOFFSER: tinyintFlagSchema.optional(),
       STATUS: z.enum(["ACT", "DIS"]).default("ACT"),
       CHGREASON: z.string().trim().max(255).nullable().optional(),
     }),

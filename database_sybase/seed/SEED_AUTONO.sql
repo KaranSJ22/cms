@@ -6,7 +6,7 @@
              Idempotent (inserts only missing TBLNAME/DATAITEM pairs).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.TMP_SEED_ONE_AUTONO') IS NOT NULL

@@ -35,6 +35,7 @@ export default function WalletAccountCard({
               <input
                 type="number"
                 min="0"
+                max="9999999999.99"
                 step="1"
                 value={openAmount}
                 onChange={(e) => setOpenAmount(e.target.value)}
@@ -81,6 +82,7 @@ export default function WalletAccountCard({
               </label>
               <input
                 type="text"
+                maxLength={500}
                 value={openRemarks}
                 onChange={(e) => setOpenRemarks(e.target.value)}
                 placeholder="e.g. Initial account opening"

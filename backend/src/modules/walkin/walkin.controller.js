@@ -1,5 +1,7 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendSuccess } from "../../utils/apiResponse.js";
+import { ForbiddenError } from "../../common/errors/appError.js";
+import { STAFF_ROLES, canAccessCanteen } from "../../utils/roles.js";
 import { WalkinService } from "./walkin.service.js";
 
 /**
@@ -27,12 +29,19 @@ export class WalkinController {
     /** Fetches today's active menu items for the walk-in counter (GET /api/walkin/active-menu). */
     static activeMenu = asyncHandler(async (req, res) => {
         const { canteenId, ctypeCode } = req.validated.query;
+        if (!canAccessCanteen(req.user, canteenId, STAFF_ROLES)) {
+            throw new ForbiddenError("You are not assigned to this canteen for walk-in operations");
+        }
         const data = await WalkinService.getActiveMenu(canteenId, ctypeCode);
         return sendSuccess(res, data, "Active menu fetched successfully");
     });
 
     /** Submits and serves a direct walk-in meal order (POST /api/walkin/serve). */
     static serveWalkin = asyncHandler(async (req, res) => {
+        const canteenId = req.validated.body.canteenId;
+        if (!canAccessCanteen(req.user, canteenId, STAFF_ROLES)) {
+            throw new ForbiddenError("You are not assigned to this canteen for walk-in operations");
+        }
         const data = await WalkinService.serveWalkin(req.validated.body, req.user.USERID);
         return sendSuccess(res, data, "Walk-in meal served successfully", 201);
     });

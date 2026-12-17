@@ -1,5 +1,6 @@
 import { BuildingStorefrontIcon, EyeIcon } from "@heroicons/react/24/outline";
 import BookingsFilterBar from "./BookingsFilterBar";
+import { formatDate } from "../../../../utils/date";
 
 export default function BookingsTableView({
   searchQuery,
@@ -65,12 +66,7 @@ export default function BookingsTableView({
                       {HEADER.SERVNAME}
                     </td>
                     <td className="py-3 px-4 font-medium text-slate-800">
-                      {new Date(HEADER.SERVICEDATE).toLocaleDateString("en-US", {
-                        weekday: "short",
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
+                      {formatDate(HEADER.SERVICEDATE)}
                     </td>
                     <td className="py-3 px-4 font-extrabold text-slate-900">
                       ₹{parseFloat(HEADER.TOTALAMOUNT).toFixed(2)}

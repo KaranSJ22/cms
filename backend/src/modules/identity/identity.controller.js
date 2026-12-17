@@ -98,7 +98,7 @@ export const listVisitorsController = asyncHandler(async (req, res) => {
   return sendSuccess(res, data, "Visitors fetched successfully");
 });
 
-/** Creates a portal visitor account with default initial password (`MUSTCHANGEPWD = 1`). */
+/** Creates a visitor customer profile (`CUSTOMERID`), wallet, and optional access key (no portal login). */
 export const createVisitorController = asyncHandler(async (req, res) => {
   const data = await createVisitor(req.validated.body, req.user.USERID);
   return sendSuccess(res, data, "Visitor created successfully", 201);

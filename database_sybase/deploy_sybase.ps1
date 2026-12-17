@@ -67,7 +67,6 @@ $ProcedureFiles = @(
     'procedures\common\write\AUTO_NUMBER_PROCEDURES.sql'
     'procedures\common\write\STATUS_PROCEDURES.sql'
     'procedures\common\write\CUSTOMER_TYPE_PROCEDURES.sql'
-    'procedures\common\write\COMMON_WRITE_PROCEDURES.sql'
     'procedures\common\read\COMMON_READ_PROCEDURES.sql'
 
     # Tier 2: Identity & Roles (ROLE_PROCEDURES defines CMSASSIGNCONSROL/CMSREMOVECONSROL)
@@ -77,7 +76,6 @@ $ProcedureFiles = @(
     'procedures\identity\write\EMPLOYEE_PROCEDURES.sql'
     'procedures\identity\write\VISITOR_PROCEDURES.sql'
     'procedures\identity\write\ACCESS_KEY_PROCEDURES.sql'
-    'procedures\identity\write\IDENTITY_WRITE_PROCEDURES.sql'
     'procedures\identity\read\IDENTITY_READ_PROCEDURES.sql'
 
     # Tier 3: Canteen, Menu Items, Templates, Day Slots, Day Menus, Kiosk, Wallet
@@ -214,20 +212,20 @@ function Invoke-SqlFile {
 
 if (-not $SkipSchemas) {
     if ($CleanSchemas) {
-        Write-Host "`n=== PRE-CLEAN: DROPPING EXISTING TABLES IN CMS_DB ===" -ForegroundColor Yellow
+        Write-Host "`n=== PRE-CLEAN: DROPPING EXISTING CMS_* TABLES IN cowaa ===" -ForegroundColor Yellow
         $cleanSql = @"
-USE CMS_DB
+USE cowaa
 GO
 CREATE TABLE #DROP_CMDS (ID INT IDENTITY, CMD VARCHAR(500) NOT NULL)
 GO
 INSERT INTO #DROP_CMDS (CMD)
 SELECT 'ALTER TABLE dbo.' + OBJECT_NAME(tableid) + ' DROP CONSTRAINT ' + OBJECT_NAME(constrid)
 FROM dbo.sysreferences
-WHERE OBJECT_NAME(tableid) IS NOT NULL AND OBJECT_NAME(constrid) IS NOT NULL
+WHERE OBJECT_NAME(tableid) LIKE 'CMS\_%' ESCAPE '\' AND OBJECT_NAME(constrid) IS NOT NULL
 INSERT INTO #DROP_CMDS (CMD)
 SELECT 'DROP TABLE dbo.' + name
 FROM dbo.sysobjects
-WHERE type = 'U' AND uid = USER_ID('dbo')
+WHERE type = 'U' AND uid = USER_ID('dbo') AND name LIKE 'CMS\_%' ESCAPE '\'
 GO
 DECLARE @id INT, @cmd VARCHAR(500)
 SELECT @id = MIN(ID) FROM #DROP_CMDS
@@ -240,7 +238,7 @@ END
 DROP TABLE #DROP_CMDS
 GO
 "@
-        Invoke-SybaseSql -SqlContent $cleanSql -Label 'Clean existing tables and FKs in CMS_DB'
+        Invoke-SybaseSql -SqlContent $cleanSql -Label 'Clean existing CMS_* tables and FKs in cowaa'
     }
 
     Write-Host "`n=== PHASE 1: SCHEMAS ($($SchemaFiles.Count) files) ===" -ForegroundColor Yellow
@@ -261,9 +259,9 @@ if (-not $SkipVerify) {
     Invoke-SqlFile -RelPath 'schema\check_counts.sql'
 
     $procCheckSql = @"
-USE CMS_DB
+USE cowaa
 GO
-PRINT '=== STORED PROCEDURES (EXPECTED: 274) ==='
+PRINT '=== STORED PROCEDURES (EXPECTED: 275) ==='
 SELECT COUNT(*) AS proc_count
 FROM sysobjects
 WHERE type = 'P'

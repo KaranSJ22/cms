@@ -1,18 +1,7 @@
 import { z } from "zod";
+import { calendarDateSchema } from "../../utils/validation.js";
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const isValidCalendarDate = (val) => {
-  const parsed = new Date(`${val}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-};
-
-const dateField = z
-  .string()
-  .trim()
-  .regex(DATE_REGEX, "Date must be in YYYY-MM-DD format")
-  .refine(isValidCalendarDate, "Invalid calendar date")
-  .optional();
+const dateField = calendarDateSchema("Date must be in YYYY-MM-DD format").optional();
 
 /**
  * Builds a Zod request schema for chart read endpoints with shared date/canteen validation.

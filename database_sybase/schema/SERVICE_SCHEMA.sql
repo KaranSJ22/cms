@@ -13,7 +13,7 @@
      tables, so @@IDENTITY remains safe after parent INSERT.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in reverse dependency order

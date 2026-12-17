@@ -14,7 +14,7 @@
      preserved (Sybase supports table-level multi-col CHECK).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in reverse dependency order

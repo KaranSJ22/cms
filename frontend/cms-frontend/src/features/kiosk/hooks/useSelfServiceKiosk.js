@@ -242,7 +242,10 @@ export function useSelfServiceKiosk() {
     resetWatchdog?.();
     setSelectedItems((prev) => {
       const current = prev[item.dayMenuId] || 0;
-      const next = Math.max(0, current + delta);
+      const itemMax = Number(item.maxQty ?? item.MAXQTY ?? 10) || 10;
+      const rawAvail = item.availQty ?? item.AVAILQTY;
+      const cap = rawAvail !== null && rawAvail !== undefined ? Math.min(itemMax, Number(rawAvail)) : itemMax;
+      const next = Math.max(0, Math.min(Math.max(1, cap), current + delta));
       if (next === 0) {
         const copy = { ...prev };
         delete copy[item.dayMenuId];

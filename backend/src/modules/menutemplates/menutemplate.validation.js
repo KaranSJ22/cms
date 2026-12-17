@@ -1,11 +1,14 @@
 import { z } from "zod";
+import { calendarDateSchema, tinyintFlagSchema } from "../../utils/validation.js";
+
+const dateSchema = calendarDateSchema("Invalid date format (YYYY-MM-DD)");
 
 export const addMenuTemplateSchema = z.object({
   body: z.object({
     PCANTEENID: z.number().int().positive(),
     PSERVICEID: z.number().int().positive(),
     PTPLNAME: z.string().trim().min(1).max(80),
-    PWEEKDAY: z.number().int().min(1).max(7),
+    PWEEKDAY: z.number().int().min(1).max(7).nullable().optional(),
   }),
 });
 
@@ -15,7 +18,7 @@ export const updateMenuTemplateSchema = z.object({
   }),
   body: z.object({
     PTPLNAME: z.string().trim().min(1).max(80),
-    PWEEKDAY: z.number().int().min(1).max(7),
+    PWEEKDAY: z.number().int().min(1).max(7).nullable().optional(),
     PSTATUSCODE: z.enum(["ACT", "DIS"]).default("ACT"),
   }),
 });
@@ -39,11 +42,11 @@ export const addMenuTemplateDtSchema = z.object({
   }),
   body: z.object({
     PMENUITEMID: z.number().int().positive(),
-    PISSPECIAL: z.number().int().min(0).max(1).default(0),
-    PISPREBOOK: z.number().int().min(0).max(1).default(0),
-    PISKIOSK: z.number().int().min(0).max(1).default(0),
-    PMAXQTY: z.number().int().min(0).default(0),
-    PDEFAVAILQTY: z.number().int().min(0).default(0),
+    PISSPECIAL: tinyintFlagSchema.default(0),
+    PISPREBOOK: tinyintFlagSchema.default(0),
+    PISKIOSK: tinyintFlagSchema.default(0),
+    PMAXQTY: z.number().int().min(1, "MAXQTY must be at least 1").default(1),
+    PDEFAVAILQTY: z.number().int().min(0, "DEFAVAILQTY cannot be negative").nullable().optional(),
   }),
 });
 
@@ -54,12 +57,17 @@ export const removeMenuTemplateDtSchema = z.object({
 });
 
 export const bulkGenerateMenuSchema = z.object({
-  body: z.object({
-    PCANTEENID: z.number().int().positive(),
-    PSERVICEID: z.number().int().positive(),
-    PSTARTDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
-    PENDDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format (YYYY-MM-DD)"),
-  }),
+  body: z
+    .object({
+      PCANTEENID: z.number().int().positive(),
+      PSERVICEID: z.number().int().positive(),
+      PSTARTDATE: dateSchema,
+      PENDDATE: dateSchema,
+    })
+    .refine((data) => data.PENDDATE >= data.PSTARTDATE, {
+      message: "PENDDATE cannot be before PSTARTDATE",
+      path: ["PENDDATE"],
+    }),
 });
 
 export const generateDraftSchema = z.object({

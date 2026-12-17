@@ -6,7 +6,6 @@ import { PrimaryBtn } from '../../../components/ui/Buttons'
 import { useAuth } from '../../../hooks/useAuth'
 import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { ORG_BRANDING } from '../../../config/siteContent'
-import { config } from '../../../config/app.config'
 
 export default function LoginPage() {
   const { login, error, setError } = useAuth()
@@ -14,13 +13,10 @@ export default function LoginPage() {
   const { state } = useLocation()
   const [resetOpen, setResetOpen] = useState(false)
 
-  const [mode, setMode] = useState('password') // 'password' | 'sso'
   const [loginId, setLoginId] = useState('')
   const [password, setPassword] = useState('')
-  const [ssoToken, setSsoToken] = useState('')
   const [loading, setLoading] = useState(false)
   const [localErr, setLocalErr] = useState('')
-  const isLocalPortal = config.IS_LOCAL_SSO
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -28,10 +24,6 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      if (mode === 'sso') {
-        navigate('/sso/callback', { state: { ssoToken: ssoToken.trim() } })
-        return
-      }
       await login(loginId.trim(), password)
       const from = state?.from
       navigate(from?.pathname && from.pathname !== '/change-password' ? from : '/', { replace: true })
@@ -79,35 +71,8 @@ export default function LoginPage() {
           </h1>
         </div>
 
-        {/* ── Authentication Mode Toggle ── */}
-        <div className="flex gap-1 p-1 mb-5 rounded bg-slate-950 border border-slate-800">
-          {[
-            { key: 'password', label: 'Password Login' },
-            { key: 'sso', label: 'ISRO SSO Login' },
-          ].map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => {
-                setMode(m.key)
-                setLocalErr('')
-                setError('')
-              }}
-              className={`
-                flex-1 py-1.5 rounded text-xs font-semibold font-grotesk transition-all duration-150
-                ${mode === m.key
-                  ? 'bg-orange-500 text-slate-950 shadow-sm'
-                  : 'text-slate-400 hover:text-white'}
-              `}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
         {/* ── Login Form ── */}
-        {mode === 'password' ? (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <FormField
               id="loginid"
               label="LOGIN ID"
@@ -116,12 +81,9 @@ export default function LoginPage() {
               onChange={setLoginId}
               placeholder="e.g. C000001, vis1 or staff1"
               autoComplete="username"
+              maxLength={50}
               required
             />
-            <p className="text-xs leading-relaxed text-slate-400">
-              Contractors use their 7-character code. Visitors and local staff use their assigned login ID.
-              Permanent employees use SSO with their 7-character employee code.
-            </p>
             <div className="flex flex-col gap-1">
               <FormField
                 id="password"
@@ -131,6 +93,7 @@ export default function LoginPage() {
                 onChange={setPassword}
                 placeholder="Enter your password"
                 autoComplete="current-password"
+                maxLength={72}
                 required
               />
             </div>
@@ -152,57 +115,6 @@ export default function LoginPage() {
               </PrimaryBtn>
             </div>
           </form>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 text-center space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-xl bg-orange-500/10 border border-orange-500/20 text-orange-400 flex items-center justify-center text-xl">
-                🛰️
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white font-grotesk">
-                  {isLocalPortal ? 'Local SSO test portal' : ORG_BRANDING.ssoGatewayTitle}
-                </h3>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  {isLocalPortal ? 'Use only the sample accounts and demo password shown on the next page.' : ORG_BRANDING.ssoGatewayDescription}
-                </p>
-              </div>
-
-              {config.SSO_PORTAL_URL ? <a
-                href={config.SSO_PORTAL_URL}
-                className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-all shadow-md shadow-orange-500/20 flex items-center justify-center gap-2"
-              >
-                <span>🚀</span>
-                <span>{isLocalPortal ? 'Launch mock SSO portal' : ORG_BRANDING.ssoLaunchLabel}</span>
-              </a> : <p role="alert">The SSO portal URL is not configured.</p>}
-            </div>
-
-            {/* Optional Manual Fallback */}
-            <details className="text-[0.7rem] text-slate-400 border-t border-slate-800 pt-3">
-              <summary className="cursor-pointer hover:text-slate-200 transition-colors font-medium">
-                Advanced: Paste Raw Encrypted SSO Token
-              </summary>
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3 mt-3">
-                <FormField
-                  id="ssotoken"
-                  label="RAW SSO TOKEN"
-                  type="text"
-                  value={ssoToken}
-                  onChange={setSsoToken}
-                  placeholder="Paste base64url encrypted token"
-                  required
-                />
-                {displayError && (
-                  <div className="p-2 rounded bg-red-950/40 border border-red-800/80 text-xs text-red-300">
-                    {displayError}
-                  </div>
-                )}
-                <PrimaryBtn type="submit" loading={loading}>
-                  Verify & Enter
-                </PrimaryBtn>
-              </form>
-            </details>
-          </div>
-        )}
 
         {/* ── Card Footer ── */}
         <div className="mt-6 pt-4 border-t border-slate-800/90 text-center space-y-1">

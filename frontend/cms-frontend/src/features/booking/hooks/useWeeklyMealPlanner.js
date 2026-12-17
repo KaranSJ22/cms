@@ -7,7 +7,7 @@ import {
   cancelBooking,
 } from '../api/bookingApi';
 import { getServices } from '../../services/api/servicesApi';
-import { getMondayDate, formatDateISO } from '../../../utils/date';
+import { getMondayDate, formatDateISO, formatDate } from '../../../utils/date';
 
 const DAY_NAMES = [
   'Monday',
@@ -56,10 +56,7 @@ export function useWeeklyMealPlanner() {
         dayIndex: i,
         dayName: DAY_NAMES[i],
         dateStr: formatDateISO(dateObj),
-        displayDate: dateObj.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-        }),
+        displayDate: formatDate(dateObj),
         year: dateObj.getFullYear(),
         isWeekend,
       };

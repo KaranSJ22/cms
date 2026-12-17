@@ -17,7 +17,7 @@
      tracked on CMS_CUSTOMER, not the sub-type record).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in reverse dependency order

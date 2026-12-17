@@ -17,7 +17,7 @@
      rejected=23 â€” all reference CMS_STATUS(STATUSID).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in reverse dependency order

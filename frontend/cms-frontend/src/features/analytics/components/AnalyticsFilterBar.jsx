@@ -1,5 +1,6 @@
-import { CalendarDaysIcon, BuildingOffice2Icon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
+import { BuildingOffice2Icon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
 import { DATE_PRESETS } from "../utils/chartHelpers";
+import { DateInput } from "../../../components/ui/DateInput";
 
 /**
  * Shared analytics filter toolbar: date presets, date range pickers, and canteen selector.
@@ -51,32 +52,24 @@ export default function AnalyticsFilterBar({
             <label htmlFor="analytics-start-date" className="block text-xs font-semibold text-slate-600 mb-1">
               From Date
             </label>
-            <div className="relative">
-              <input
-                id="analytics-start-date"
-                type="date"
-                value={startDate}
-                onChange={(e) => onStartDateChange(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl pl-8 pr-3 py-2 focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium"
-              />
-              <CalendarDaysIcon className="w-4 h-4 text-slate-400 absolute left-2.5 top-2 pointer-events-none" />
-            </div>
+            <DateInput
+              id="analytics-start-date"
+              value={startDate}
+              onChange={(e) => onStartDateChange(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl pl-3 pr-8 py-2 focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium"
+            />
           </div>
 
           <div>
             <label htmlFor="analytics-end-date" className="block text-xs font-semibold text-slate-600 mb-1">
               To Date
             </label>
-            <div className="relative">
-              <input
-                id="analytics-end-date"
-                type="date"
-                value={endDate}
-                onChange={(e) => onEndDateChange(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl pl-8 pr-3 py-2 focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium"
-              />
-              <CalendarDaysIcon className="w-4 h-4 text-slate-400 absolute left-2.5 top-2 pointer-events-none" />
-            </div>
+            <DateInput
+              id="analytics-end-date"
+              value={endDate}
+              onChange={(e) => onEndDateChange(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl pl-3 pr-8 py-2 focus:ring-2 focus:ring-orange-500 focus:outline-none font-medium"
+            />
           </div>
 
           <div>

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { DECIMAL_12_2_MAX, calendarDateSchema } from "../../utils/validation.js";
+
+const walletDateSchema = calendarDateSchema("Invalid date format (YYYY-MM-DD)");
 
 export const walletValidation = {
   createWallet: z.object({
@@ -7,6 +10,7 @@ export const walletValidation = {
       openAmount: z.coerce
         .number()
         .min(0, "Opening amount cannot be negative")
+        .max(DECIMAL_12_2_MAX, "Amount exceeds DECIMAL(12,2) limit")
         .default(0)
         .refine((val) => val === 0 || val >= 100, {
           message: "Opening cash deposit must be 0 or at least 100",
@@ -19,7 +23,7 @@ export const walletValidation = {
     body: z.object({
       customerId: z.number().int().positive(),
       canteenId: z.coerce.number().int().positive().optional(),
-      amount: z.coerce.number().positive("Top-up amount must be greater than zero"),
+      amount: z.coerce.number().positive("Top-up amount must be greater than zero").max(DECIMAL_12_2_MAX, "Amount exceeds DECIMAL(12,2) limit"),
       paymentMethod: z.literal("CASH").default("CASH"),
       refNo: z.string().max(80).optional().nullable(),
       remarks: z.string().max(500).optional().nullable(),
@@ -45,10 +49,14 @@ export const walletValidation = {
     }),
     query: z
       .object({
-        fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid fromDate format (YYYY-MM-DD)").optional(),
-        toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid toDate format (YYYY-MM-DD)").optional(),
+        fromDate: walletDateSchema.optional(),
+        toDate: walletDateSchema.optional(),
         page: z.coerce.number().int().min(1).optional(),
         pageSize: z.coerce.number().int().min(1).max(100).optional(),
+      })
+      .refine((q) => !q.fromDate || !q.toDate || q.toDate >= q.fromDate, {
+        message: "toDate cannot be before fromDate",
+        path: ["toDate"],
       })
       .optional(),
   }),
@@ -56,7 +64,7 @@ export const walletValidation = {
   requestWithdrawal: z.object({
     body: z.object({
       customerId: z.number().int().positive().optional(),
-      amount: z.number().positive(),
+      amount: z.number().positive().max(DECIMAL_12_2_MAX, "Amount exceeds DECIMAL(12,2) limit"),
       remarks: z.string().max(500).optional().nullable(),
     }),
   }),

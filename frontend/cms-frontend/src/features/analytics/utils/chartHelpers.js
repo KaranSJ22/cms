@@ -1,4 +1,4 @@
-import { today, addDays } from "../../../utils/date";
+import { today, addDays, formatDate } from "../../../utils/date";
 
 export const CHART_PALETTE = Object.freeze([
   "#F97316", // Saffron Orange
@@ -91,11 +91,7 @@ export function pivotSeries(rows = [], xKey, groupKey, valueKey, labelKey = grou
 
 export function formatShortDate(isoDate) {
   if (!isoDate) return "";
-  const parts = String(isoDate).split("-");
-  if (parts.length !== 3) return String(isoDate);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const monthLabel = months[Number(parts[1]) - 1] || parts[1];
-  return `${parts[2]} ${monthLabel}`;
+  return formatDate(String(isoDate).slice(0, 10));
 }
 
 export function formatHourLabel(hour) {

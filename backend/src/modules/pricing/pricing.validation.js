@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { DECIMAL_10_2_MAX, calendarDateSchema } from "../../utils/validation.js";
 
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date");
+const dateSchema = calendarDateSchema("Invalid date");
 const idSchema = z.coerce.number().int().positive();
 
 const menuItemParams = z.object({
@@ -17,7 +18,7 @@ export const createItemPriceSchema = z.object({
           z
             .object({
               CTYPECODE: z.enum(["PRM", "CNT", "VIS", "OCE", "OFF", "OFR"]),
-              PRICE: z.coerce.number().positive("Price must be greater than 0"),
+              PRICE: z.coerce.number().positive("Price must be greater than 0").max(DECIMAL_10_2_MAX, "Price exceeds DECIMAL(10,2) limit"),
             })
             
         )

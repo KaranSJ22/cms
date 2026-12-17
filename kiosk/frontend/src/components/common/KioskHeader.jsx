@@ -22,18 +22,14 @@ export default function KioskHeader({
 
   const formatDateTime = (date) => {
     const d = String(date.getDate()).padStart(2, "0");
-    const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    ];
-    const m = months[date.getMonth()];
+    const m = String(date.getMonth() + 1).padStart(2, "0");
     const y = date.getFullYear();
     let hours = date.getHours();
     const minutes = String(date.getMinutes()).padStart(2, "0");
     const ampm = hours >= 12 ? "PM" : "AM";
     hours = hours % 12 || 12;
     const h = String(hours).padStart(2, "0");
-    return `${d} ${m} ${y} | ${h}:${minutes} ${ampm}`;
+    return `${d}/${m}/${y} | ${h}:${minutes} ${ampm}`;
   };
 
   return (

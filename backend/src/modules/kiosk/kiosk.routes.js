@@ -121,6 +121,7 @@ router.post(
 router.get(
   "/self-service/booking/:bookingId",
   requireSelfServiceKiosk,
+  validate(validation.kioskBookingDetailsSchema),
   KioskController.getKioskBookingDetailsController
 );
 
@@ -180,6 +181,7 @@ router.post(
   requireStaffCounterKiosk,
   authenticate,
   authorizeCounterOperator,
+  validate(validation.counterServeSchema),
   KioskController.serveBookingController
 );
 
@@ -189,6 +191,7 @@ router.post(
   requireStaffCounterKiosk,
   authenticate,
   authorizeCounterOperator,
+  validate(validation.counterCancelSchema),
   KioskController.cancelCounterBookingController
 );
 
@@ -223,6 +226,7 @@ router.post(
   requireStaffCounterKiosk,
   authenticate,
   authorizeCounterOperator,
+  validate(validation.counterWalkinServeSchema),
   KioskController.counterWalkinServeController
 );
 
@@ -245,6 +249,7 @@ router.post(
   requireStaffCounterKiosk,
   authenticate,
   authorizeCounterOperator,
+  validate(validation.counterServeSchema),
   KioskController.serveBookingController
 );
 
@@ -280,6 +285,7 @@ router.get(
 router.post(
   "/sync-offline",
   requireAnyRegisteredKiosk,
+  validate(validation.syncOfflineSchema),
   KioskController.syncOfflineController
 );
 
@@ -287,6 +293,7 @@ router.post(
 router.post(
   "/sync-serving",
   requireAnyRegisteredKiosk,
+  validate(validation.syncServingSchema),
   KioskController.syncServingEventsController
 );
 

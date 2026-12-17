@@ -51,6 +51,7 @@ export default function ShiftLoginCard({
               value={shiftLoginId}
               onChange={(e) => setShiftLoginId(e.target.value)}
               placeholder="e.g. staff1"
+              maxLength={50}
               required
               className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500"
             />
@@ -65,6 +66,7 @@ export default function ShiftLoginCard({
               value={shiftPassword}
               onChange={(e) => setShiftPassword(e.target.value)}
               placeholder="••••••••"
+              maxLength={72}
               required
               className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500"
             />

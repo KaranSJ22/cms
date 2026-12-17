@@ -316,13 +316,13 @@ export const listVisitors = async ({ status = null } = {}) => {
 };
 
 /**
- * Registers a portal visitor (`VIS`) with login credentials, wallet, and `MUSTCHANGEPWD = 1` via `CMSREGVIS`.
+ * Registers a visitor (`VIS`) with generated customer ID, wallet, and optional access key via `CMSREGVIS`.
+ * Visitors use kiosk/RFID without portal login credentials.
  * @param {Object} data - Visitor creation payload.
  * @param {number|string} createdBy - Acting SYSADM user ID.
- * @returns {Promise<Object>} Newly created visitor profile with account metadata.
+ * @returns {Promise<Object>} Newly created visitor profile with generated `CUSTOMERID`.
  */
 export const createVisitor = async (data, createdBy) => {
-  const pwdHash = await hashInitialPassword(data.PASSWORD);
   const visDate = normalizeOptionalDateTime(data.VISDATE, "VISDATE");
   const validUntil = normalizeOptionalDateTime(data.VALIDUNTIL, "VALIDUNTIL");
 
@@ -337,10 +337,7 @@ export const createVisitor = async (data, createdBy) => {
     KEYTYPE: data.KEYTYPE || null,
     KEYVALUE: data.KEYVALUE || null,
     CREATEDBY: createdBy,
-    LOGINID: data.LOGINID,
-    PWDHASH: pwdHash,
     DEFAULTCANTEENID: data.DEFAULTCANTEENID || null,
-    MUSTCHANGEPWD: 1,
   });
 
   if (!created?.CUSTOMERID) {
@@ -351,7 +348,6 @@ export const createVisitor = async (data, createdBy) => {
   return {
     ...profile,
     ...created,
-    MUSTCHANGEPWD: 1,
   };
 };
 

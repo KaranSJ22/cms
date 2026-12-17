@@ -100,9 +100,9 @@ export function useWalletLookup() {
     e?.preventDefault?.();
     if (!lookupResult?.customer?.CUSTOMERID) return;
     const amountNum = Number(openAmount || 0);
-    if (amountNum > 0 && amountNum < 100) {
+    if (!Number.isFinite(amountNum) || amountNum < 0 || amountNum > 9999999999.99 || (amountNum > 0 && amountNum < 100)) {
       setLookupError(
-        "Opening deposit must be at least ₹100 if depositing opening cash (or ₹0 to create empty wallet)."
+        "Opening deposit must be ₹0 or between ₹100 and ₹9,999,999,999.99."
       );
       return;
     }

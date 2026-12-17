@@ -1,89 +1,17 @@
-/* ===== 00_INIT_DATABASE.sql ===== */
 /* ============================================================
-   FILE    : 00_INIT_DATABASE.sql
+   FILE    : RUN_ALL_SCHEMA.sql
    ENGINE  : SAP Sybase ASE 16.0 SP04+
-   PURPOSE : Pre-flight server configuration assertions and
-             database context selection.
-   EXECUTE : Run FIRST before any schema or procedure file.
+   PURPOSE : Master schema script (all CMS_* tables, triggers & CMS_VEMP view)
+   NOTES   :
+   - Single USE statement at the top — change 'cowaa' to your target DB name.
+   - Assumes cowaa.VIAD_EMPLOYEE & cowaa.TBAD_EMPPHONENUMBER exist.
+     (Update the 'cowaa.' prefix on CMS_VEMP if your HR tables live elsewhere.)
    ============================================================ */
 
--- Select the CMS production database
-USE CMS_DB
+USE cowaa
 GO
-
--- Verify we are on the correct database
-IF DB_NAME() != 'CMS_DB'
-BEGIN
-    RAISERROR 20000 'FATAL: Not connected to CMS_DB. Aborting deployment.'
-    RETURN
-END
-GO
-
--- Confirm page-size is 8KB (minimum recommended for CMS row widths)
--- DBA must verify: sp_configure 'default data cache size'
--- isql -S <server> -U sa -Q "sp_configure 'page size'"
-PRINT 'CMS_DB context established. Proceed with schema creation.'
-GO
-
-/* ===== USER_SCHEMA.sql ===== */
-/* ===== COWAA_VEMP_SCHEMA.sql ===== */
-USE CMS_DB
-GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.sysusers WHERE name = 'cowaagroup')
-    EXEC sp_addgroup 'cowaagroup'
-GO
-
-IF NOT EXISTS (SELECT 1 FROM master.dbo.syslogins WHERE name = 'cowaa')
-    EXEC sp_addlogin 'cowaa', 'CowaaPass123!', 'CMS_DB'
-GO
-
-IF USER_ID('cowaa') IS NULL
-    EXEC sp_adduser 'cowaa', 'cowaa', 'cowaagroup'
-GO
-
 IF OBJECT_ID('cowaa.CMS_VEMP') IS NOT NULL
     DROP VIEW cowaa.CMS_VEMP
-GO
-
-IF OBJECT_ID('cowaa.TBAD_EMPPHONENUMBER') IS NOT NULL
-    DROP TABLE cowaa.TBAD_EMPPHONENUMBER
-GO
-
-IF OBJECT_ID('cowaa.VIAD_EMPLOYEE') IS NOT NULL
-    DROP TABLE cowaa.VIAD_EMPLOYEE
-GO
-
-CREATE TABLE cowaa.VIAD_EMPLOYEE (
-    EMPLOYEECODE    VARCHAR(7)   NOT NULL,
-    SALUTATIONCODE  VARCHAR(15)  NULL,
-    EMPLOYEENAME    VARCHAR(120) NOT NULL,
-    SERVICESTATCODE VARCHAR(20)  NULL,
-    GRADECODE       VARCHAR(4)   NOT NULL,
-    DESGCODE        VARCHAR(20)  NULL,
-    DESGSHORTNAME   VARCHAR(50)  NULL,
-    DESGFULLNAME    VARCHAR(100) NULL,
-    DIVNCODE        VARCHAR(20)  NULL,
-    DIVNSHORTNAME   VARCHAR(50)  NULL,
-    DIVNFULLNAME    VARCHAR(100) NULL,
-    SECTIONCODE     VARCHAR(20)  NULL,
-    SECTIONSHNAME   VARCHAR(50)  NULL,
-    SECTIONFULLNAME VARCHAR(100) NULL,
-    CENTRECODE      VARCHAR(20)  NULL,
-    CENTRESHORTNAME VARCHAR(50)  NULL,
-    PRIMARY KEY (EMPLOYEECODE),
-    CONSTRAINT CK_VIAD_EMPCODE_LEN CHECK (CHAR_LENGTH(LTRIM(RTRIM(EMPLOYEECODE))) = 7)
-)
-LOCK DATAROWS
-GO
-
-CREATE TABLE cowaa.TBAD_EMPPHONENUMBER (
-    EMPLOYEECODE VARCHAR(7)   NOT NULL,
-    EMAILIDOFFC  VARCHAR(120) NULL,
-    PRIMARY KEY (EMPLOYEECODE),
-    CONSTRAINT CK_TBAD_EMPCODE_LEN CHECK (CHAR_LENGTH(LTRIM(RTRIM(EMPLOYEECODE))) = 7)
-)
-LOCK DATAROWS
 GO
 
 CREATE VIEW cowaa.CMS_VEMP
@@ -110,13 +38,7 @@ LEFT JOIN cowaa.TBAD_EMPPHONENUMBER P
        ON P.EMPLOYEECODE = E.EMPLOYEECODE
 GO
 
-GRANT SELECT ON cowaa.CMS_VEMP TO cowaagroup
-GO
-
 GRANT SELECT ON cowaa.CMS_VEMP TO PUBLIC
-GO
-
-PRINT 'COWAA_VEMP_SCHEMA created successfully.'
 GO
 
 /* ===== USER_SCHEMA.sql ===== */
@@ -130,13 +52,10 @@ GO
    - LOGINID maps to cowaa.COMMON_MIS_LOGIN_TB.USER_ID (VARCHAR(7)
      in COWAA, widened to VARCHAR(50) for LOCAL auth flexibility).
    - ISACTIVE TINYINT(1) -> TINYINT (1=Active, 0=Inactive).
-   - AUTHPROV: 'COWAA' for enterprise users, 'LOCAL' for admin.
-   - EMAIL uniqueness enforced via non-unique index + trigger so
-     multiple NULL emails are permitted (MySQL parity).
+   - AUTHPROV: 'SSO' for permanent enterprise users, 'LOCAL' for admin/staff/contract/portal visitor.
+   - Non-NULL EMAIL uniqueness enforced in procedures instead of trigger.
+   - MUSTCHANGEPWD: 1 forces password change on first login (CNT/VIS).
    ============================================================ */
-
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_USER') IS NOT NULL
     DROP TABLE dbo.CMS_USER
@@ -226,9 +145,6 @@ GO
    - ON UPDATE CURRENT_TIMESTAMP emulated via FOR UPDATE triggers.
    - TINYINT(1) replaced with TINYINT.
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- ============================================================
 -- DROP EXISTING OBJECTS (reverse FK order)
@@ -397,9 +313,6 @@ GO
    - UNIQUE index on CENTERCODE enforces one code per campus.
    ============================================================ */
 
-USE CMS_DB
-GO
-
 IF OBJECT_ID('dbo.CMS_CENTER') IS NOT NULL
     DROP TABLE dbo.CMS_CENTER
 GO
@@ -466,9 +379,6 @@ GO
    - Composite unique index on (CENTERID, CANTEENCODE)
      prevents duplicate canteen codes within the same campus.
    ============================================================ */
-
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_CANTEEN') IS NOT NULL
     DROP TABLE dbo.CMS_CANTEEN
@@ -543,9 +453,6 @@ GO
    NOTES   : ISACTIVE TINYINT(1) -> ISACTIVE TINYINT (Sybase).
    ============================================================ */
 
-USE CMS_DB
-GO
-
 -- Remove testing-only objects absent from the MySQL schema.
 IF OBJECT_ID('dbo.CMS_ROLESCREEN') IS NOT NULL DROP TABLE dbo.CMS_ROLESCREEN
 GO
@@ -616,9 +523,6 @@ GO
    - ISACTIVE TINYINT(1) -> TINYINT, ISDEFAULT similarly.
    - Composite unique on (USERID, ROLEID, CANTEENID).
    ============================================================ */
-
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_CANTEENROLE') IS NOT NULL
     DROP TABLE dbo.CMS_CANTEENROLE
@@ -710,9 +614,6 @@ GO
      TMS_TSSTOMER draft).
    ============================================================ */
 
-USE CMS_DB
-GO
-
 IF OBJECT_ID('dbo.CMS_USERROLE') IS NOT NULL
     DROP TABLE dbo.CMS_USERROLE
 GO
@@ -766,11 +667,10 @@ GO
    TABLES  : CMS_CUSTOMER (CMS_CUSTTYPE lives in COMMON_SCHEMA.sql)
    ORDER   : Execute EIGHTH (after COMMON_SCHEMA.sql & USER_SCHEMA.sql)
    NOTES   :
-   - USERID is NULLable (visitors have no CMS_USER login); uniqueness
-     of non-NULL USERID enforced via index + trigger (MySQL parity).
+   - USERID is NULLable (walk-in visitors have no CMS_USER login); uniqueness
+     of non-NULL USERID enforced in stored procedures (CMSADDCUST/CMSUPDCUST).
+   - DEFCANTEENID stores each customer's default canteen preference.
    ============================================================ */
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_CUSTOMER') IS NOT NULL DROP TABLE dbo.CMS_CUSTOMER
 GO
@@ -850,9 +750,6 @@ GO
    - CHECK CONSTRAINT on KEYTYPE uses Sybase T-SQL syntax.
    - UNIQUE index on KEYVALUE enforces one token per card.
    ============================================================ */
-
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_ACCKEY') IS NOT NULL
     DROP TABLE dbo.CMS_ACCKEY
@@ -940,9 +837,6 @@ GO
    - ISRO STATUSID not added to profile tables (status is
      tracked on CMS_CUSTOMER, not the sub-type record).
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- Drop in reverse dependency order
 IF OBJECT_ID('dbo.CMS_VISITOR') IS NOT NULL
@@ -1205,9 +1099,6 @@ GO
    - HOLIDAYTYPE defaults to 'NATIONAL' (no enum CHECK in MySQL).
    ============================================================ */
 
-USE CMS_DB
-GO
-
 IF OBJECT_ID('dbo.CMS_HOLIDAY') IS NOT NULL
     DROP TABLE dbo.CMS_HOLIDAY
 GO
@@ -1278,9 +1169,6 @@ GO
    - KIOSKTYPE kept as VARCHAR(30) + CHECK constraint matching MySQL.
    - KEY IX_... (non-unique index) replaced with CREATE INDEX.
    ============================================================ */
-
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_KIOSK') IS NOT NULL
     DROP TABLE dbo.CMS_KIOSK
@@ -1379,9 +1267,6 @@ GO
      never attach INSERT triggers on CMS_SERVICE that touch audit
      tables, so @@IDENTITY remains safe after parent INSERT.
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- Drop in reverse dependency order
 IF OBJECT_ID('dbo.CMS_SERVHIST') IS NOT NULL
@@ -1515,9 +1400,6 @@ GO
    - CMS_ITEMPRICE.EFFFROM: DATETIME normalised to midnight via
      CK_IP_EFFFROM (unique index UQ_ITEMPRICE covers (MENUITEMID, EFFFROM)).
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- Drop in strict reverse FK dependency order
 IF OBJECT_ID('dbo.CMS_ITMPRICDT') IS NOT NULL
@@ -1771,7 +1653,7 @@ GO
    - WEEKDAY: 1=Mon..7=Sun (matching DATEPART(weekday) adjusted
      per @@DATEFIRST=1). NULL = ad-hoc / festival-day template.
    - CRITICAL: MySQL WEEKDAY() vs Sybase DATEPART(weekday,...):
-     See migration plan Â§4.8. All WEEKDAY comparisons in SPs
+     See migration plan Ãƒâ€šÃ‚Â§4.8. All WEEKDAY comparisons in SPs
      must use: DATEPART(weekday, date) - 1 when @@DATEFIRST=2
      (Monday start). Confirm @@DATEFIRST at SP execution time.
    - ISSPECIAL / ISPREBOOK / ISKIOSK: TINYINT(1) -> TINYINT.
@@ -1779,9 +1661,6 @@ GO
    - DEFAVAILQTY NULL means unlimited daily capacity (MySQL parity).
    - Composite unique on (CANTEENID, SERVICEID, TPLNAME).
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- Drop in reverse dependency order
 IF OBJECT_ID('dbo.CMS_MENUTPLDT') IS NOT NULL
@@ -1921,11 +1800,8 @@ GO
    - CMS_SLOTHIST preserves IDENTITY PK (MySQL AUTO_INCREMENT parity);
      never attach INSERT triggers on CMS_DAYSLOT that write to audit tables.
    - APPRSTATUSID: draft=20, pending=21, approved=22,
-     rejected=23 â€” all reference CMS_STATUS(STATUSID).
+     rejected=23 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â all reference CMS_STATUS(STATUSID).
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- Drop in reverse dependency order
 IF OBJECT_ID('dbo.CMS_SLOTHIST') IS NOT NULL
@@ -2137,9 +2013,6 @@ GO
      preserved (Sybase supports table-level multi-col CHECK).
    ============================================================ */
 
-USE CMS_DB
-GO
-
 -- Drop in reverse dependency order
 IF OBJECT_ID('dbo.CMS_DMENUHIST') IS NOT NULL
     DROP TABLE dbo.CMS_DMENUHIST
@@ -2307,7 +2180,7 @@ GO
    ORDER   : Execute EIGHTEENTH (after DAYMENU_SCHEMA.sql
              and KIOSK_SCHEMA.sql)
    NOTES   :
-   - CMS_BOOKING and CMS_BOOKITEM MUST use LOCK DATAROWS â€”
+   - CMS_BOOKING and CMS_BOOKITEM MUST use LOCK DATAROWS ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
      peak-hour concurrent kiosk/prebooking writes make
      LOCK ALLPAGES catastrophic (deadlock storm at lunch rush).
    - CMS_PBACTIVE: natural composite PK (CUSTOMERID, SERVICEID,
@@ -2321,9 +2194,6 @@ GO
    - MySQL KEY (non-unique index) -> CREATE INDEX.
    - STATUSID codes: 30=Created, 32=Served, 33=Cancelled, 34=NoShow.
    ============================================================ */
-
-USE CMS_DB
-GO
 
 -- Drop in strict reverse FK dependency order
 IF OBJECT_ID('dbo.CMS_BOOKITMHST') IS NOT NULL
@@ -2588,7 +2458,7 @@ GO
 -- ============================================================
 -- CMS_BOOKITEM
 -- Booking line items. Joined against #TMP_ITEMS in CMSADDBOOK.
--- LOCK DATAROWS mandatory â€” concurrent insert via cursor.
+-- LOCK DATAROWS mandatory ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â concurrent insert via cursor.
 -- ============================================================
 CREATE TABLE dbo.CMS_BOOKITEM (
     BOOKITEMID BIGINT        IDENTITY,
@@ -2851,8 +2721,6 @@ GO
      + trigger so multiple NULL rows are permitted (MySQL parity).
    - FOR UPDATE trigger updates CMS_WALLET.UPDATEDAT automatically.
    ============================================================ */
-USE CMS_DB
-GO
 
 IF OBJECT_ID('dbo.CMS_WALLETTRAN') IS NOT NULL DROP TABLE dbo.CMS_WALLETTRAN
 GO
@@ -3074,9 +2942,6 @@ GO
    - UNIQUE KEY inside CREATE TABLE -> separate CREATE UNIQUE INDEX.
    ============================================================ */
 
-USE CMS_DB
-GO
-
 -- Drop in strict reverse FK dependency order
 IF OBJECT_ID('dbo.CMS_OFFAPPR') IS NOT NULL
     DROP TABLE dbo.CMS_OFFAPPR
@@ -3231,7 +3096,7 @@ GO
 -- ============================================================
 -- CMS_OFFCOMBO
 -- Predefined catering combo packages with pricing.
--- NOTE: ON DELETE CASCADE omitted â€” CMS_OFFSERV is never deleted.
+-- NOTE: ON DELETE CASCADE omitted ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â CMS_OFFSERV is never deleted.
 -- ============================================================
 CREATE TABLE dbo.CMS_OFFCOMBO (
     OFFCOMBOID     INT           IDENTITY,
@@ -3597,4 +3462,3 @@ GO
 
 PRINT 'OFFICIAL_REQUEST schema created successfully.'
 GO
-

@@ -6,7 +6,7 @@
              Idempotent — inserts missing dates without wiping overrides.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.TMP_SEED_ONE_HOLIDAY') IS NOT NULL

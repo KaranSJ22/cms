@@ -7,6 +7,7 @@ import PendingApprovalsQueue from "../components/PendingApprovalsQueue";
 import { useAuth } from "../../../hooks/useAuth";
 import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import PageHeader from "../../../components/common/PageHeader";
+import { DateInput } from "../../../components/ui/DateInput";
 
 import * as servicesApi from "../../services/api/servicesApi";
 import { getActiveCanteens, getDaySlots, getDaySlot, createDaySlot, updateDaySlot } from "../../dayslot/api/daySlotsApi";
@@ -235,6 +236,10 @@ export default function DayMenuPlannerPage() {
       setError("Cannot modify slot timings for a past date.");
       return;
     }
+    if (!slotStartTime || !slotEndTime || slotEndTime <= slotStartTime) {
+      setError("End time must be after start time.");
+      return;
+    }
     setTimingUpdating(true);
     setError(null);
     setTimingMessage("");
@@ -260,6 +265,12 @@ export default function DayMenuPlannerPage() {
     if (!resolvedSlot) return;
     if (isSlotDatePast) {
       setError("Cannot create or modify day menu for a past date.");
+      return;
+    }
+    const effectiveStart = slotStartTime || resolvedSlot.STARTTIME;
+    const effectiveEnd = slotEndTime || resolvedSlot.ENDTIME;
+    if (effectiveStart && effectiveEnd && effectiveEnd <= effectiveStart) {
+      setError("End time must be after start time.");
       return;
     }
     setIsSubmitting(true);
@@ -620,8 +631,7 @@ export default function DayMenuPlannerPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Date</label>
-              <input
-                type="date"
+              <DateInput
                 value={selectedDate}
                 min={todayStr}
                 onChange={(e) => {
@@ -833,6 +843,8 @@ export default function DayMenuPlannerPage() {
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 rows={3}
+                maxLength={255}
+                required
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 text-sm"
                 placeholder="Explain what needs to be changed by the assistant..."
               />

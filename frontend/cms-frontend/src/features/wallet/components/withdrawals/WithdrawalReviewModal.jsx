@@ -19,6 +19,7 @@ export default function WithdrawalReviewModal({
         <textarea
           value={rejectReason}
           onChange={(e) => setRejectReason(e.target.value)}
+          maxLength={500}
           placeholder="Reason for rejection (e.g. Unverified identity, dispute in balance)"
           rows={3}
           className="w-full p-3 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"

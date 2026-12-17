@@ -1,4 +1,5 @@
 import { formatINR } from "../../../../utils/formatters";
+import { formatDate } from "../../../../utils/date";
 
 export default function WithdrawalsTable({
   withdrawals,
@@ -78,7 +79,7 @@ export default function WithdrawalsTable({
                     </td>
                     <td className="p-3.5 text-slate-500 font-mono">
                       {w.REQUESTEDAT || w.CREATEDAT
-                        ? new Date(w.REQUESTEDAT || w.CREATEDAT).toLocaleDateString()
+                        ? formatDate(w.REQUESTEDAT || w.CREATEDAT)
                         : "—"}
                     </td>
                     <td className="p-3.5 text-slate-600 max-w-xs truncate">

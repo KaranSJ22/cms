@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { PrinterIcon, XMarkIcon, ArrowPathIcon } from "@heroicons/react/24/outline";
 import { getBookingPrintReport } from "../api/bookingApi";
 import { ORG_BRANDING } from "../../../config/siteContent";
+import { formatDate, formatDateTime } from "../../../utils/date";
+import { DateInput } from "../../../components/ui/DateInput";
 
 const STATUS_MODES = [
   { key: "CRT", label: "Confirmed Only (CRT)", description: "Pending / active confirmed bookings" },
@@ -10,33 +12,15 @@ const STATUS_MODES = [
   { key: "NOS", label: "No-Show Only (NOS)", description: "Unclaimed bookings only" },
 ];
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 function formatShortDate(dateStr) {
   if (!dateStr) return "-";
-  const clean = String(dateStr).slice(0, 10);
-  const parts = clean.split("-");
-  if (parts.length !== 3) return clean;
-  const [y, m, d] = parts;
-  const mIdx = parseInt(m, 10) - 1;
-  return `${d} ${MONTHS[mIdx] || m} ${y}`;
+  return formatDate(String(dateStr).slice(0, 10));
 }
 
 function formatGeneratedIST(isoStr) {
   const dt = isoStr ? new Date(isoStr) : new Date();
   if (Number.isNaN(dt.getTime())) return "-";
-  const day = dt.toLocaleDateString("en-IN", { day: "2-digit", timeZone: "Asia/Kolkata" });
-  const month = dt.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" });
-  const year = dt.toLocaleDateString("en-IN", { year: "numeric", timeZone: "Asia/Kolkata" });
-  const time = dt
-    .toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-      timeZone: "Asia/Kolkata",
-    })
-    .toLowerCase();
-  return `${day} ${month} ${year}, ${time}`;
+  return formatDateTime(dt);
 }
 
 function escapeHtml(val) {
@@ -51,6 +35,61 @@ function escapeHtml(val) {
 function getStatusModeLabel(code) {
   const found = STATUS_MODES.find((m) => m.key === code);
   return found ? found.label : code;
+}
+
+/**
+ * Collapses item-level report rows to one row per employee, merging unique
+ * booking dates and combining item short names with quantities in one cell.
+ */
+function groupReportRows(rows = []) {
+  const byEmployee = new Map();
+
+  for (const row of rows) {
+    const key =
+      row.CUSTOMERID != null
+        ? `cid:${row.CUSTOMERID}`
+        : `emp:${row.EMPLOYEECODE || "-"}|${row.EMPLOYEENAME || ""}`;
+
+    let group = byEmployee.get(key);
+    if (!group) {
+      group = {
+        key,
+        EMPLOYEECODE: row.EMPLOYEECODE || "-",
+        EMPLOYEENAME: row.EMPLOYEENAME || "-",
+        dates: new Set(),
+        items: new Map(),
+        TOTALQTY: 0,
+      };
+      byEmployee.set(key, group);
+    }
+
+    const formattedDate = formatShortDate(row.BOOKINGDATE);
+    if (formattedDate && formattedDate !== "-") {
+      group.dates.add(formattedDate);
+    }
+
+    const shortName = String(row.SHORTNAME || row.ITEMNAME || "-").trim() || "-";
+    const qty = Number(row.QUANTITY || 0);
+    group.items.set(shortName, (group.items.get(shortName) || 0) + qty);
+    group.TOTALQTY += qty;
+  }
+
+  return Array.from(byEmployee.values()).map((group) => {
+    const itemEntries = Array.from(group.items.entries());
+    const ITEMTEXT =
+      itemEntries.length === 1
+        ? itemEntries[0][0]
+        : itemEntries.map(([name, qty]) => `${name} (${qty})`).join(", ");
+
+    return {
+      key: group.key,
+      EMPLOYEECODE: group.EMPLOYEECODE,
+      EMPLOYEENAME: group.EMPLOYEENAME,
+      BOOKINGDATES: Array.from(group.dates).join(", ") || "-",
+      ITEMTEXT,
+      TOTALQTY: group.TOTALQTY,
+    };
+  });
 }
 
 export default function BookingPrintReportModal({
@@ -112,26 +151,33 @@ export default function BookingPrintReportModal({
     fetchReport();
   }, [fetchReport]);
 
+  const groupedRows = useMemo(
+    () => groupReportRows(report?.ROWS || []),
+    [report?.ROWS]
+  );
+
   const handlePrint = () => {
     if (!report) return;
-    const { META, ROWS } = report;
+    const { META } = report;
     const generatedText = formatGeneratedIST(META.GENERATEDAT);
     const periodText = `${formatShortDate(META.FROMDATE)} to ${formatShortDate(META.TODATE)}`;
     const statusLabel = getStatusModeLabel(META.STATUSCODES);
 
-    const rowsHtml = ROWS.length
-      ? ROWS.map(
-          (r) => `
+    const rowsHtml = groupedRows.length
+      ? groupedRows
+          .map(
+            (r) => `
           <tr>
             <td>${escapeHtml(r.EMPLOYEECODE)}</td>
             <td>${escapeHtml(r.EMPLOYEENAME)}</td>
-            <td>${escapeHtml(formatShortDate(r.BOOKINGDATE))}</td>
-            <td>${escapeHtml(r.ITEMNAME)}</td>
-            <td>${escapeHtml(r.QUANTITY)}</td>
+            <td>${escapeHtml(r.BOOKINGDATES)}</td>
+            <td>${escapeHtml(r.ITEMTEXT)}</td>
+            <td>${escapeHtml(r.TOTALQTY)}</td>
             <td></td>
           </tr>
         `
-        ).join("")
+          )
+          .join("")
       : `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">No matching bookings found for this criteria.</td></tr>`;
 
     const printHtml = `<!DOCTYPE html>
@@ -248,12 +294,12 @@ export default function BookingPrintReportModal({
     td.num, th.num {
       text-align: left;
     }
-    .col-code { width: 14%; }
-    .col-name { width: 29%; }
-    .col-date { width: 15%; }
-    .col-item { width: 13%; }
+    .col-code { width: 12%; }
+    .col-name { width: 23%; }
+    .col-date { width: 14%; }
+    .col-item { width: 24%; }
     .col-qty  { width: 9%; }
-    .col-sign { width: 20%; }
+    .col-sign { width: 18%; }
     .footer {
       margin-top: 18px;
       padding-top: 10px;
@@ -418,8 +464,7 @@ export default function BookingPrintReportModal({
             <label className="block font-bold uppercase text-[0.65rem] text-slate-500 mb-1">
               From Date
             </label>
-            <input
-              type="date"
+            <DateInput
               value={fromDate}
               onChange={(e) => {
                 setFromDate(e.target.value);
@@ -434,8 +479,7 @@ export default function BookingPrintReportModal({
             <label className="block font-bold uppercase text-[0.65rem] text-slate-500 mb-1">
               To Date
             </label>
-            <input
-              type="date"
+            <DateInput
               value={toDate}
               min={fromDate}
               onChange={(e) => setToDate(e.target.value)}
@@ -507,28 +551,28 @@ export default function BookingPrintReportModal({
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 text-slate-800 font-bold">
-                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[14%]">
+                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[12%]">
                         Employee Code
                       </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[29%]">
+                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[23%]">
                         Employee Name
                       </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[15%]">
+                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[14%]">
                         Booking Date
                       </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[13%]">
+                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[24%]">
                         Item
                       </th>
                       <th className="border border-slate-300 px-2.5 py-2 text-left w-[9%]">
                         Quantity
                       </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[20%]">
+                      <th className="border border-slate-300 px-2.5 py-2 text-left w-[18%]">
                         Sign
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {report.ROWS.length === 0 ? (
+                    {groupedRows.length === 0 ? (
                       <tr>
                         <td
                           colSpan={6}
@@ -538,8 +582,8 @@ export default function BookingPrintReportModal({
                         </td>
                       </tr>
                     ) : (
-                      report.ROWS.map((row, idx) => (
-                        <tr key={`${row.BOOKID}-${idx}`}>
+                      groupedRows.map((row) => (
+                        <tr key={row.key}>
                           <td className="border border-slate-300 px-2.5 py-1.5 font-mono text-[11px]">
                             {row.EMPLOYEECODE}
                           </td>
@@ -547,13 +591,13 @@ export default function BookingPrintReportModal({
                             {row.EMPLOYEENAME}
                           </td>
                           <td className="border border-slate-300 px-2.5 py-1.5">
-                            {formatShortDate(row.BOOKINGDATE)}
+                            {row.BOOKINGDATES}
                           </td>
                           <td className="border border-slate-300 px-2.5 py-1.5">
-                            {row.ITEMNAME}
+                            {row.ITEMTEXT}
                           </td>
                           <td className="border border-slate-300 px-2.5 py-1.5">
-                            {row.QUANTITY}
+                            {row.TOTALQTY}
                           </td>
                           <td className="border border-slate-300 px-2.5 py-1.5" />
                         </tr>

@@ -3,7 +3,7 @@
    Read-only booking and revenue chart procedures
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSCHARTBOOKINGTREND') IS NOT NULL DROP PROCEDURE dbo.CMSCHARTBOOKINGTREND

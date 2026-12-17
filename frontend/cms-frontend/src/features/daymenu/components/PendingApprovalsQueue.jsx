@@ -12,6 +12,7 @@ import {
   EyeIcon,
   SparklesIcon,
 } from "@heroicons/react/24/outline";
+import { formatDate } from "../../../utils/date";
 
 export default function PendingApprovalsQueue({
   pendingList = [],
@@ -28,20 +29,10 @@ export default function PendingApprovalsQueue({
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  // Format date helper: "2026-10-30" -> "Fri, 30 Oct 2026"
+  // Format date helper: "2026-10-30" -> "30/10/2026"
   const formatSlotDate = (dateStr) => {
     if (!dateStr) return "";
-    try {
-      const d = new Date(dateStr.substring(0, 10) + "T00:00:00");
-      return d.toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return dateStr;
-    }
+    return formatDate(String(dateStr).substring(0, 10));
   };
 
   // Format time: "08:00:00" -> "08:00"
@@ -226,7 +217,7 @@ export default function PendingApprovalsQueue({
                         <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1">
                           <span>By: <strong className="text-slate-700">{slot.MENUSUBMITTEDBY}</strong></span>
                           {slot.MENUSUBMITTEDAT && (
-                            <span>{new Date(slot.MENUSUBMITTEDAT).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</span>
+                            <span>{formatDate(slot.MENUSUBMITTEDAT)}</span>
                           )}
                         </div>
                       )}

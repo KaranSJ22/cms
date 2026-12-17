@@ -73,6 +73,8 @@ cms/
 
 ## 2. Non-Negotiable Architecture Rules
 
+![Backend Request & Stored Procedure Pipeline](../Diagrams/developers/Backend.png)
+
 *(For production database rollout steps, SP syncing without wiping data, Sybase cutover, and error troubleshooting, see the [Maintainers Guide](maintainers-guide.md).)*
 
 1. **No Raw SQL in Node.js Repositories/Services:** Repositories must **only** invoke stored procedures using `callSP(...)` from `src/db/connection.js`. Never import `pool` in a module repository—keeping all SQL inside stored procedures ensures the future `DB_DIALECT=sybase` switch works cleanly from `connection.js`.

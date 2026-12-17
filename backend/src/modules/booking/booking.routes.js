@@ -1,7 +1,10 @@
 import express from "express";
 import { validate } from "../../middlewares/validate.middleware.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
-import { authorizeAnyCanteenRole } from "../../middlewares/role.middleware.js";
+import {
+  authorizeAnyCanteenRole,
+  authorizeSystemRoles,
+} from "../../middlewares/role.middleware.js";
 import {
   getActiveBookingController,
   getBookingController,
@@ -15,6 +18,7 @@ import {
   cancelBookingController,
   serveBookingController,
   noShowBookingController,
+  runNoShowSweepController,
   toggleKioskController,
   scanRfidController,
   serveBookingItemController,
@@ -36,6 +40,7 @@ import {
   serveBookingSchema,
   serveBookingItemSchema,
   noShowBookingSchema,
+  runNoShowSweepSchema,
   toggleKioskSchema,
   scanRfidSchema,
   getKitchenPrepSchema,
@@ -207,6 +212,15 @@ router.patch(
   authorizeAnyCanteenRole("CNTMGR", "CNTSTF"),
   validate(noShowBookingSchema),
   noShowBookingController
+);
+
+// Trigger end-of-day batch no-show sweep across all canteens (SYSADM only)
+router.post(
+  "/no-show-sweep",
+  authenticate,
+  authorizeSystemRoles("SYSADM"),
+  validate(runNoShowSweepSchema),
+  runNoShowSweepController
 );
 
 // Toggle Kiosk availability on a Day Menu

@@ -4,7 +4,7 @@ import { ForbiddenError, BadRequestError, NotFoundError, UnauthorizedError } fro
 import * as authService from "../auth/auth.service.js";
 import { WalkinService } from "../walkin/walkin.service.js";
 import * as KioskService from "./kiosk.service.js";
-import { STAFF_ROLES, isSysAdmin, hasAnyCanteenRole } from "../../utils/roles.js";
+import { STAFF_ROLES, isSysAdmin, hasAnyCanteenRole, canAccessCanteen } from "../../utils/roles.js";
 /** Returns kiosk terminal configuration resolved from client IP. */
 export const getKioskConfigController = async (req, res, next) => {
   try {
@@ -66,8 +66,8 @@ export const bookNextDayController = async (req, res, next) => {
 /** Retrieves booking header and line items for editing at the kiosk. */
 export const getKioskBookingDetailsController = async (req, res, next) => {
   try {
-    const bookingId = Number(req.params.bookingId);
-    const customerId = req.query.customerId ? Number(req.query.customerId) : null;
+    const bookingId = Number(req.validated?.params?.bookingId ?? req.params.bookingId);
+    const customerId = Number(req.validated?.query?.customerId ?? req.query.customerId);
     const result = await KioskService.getKioskBookingDetails(bookingId, customerId);
     return sendSuccess(res, result, "Booking details retrieved successfully");
   } catch (error) {
@@ -129,6 +129,10 @@ export const resolveServingBookingController = async (req, res, next) => {
     const kioskId = req.query.kioskId || req.kiosk?.kioskId || null;
     const daySlotId = req.query.daySlotId || null;
 
+    if (canteenId && !canAccessCanteen(req.user, canteenId, STAFF_ROLES)) {
+      throw new ForbiddenError("You are not assigned to this canteen for counter operations");
+    }
+
     const result = await KioskService.resolveServingBooking(identifier, canteenId, kioskId, daySlotId);
     return sendSuccess(res, result, "Booking resolved successfully");
   } catch (error) {
@@ -139,11 +143,11 @@ export const resolveServingBookingController = async (req, res, next) => {
 /** Marks a booking as served from the counter kiosk terminal. */
 export const serveBookingController = async (req, res, next) => {
   try {
-    const { bookingId, kioskId } = req.body;
+    const { bookingId, kioskId } = req.validated?.body || req.body;
     const userId = req.user.USERID;
     const effectiveKioskId = kioskId || req.kiosk?.kioskId || null;
 
-    const result = await KioskService.serveBooking(bookingId, userId, effectiveKioskId);
+    const result = await KioskService.serveBooking(bookingId, userId, effectiveKioskId, req.user);
     return sendSuccess(res, result, "Booking marked as served successfully");
   } catch (error) {
     next(error);
@@ -153,10 +157,10 @@ export const serveBookingController = async (req, res, next) => {
 /** Cancels an active booking at the serving counter with staff attribution and refund. */
 export const cancelCounterBookingController = async (req, res, next) => {
   try {
-    const { bookingId, cancelReason } = req.body;
+    const { bookingId, cancelReason } = req.validated?.body || req.body;
     const userId = req.user.USERID;
     const reason = cancelReason || `Cancelled at Serving Counter by Staff [User #${userId}]`;
-    const result = await KioskService.cancelCounterBooking(bookingId, userId, reason);
+    const result = await KioskService.cancelCounterBooking(bookingId, userId, reason, req.user);
     return sendSuccess(res, result, "Booking cancelled and refunded successfully");
   } catch (error) {
     next(error);
@@ -206,7 +210,7 @@ export const bootstrapPackageController = async (req, res, next) => {
 /** Ingests an offline booking outbox batch from a kiosk terminal. */
 export const syncOfflineController = async (req, res, next) => {
   try {
-    const payload = req.body;
+    const payload = req.validated?.body || req.body;
     const result = await KioskService.syncOfflineBatch(payload, req.kiosk);
     return sendSuccess(res, result, "Offline sync batch processed successfully");
   } catch (error) {
@@ -217,7 +221,7 @@ export const syncOfflineController = async (req, res, next) => {
 /** Ingests an offline serving events batch from a kiosk terminal. */
 export const syncServingEventsController = async (req, res, next) => {
   try {
-    const payload = req.body;
+    const payload = req.validated?.body || req.body;
     const result = await KioskService.syncServingEventsBatch(payload, req.kiosk);
     return sendSuccess(res, result, "Offline serving events sync batch processed successfully");
   } catch (error) {
@@ -319,8 +323,12 @@ export const counterWalkinCustomerController = async (req, res, next) => {
 /** Retrieves surplus walk-in menu items for today's active meal slot. */
 export const counterWalkinMenuController = async (req, res, next) => {
   try {
-    const canteenId = Number(req.query.canteenId) || 1;
+    const canteenId = Number(req.query.canteenId) || req.kiosk?.canteenId || 1;
     const ctypeCode = req.query.ctypeCode || "PRM";
+
+    if (!canAccessCanteen(req.user, canteenId, STAFF_ROLES)) {
+      throw new ForbiddenError("You are not assigned to this canteen for walk-in operations");
+    }
 
     const items = await WalkinService.getActiveMenu(canteenId, ctypeCode);
     const mapped = (items || []).map((it) => ({
@@ -345,18 +353,24 @@ export const counterWalkinMenuController = async (req, res, next) => {
 /** Dispenses and serves an atomic walk-in meal order at the counter. */
 export const counterWalkinServeController = async (req, res, next) => {
   try {
-    const { customerId, canteenId, serviceId, items } = req.body;
+    const { customerId, canteenId, serviceId, items, offlineUuid } = req.validated?.body || req.body;
     const staffUserId = req.user.USERID;
+    const effectiveCanteenId = Number(canteenId || req.kiosk?.canteenId || 1);
+
+    if (!canAccessCanteen(req.user, effectiveCanteenId, STAFF_ROLES)) {
+      throw new ForbiddenError("You are not assigned to this canteen for walk-in operations");
+    }
 
     const result = await WalkinService.serveWalkin(
       {
         customerId: Number(customerId),
-        canteenId: Number(canteenId || req.kiosk?.canteenId || 1),
+        canteenId: effectiveCanteenId,
         serviceId: Number(serviceId),
         items: (items || []).map((i) => ({
           dayMenuId: Number(i.dayMenuId),
           qty: Number(i.qty || 1),
         })),
+        offlineUuid,
       },
       staffUserId
     );

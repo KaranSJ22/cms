@@ -163,6 +163,10 @@ export const bulkCreateDayMenu = async (payload, userOrId) => {
   const user = typeof userOrId === "object" ? userOrId : { USERID: userOrId };
   const createdBy = user.USERID;
 
+  if (typeof userOrId === "object" && userOrId !== null && !canAccessCanteen(user, CANTEENID, ROLES.CNTMGR, ROLES.CNTAST)) {
+    throw new ForbiddenError("You are not assigned to plan menus for this canteen");
+  }
+
   // Cross-field time validation (Zod schema can't express this simply)
   if (ENDTIME <= STARTTIME) {
     throw new BadRequestError("ENDTIME must be strictly after STARTTIME");

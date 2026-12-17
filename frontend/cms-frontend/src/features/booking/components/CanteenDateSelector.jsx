@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { getActiveCanteens } from "../../dayslot/api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
 import { formatDateISO } from "../../../utils/date";
+import { DateInput } from "../../../components/ui/DateInput";
 
 export default function CanteenDateSelector({ onContextChange }) {
   const { customer, user, activeCanteenId } = useAuth();
@@ -66,8 +67,7 @@ export default function CanteenDateSelector({ onContextChange }) {
         </div>
         <div className="w-full md:flex-1">
           <label className="block text-sm font-medium text-slate-700 mb-1.5">Service Date</label>
-          <input
-            type="date"
+          <DateInput
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             min={new Date().toISOString().split("T")[0]}

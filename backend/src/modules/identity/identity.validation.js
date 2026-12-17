@@ -1,4 +1,21 @@
 import { z } from "zod";
+import { calendarDateTimeSchema, parseComparableTimestamp, tinyintFlagSchema } from "../../utils/validation.js";
+
+const keyTypeSchema = z
+  .enum(["QR", "RFID", "EMPCARD", "VISPASS", "TEMPTOKEN"])
+  .or(z.literal(""))
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional();
+
+const dateOrDateTimeSchema = calendarDateTimeSchema("Invalid date/time format");
+
+const mobileSchema = z
+  .string()
+  .trim()
+  .regex(/^[6-9][0-9]{9}$/, "Invalid mobile number")
+  .nullable()
+  .optional();
 
 export const createUserSchema = z.object({
   body: z
@@ -35,10 +52,19 @@ export const assignUserRoleSchema = z.object({
     .object({
       USERID: z.coerce.number().int().positive(),
       ROLEID: z.coerce.number().int().positive(),
-      VALIDFROM: z.string().datetime().nullable().optional(),
-      VALIDUNTIL: z.string().datetime().nullable().optional(),
+      VALIDFROM: dateOrDateTimeSchema.nullable().optional(),
+      VALIDUNTIL: dateOrDateTimeSchema.nullable().optional(),
     })
-    ,
+    .refine(
+      (data) =>
+        !data.VALIDFROM ||
+        !data.VALIDUNTIL ||
+        parseComparableTimestamp(data.VALIDUNTIL) >= parseComparableTimestamp(data.VALIDFROM),
+      {
+        message: "VALIDUNTIL cannot be before VALIDFROM",
+        path: ["VALIDUNTIL"],
+      }
+    ),
 });
 
 
@@ -58,13 +84,22 @@ export const createCustomerSchema = z.object({
 
       DISPNAME: z.string().trim().min(2).max(120),
 
-      STATUS: z.enum(["ACT", "DIS", "INACT"]).default("ACT"),
+      STATUS: z.enum(["ACT", "INACT", "DIS", "A", "I", "D", "B", "BLK", "S", "SUSP"]).default("ACT"),
 
-      VALIDFROM: z.string().datetime().nullable().optional(),
+      VALIDFROM: dateOrDateTimeSchema.nullable().optional(),
 
-      VALIDUNTIL: z.string().datetime().nullable().optional(),
+      VALIDUNTIL: dateOrDateTimeSchema.nullable().optional(),
     })
-    ,
+    .refine(
+      (data) =>
+        !data.VALIDFROM ||
+        !data.VALIDUNTIL ||
+        parseComparableTimestamp(data.VALIDUNTIL) >= parseComparableTimestamp(data.VALIDFROM),
+      {
+        message: "VALIDUNTIL cannot be before VALIDFROM",
+        path: ["VALIDUNTIL"],
+      }
+    ),
 });
 
 export const preRegisterPermanentEmployeeSchema = z.object({
@@ -77,7 +112,7 @@ export const preRegisterPermanentEmployeeSchema = z.object({
         .regex(/^[A-Za-z0-9_-]{7}$/, "Invalid employee code format"),
       DEFAULTCANTEENID: z.coerce.number().int().positive("Valid Default Canteen ID is required").optional(),
       CANTEENID: z.coerce.number().int().positive("Valid Default Canteen ID is required").optional(),
-      KEYTYPE: z.string().trim().max(30).nullable().optional(),
+      KEYTYPE: keyTypeSchema,
       KEYVALUE: z.string().trim().max(255).nullable().optional(),
     })
     .refine((data) => Boolean(data.DEFAULTCANTEENID || data.CANTEENID), {
@@ -93,38 +128,60 @@ export const searchEmployeesSchema = z.object({
 });
 
 export const createContractEmployeeSchema = z.object({
-  body: z.object({
-    CONTCODE: z
-      .string()
-      .trim()
-      .length(7, "Contract code must be strictly 7 characters")
-      .regex(/^[A-Za-z0-9_-]{7}$/, "CONTCODE contains invalid characters"),
-    FULLNAME: z.string().trim().min(2).max(120),
-    EMAIL: z.string().trim().email().max(120).nullable().optional(),
-    MOBILENO: z.string().trim().min(7).max(20).nullable().optional(),
-    VENDORNAME: z.string().trim().max(150).nullable().optional(),
-    CONTSTART: z.string().trim().nullable().optional(),
-    CONTEND: z.string().trim().nullable().optional(),
-    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
-    DISPNAME: z.string().trim().min(2).max(120).nullable().optional(),
-    PASSWORD: z.string().min(6).max(72).optional(),
-    KEYTYPE: z.string().trim().max(30).nullable().optional(),
-    KEYVALUE: z.string().trim().max(255).nullable().optional(),
-    EXPIRESAT: z.string().trim().nullable().optional(),
-  }),
+  body: z
+    .object({
+      CONTCODE: z
+        .string()
+        .trim()
+        .length(7, "Contract code must be strictly 7 characters")
+        .regex(/^[A-Za-z0-9_-]{7}$/, "CONTCODE contains invalid characters"),
+      FULLNAME: z.string().trim().min(2).max(120),
+      EMAIL: z.string().trim().email().max(120).nullable().optional(),
+      MOBILENO: mobileSchema,
+      VENDORNAME: z.string().trim().max(150).nullable().optional(),
+      CONTSTART: dateOrDateTimeSchema.nullable().optional(),
+      CONTEND: dateOrDateTimeSchema.nullable().optional(),
+      DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+      DISPNAME: z.string().trim().min(2).max(120).nullable().optional(),
+      PASSWORD: z.string().min(6).max(72).optional(),
+      KEYTYPE: keyTypeSchema,
+      KEYVALUE: z.string().trim().max(255).nullable().optional(),
+      EXPIRESAT: dateOrDateTimeSchema.nullable().optional(),
+    })
+    .refine(
+      (data) =>
+        !data.CONTSTART ||
+        !data.CONTEND ||
+        data.CONTEND.slice(0, 10) >= data.CONTSTART.slice(0, 10),
+      {
+        message: "CONTEND cannot be before CONTSTART",
+        path: ["CONTEND"],
+      }
+    ),
 });
 
 export const updateContractEmployeeSchema = z.object({
   params: z.object({
     customerId: z.coerce.number().int().positive(),
   }),
-  body: z.object({
-    STATUSCODE: z.enum(["ACT", "INACT"]).optional(),
-    VENDORNAME: z.string().trim().max(150).nullable().optional(),
-    CONTSTART: z.string().trim().nullable().optional(),
-    CONTEND: z.string().trim().nullable().optional(),
-    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
-  }),
+  body: z
+    .object({
+      STATUSCODE: z.enum(["ACT", "INACT"]).optional(),
+      VENDORNAME: z.string().trim().max(150).nullable().optional(),
+      CONTSTART: dateOrDateTimeSchema.nullable().optional(),
+      CONTEND: dateOrDateTimeSchema.nullable().optional(),
+      DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+    })
+    .refine(
+      (data) =>
+        !data.CONTSTART ||
+        !data.CONTEND ||
+        data.CONTEND.slice(0, 10) >= data.CONTSTART.slice(0, 10),
+      {
+        message: "CONTEND cannot be before CONTSTART",
+        path: ["CONTEND"],
+      }
+    ),
 });
 
 export const listContractEmployeesSchema = z.object({
@@ -135,24 +192,25 @@ export const listContractEmployeesSchema = z.object({
 });
 
 export const createVisitorSchema = z.object({
-  body: z.object({
-    LOGINID: z
-      .string()
-      .trim()
-      .min(3, "LOGINID must be at least 3 characters")
-      .max(50, "LOGINID must be at most 50 characters")
-      .regex(/^[A-Za-z0-9@._-]+$/, "LOGINID contains invalid characters"),
-    VISNAME: z.string().trim().min(2).max(120),
-    VISMOBILE: z.string().trim().min(7).max(20).nullable().optional(),
-    VISORG: z.string().trim().max(150).nullable().optional(),
-    VISPURPOSE: z.string().trim().max(255).nullable().optional(),
-    VISDATE: z.string().trim().min(1, "Visit date is required"),
-    VALIDUNTIL: z.string().trim().min(1, "Valid until is required"),
-    DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
-    PASSWORD: z.string().min(6).max(72).optional(),
-    KEYTYPE: z.string().trim().max(30).nullable().optional(),
-    KEYVALUE: z.string().trim().max(255).nullable().optional(),
-  }),
+  body: z
+    .object({
+      VISNAME: z.string().trim().min(2).max(120),
+      VISMOBILE: mobileSchema,
+      VISORG: z.string().trim().max(150).nullable().optional(),
+      VISPURPOSE: z.string().trim().max(255).nullable().optional(),
+      VISDATE: dateOrDateTimeSchema,
+      VALIDUNTIL: dateOrDateTimeSchema,
+      DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
+      KEYTYPE: keyTypeSchema,
+      KEYVALUE: z.string().trim().max(255).nullable().optional(),
+    })
+    .refine(
+      (data) => parseComparableTimestamp(data.VALIDUNTIL) >= parseComparableTimestamp(data.VISDATE),
+      {
+        message: "VALIDUNTIL cannot be before VISDATE",
+        path: ["VALIDUNTIL"],
+      }
+    ),
 });
 
 export const updateVisitorSchema = z.object({
@@ -160,10 +218,10 @@ export const updateVisitorSchema = z.object({
     customerId: z.coerce.number().int().positive(),
   }),
   body: z.object({
-    VISMOBILE: z.string().trim().min(7).max(20).nullable().optional(),
+    VISMOBILE: mobileSchema,
     VISORG: z.string().trim().max(150).nullable().optional(),
     VISPURPOSE: z.string().trim().max(255).nullable().optional(),
-    VALIDUNTIL: z.string().trim().nullable().optional(),
+    VALIDUNTIL: dateOrDateTimeSchema.nullable().optional(),
     STATUSCODE: z.enum(["ACT", "INACT", "A", "I"]).nullable().optional(),
     DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
   }),
@@ -183,15 +241,25 @@ export const assignCanteenRoleSchema = z.object({
       CANTEENID: z.coerce.number().int().positive("Canteen ID must be a positive integer").optional(),
       CANTEENIDS: z.array(z.coerce.number().int().positive()).min(1).optional(),
       DEFAULTCANTEENID: z.coerce.number().int().positive().optional().nullable(),
-      ISDEFAULT: z.coerce.number().int().min(0).max(1).default(0),
-      VALIDFROM: z.string().nullable().optional(),
-      VALIDUNTIL: z.string().nullable().optional(),
+      ISDEFAULT: tinyintFlagSchema.default(0),
+      VALIDFROM: dateOrDateTimeSchema.nullable().optional(),
+      VALIDUNTIL: dateOrDateTimeSchema.nullable().optional(),
     })
     .refine(
       (data) => Boolean(data.CANTEENID) || (Array.isArray(data.CANTEENIDS) && data.CANTEENIDS.length > 0),
       {
         message: "At least one Canteen ID is required",
         path: ["CANTEENIDS"],
+      }
+    )
+    .refine(
+      (data) =>
+        !data.VALIDFROM ||
+        !data.VALIDUNTIL ||
+        parseComparableTimestamp(data.VALIDUNTIL) >= parseComparableTimestamp(data.VALIDFROM),
+      {
+        message: "VALIDUNTIL cannot be before VALIDFROM",
+        path: ["VALIDUNTIL"],
       }
     ),
 });

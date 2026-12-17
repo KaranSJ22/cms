@@ -1,4 +1,5 @@
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import { formatDate } from "../../../../utils/date";
 
 export default function DayBookingsDrawer({
   selectedDayBookings,
@@ -16,12 +17,7 @@ export default function DayBookingsDrawer({
               Daily Record
             </span>
             <h3 className="text-base font-black text-slate-900">
-              {new Date(selectedDayBookings.dateStr).toLocaleDateString("en-US", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
+              {formatDate(selectedDayBookings.dateStr)}
             </h3>
           </div>
           <button

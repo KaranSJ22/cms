@@ -153,11 +153,16 @@ export const getCustomerWallet = async (customerId) => {
  * @param {string} [reason="Cancelled at Kiosk"] - Cancellation reason.
  * @returns {Promise<Array<Array<Object>>>} Raw `allSets` returned by `CMSCANCELBOOK`.
  */
-export const cancelBooking = async (bookingId, userId, reason = "Cancelled at Kiosk") => {
+export const cancelBooking = async (
+  bookingId,
+  userId,
+  reason = "Cancelled at Kiosk",
+  isStaffOverride = false
+) => {
   const { allSets } = await callSP("CMSCANCELBOOK", [
     bookingId,
     userId,
-    0,
+    isStaffOverride ? 1 : 0,
     reason,
   ]);
   return allSets;

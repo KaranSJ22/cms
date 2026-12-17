@@ -16,6 +16,8 @@ import {
   InformationCircleIcon,
   LockClosedIcon,
 } from "@heroicons/react/24/outline";
+import { formatDateTime } from "../../../utils/date";
+import { DateTimeInput } from "../../../components/ui/DateInput";
 
 export default function OfficialBookingForm({ onSuccess, initialData = null }) {
   const [canteens, setCanteens] = useState([]);
@@ -137,13 +139,7 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
   }
 
   const formattedEventDate = eventDateTime
-    ? new Date(eventDateTime).toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
+    ? formatDateTime(eventDateTime)
     : null;
 
   const handleSubmit = async (e) => {
@@ -161,6 +157,22 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
     }
     if (!selectedComboId) {
       setError("Please select a combo package");
+      return;
+    }
+    if (purpose.trim().length < 3) {
+      setError("Purpose / meeting title must be at least 3 characters");
+      return;
+    }
+    if (venue.trim().length < 2) {
+      setError("Venue / location must be at least 2 characters");
+      return;
+    }
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+      setError("Quantity must be at least 1");
+      return;
+    }
+    if (!Number.isInteger(Number(noOfPeople)) || Number(noOfPeople) < 1) {
+      setError("Number of people must be at least 1");
       return;
     }
     if (!eventDateTime) {
@@ -425,6 +437,8 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
                 <input
                   type="text"
                   placeholder="e.g. Project Review Meeting / VIP Seminar"
+                  minLength={3}
+                  maxLength={255}
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition text-sm"
@@ -440,6 +454,8 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
                   <input
                     type="text"
                     placeholder="e.g. Conference Hall A, 2nd Floor"
+                    minLength={2}
+                    maxLength={255}
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
                     className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition text-sm"
@@ -455,8 +471,7 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                   Event Date & Time *
                 </label>
-                <input
-                  type="datetime-local"
+                <DateTimeInput
                   value={eventDateTime}
                   onChange={(e) => setEventDateTime(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition text-sm font-medium"
@@ -471,6 +486,7 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
                 <input
                   type="number"
                   min="1"
+                  step="1"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
                   onWheel={(e) => e.target.blur()}
@@ -487,6 +503,7 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
                 <input
                   type="number"
                   min="1"
+                  step="1"
                   value={noOfPeople}
                   onChange={(e) => setNoOfPeople(e.target.value)}
                   onWheel={(e) => e.target.blur()}

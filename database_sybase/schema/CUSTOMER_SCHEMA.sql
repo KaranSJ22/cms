@@ -9,7 +9,7 @@
      of non-NULL USERID enforced in stored procedures (CMSADDCUST/CMSUPDCUST).
    - DEFCANTEENID stores each customer's default canteen preference.
    ============================================================ */
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_CUSTOMER') IS NOT NULL DROP TABLE dbo.CMS_CUSTOMER

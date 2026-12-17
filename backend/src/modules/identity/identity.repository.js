@@ -452,7 +452,7 @@ export const findVisitorByCustomerId = async (customerId) => {
 };
 
 /**
- * Registers a portal visitor with login credentials and default `MUSTCHANGEPWD = 1` via `CMSREGVIS`.
+ * Registers a visitor (`VIS`) with generated customer profile, wallet, and optional access key via `CMSREGVIS` (no portal login).
  * @param {Object} params - Visitor registration payload aligned with `CMSREGVIS`.
  * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, VISITORID, WALLETID, ACCKEYID }`.
  */
@@ -466,10 +466,7 @@ export const registerVisitorUsingProcedure = async ({
   KEYTYPE = null,
   KEYVALUE = null,
   CREATEDBY,
-  LOGINID,
-  PWDHASH,
   DEFAULTCANTEENID = null,
-  MUSTCHANGEPWD = 1,
 }) => {
   const { firstRow } = await callSP("CMSREGVIS", [
     VISNAME,
@@ -481,10 +478,7 @@ export const registerVisitorUsingProcedure = async ({
     KEYTYPE,
     KEYVALUE,
     Number(CREATEDBY),
-    LOGINID,
-    PWDHASH,
     DEFAULTCANTEENID ? Number(DEFAULTCANTEENID) : null,
-    MUSTCHANGEPWD ? 1 : 0,
   ]);
   return firstRow;
 };

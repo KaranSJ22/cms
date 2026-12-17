@@ -4,10 +4,12 @@ import { getServices } from "../../services/api/servicesApi";
 import { getActiveCanteens } from "../../dayslot/api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
 import { formatINR } from "../../../utils/formatters";
+import { formatDate } from "../../../utils/date";
 import { filterAccessibleCanteens } from "../../../utils/roles";
 import PageHeader from "../../../components/common/PageHeader";
 import { ArrowPathIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import BookingPrintReportModal from "../components/BookingPrintReportModal";
+import { DateInput } from "../../../components/ui/DateInput";
 
 export default function BookingsMonitorPage() {
   const { user, activeCanteenId, setActiveCanteenId } = useAuth();
@@ -270,8 +272,7 @@ export default function BookingsMonitorPage() {
             <label className="block text-[0.7rem] font-bold uppercase tracking-wider text-slate-500 mb-1">
               Serving Date
             </label>
-            <input
-              type="date"
+            <DateInput
               value={filterDate}
               onChange={(e) => setFilterDate(e.target.value)}
               className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
@@ -429,7 +430,7 @@ export default function BookingsMonitorPage() {
                         )}
                         {isPending && isFuture && (
                           <span
-                            title={`Scheduled for ${b.SERVICEDATE?.slice(0, 10) || filterDate}. Serving opens on the day of service.`}
+                            title={`Scheduled for ${formatDate(b.SERVICEDATE || filterDate)}. Serving opens on the day of service.`}
                             className="inline-block px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed select-none"
                           >
                             Future Order
@@ -525,7 +526,7 @@ export default function BookingsMonitorPage() {
               <div>
                 <span className="text-slate-400 block">Service / Date</span>
                 <strong className="text-slate-800">
-                  {selectedBooking.HEADER.SERVNAME} ({selectedBooking.HEADER.SERVICEDATE?.slice(0, 10)})
+                  {selectedBooking.HEADER.SERVNAME} ({formatDate(selectedBooking.HEADER.SERVICEDATE)})
                 </strong>
               </div>
               <div>
@@ -575,7 +576,7 @@ export default function BookingsMonitorPage() {
                 <div>
                   <strong className="font-bold">Future Booking Notice:</strong>
                   <p className="mt-0.5 text-amber-800">
-                    This order is scheduled for {selectedBooking.HEADER.SERVICEDATE?.slice(0, 10)}. Food dispensing and attendance status can only be recorded on the day of service.
+                    This order is scheduled for {formatDate(selectedBooking.HEADER.SERVICEDATE)}. Food dispensing and attendance status can only be recorded on the day of service.
                   </p>
                 </div>
               </div>

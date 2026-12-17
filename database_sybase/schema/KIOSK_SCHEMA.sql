@@ -9,7 +9,7 @@
    - KEY IX_... (non-unique index) replaced with CREATE INDEX.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_KIOSK') IS NOT NULL

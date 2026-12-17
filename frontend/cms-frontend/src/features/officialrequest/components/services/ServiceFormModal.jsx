@@ -46,6 +46,8 @@ export default function ServiceFormModal({
             <input
               type="text"
               placeholder="e.g. Official Meeting Snack / High Tea"
+              maxLength={100}
+              minLength={2}
               value={serviceForm.SERVNAME}
               onChange={(e) =>
                 setServiceForm({ ...serviceForm, SERVNAME: e.target.value })
@@ -61,6 +63,7 @@ export default function ServiceFormModal({
             </label>
             <textarea
               rows="2"
+              maxLength={500}
               placeholder="Brief description of when this service applies"
               value={serviceForm.DESCR}
               onChange={(e) =>
@@ -77,6 +80,7 @@ export default function ServiceFormModal({
             <input
               type="number"
               min="1"
+              step="1"
               value={serviceForm.CUTOFFHOURS}
               onChange={(e) =>
                 setServiceForm({

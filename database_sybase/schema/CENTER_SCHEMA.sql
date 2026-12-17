@@ -9,7 +9,7 @@
    - UNIQUE index on CENTERCODE enforces one code per campus.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_CENTER') IS NOT NULL

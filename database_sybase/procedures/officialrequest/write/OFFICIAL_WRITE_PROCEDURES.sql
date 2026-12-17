@@ -18,7 +18,7 @@
      13. CMSOFFUPDATEDISHPREP    — Daily kitchen dish batch cooking status
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 /* ============================================================

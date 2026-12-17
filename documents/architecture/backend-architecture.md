@@ -116,6 +116,8 @@ The Express application factory configures global middleware, security policies,
 
 ## 4. Layered Architectural Pattern (N-Tier)
 
+![Backend Request & Stored Procedure Pipeline](../Diagrams/developers/Backend.png)
+
 Requests flow through a unidirectional, layered pipeline where each tier maintains dedicated responsibilities:
 
 ```mermaid

@@ -1,7 +1,9 @@
 /* ============================================================
    FILE    : SEED_DATA.sql
    ENGINE  : SAP Sybase ASE 16
-   PURPOSE : Seeds roles, customer types, booking types, users,
+   SCOPE   : DEVELOPMENT / DEMO ONLY — DO NOT RUN IN PRODUCTION.
+             For production, run SEED_STATIC_PROD.sql instead.
+   PURPOSE : Seeds static lookups plus sample dev/demo users,
              centers, canteens, role mappings, customers, employee/
              visitor profiles, approval level map, wallets, and kiosks.
    NOTES   :
@@ -13,7 +15,7 @@
      one table per batch.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- ============================================================
@@ -310,56 +312,8 @@ GO
 DROP PROCEDURE dbo.TMP_SEED_ONE_CUSTOMER
 GO
 
--- Dummy HR Master Data (cowaa.VIAD_EMPLOYEE & cowaa.TBAD_EMPPHONENUMBER -> cowaa.CMS_VEMP)
-IF OBJECT_ID('dbo.TMP_SEED_ONE_VEMP') IS NOT NULL
-    DROP PROCEDURE dbo.TMP_SEED_ONE_VEMP
-GO
-
-CREATE PROCEDURE dbo.TMP_SEED_ONE_VEMP
-    @PEMPCODE VARCHAR(7),
-    @PNAME    VARCHAR(120),
-    @PGRADE   VARCHAR(4),
-    @PDESG    VARCHAR(100),
-    @PDIVN    VARCHAR(100),
-    @PEMAIL   VARCHAR(120)
-AS
-BEGIN
-    SET NOCOUNT ON
-    IF EXISTS (SELECT 1 FROM cowaa.VIAD_EMPLOYEE WHERE EMPLOYEECODE = @PEMPCODE)
-        UPDATE cowaa.VIAD_EMPLOYEE
-        SET EMPLOYEENAME = @PNAME, SERVICESTATCODE = 'A', GRADECODE = @PGRADE,
-            DESGSHORTNAME = @PDESG, DESGFULLNAME = @PDESG,
-            DIVNSHORTNAME = @PDIVN, DIVNFULLNAME = @PDIVN,
-            CENTRECODE = 'HQ', CENTRESHORTNAME = 'HQ'
-        WHERE EMPLOYEECODE = @PEMPCODE
-    ELSE
-        INSERT INTO cowaa.VIAD_EMPLOYEE
-            (EMPLOYEECODE, SALUTATIONCODE, EMPLOYEENAME, SERVICESTATCODE, GRADECODE,
-             DESGCODE, DESGSHORTNAME, DESGFULLNAME, DIVNCODE, DIVNSHORTNAME, DIVNFULLNAME,
-             SECTIONCODE, SECTIONSHNAME, SECTIONFULLNAME, CENTRECODE, CENTRESHORTNAME)
-        VALUES (@PEMPCODE, 'SHRI', @PNAME, 'A', @PGRADE,
-                @PGRADE, @PDESG, @PDESG, 'DIV', @PDIVN, @PDIVN,
-                'SEC', @PDIVN, @PDIVN, 'HQ', 'HQ')
-
-    IF EXISTS (SELECT 1 FROM cowaa.TBAD_EMPPHONENUMBER WHERE EMPLOYEECODE = @PEMPCODE)
-        UPDATE cowaa.TBAD_EMPPHONENUMBER SET EMAILIDOFFC = @PEMAIL WHERE EMPLOYEECODE = @PEMPCODE
-    ELSE
-        INSERT INTO cowaa.TBAD_EMPPHONENUMBER (EMPLOYEECODE, EMAILIDOFFC) VALUES (@PEMPCODE, @PEMAIL)
-END
-GO
-
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000001', 'Perm Emp 1', 'SE',   'Engineer SE',      'Propulsion',  'perm1@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000002', 'Perm Emp 2', 'SD',   'Engineer SD',      'Propulsion',  'perm2@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000003', 'Perm Emp 3', 'SC',   'Scientist SC',     'Avionics',    'perm3@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000004', 'Perm Emp 4', 'SB01', 'Technician B',     'Avionics',    'perm4@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000005', 'Perm Emp 5', 'SD',   'Admin Officer',    'Admin',       'perm5@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000006', 'Perm Emp 6', 'SD',   'Accounts Officer', 'Accounts',    'perm6@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000007', 'Perm Emp 7', 'SG',   'Director',         'Directorate', 'perm7@isro.gov.in'
-EXEC dbo.TMP_SEED_ONE_VEMP 'P000008', 'Perm Emp 8', 'SE',   'Engineer SE',      'Avionics',    NULL
-GO
-
-DROP PROCEDURE dbo.TMP_SEED_ONE_VEMP
-GO
+-- Note: Permanent employees read from existing cowaa.CMS_VEMP (VIAD_EMPLOYEE & TBAD_EMPPHONENUMBER).
+-- Do not insert or modify cowaa.VIAD_EMPLOYEE / cowaa.TBAD_EMPPHONENUMBER in production.
 
 -- Permanent Employees (with Grade Codes for Official Request approval workflow)
 IF OBJECT_ID('dbo.TMP_SEED_ONE_PERMEMP') IS NOT NULL

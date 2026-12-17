@@ -4,6 +4,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { getBookings } from "../booking/api/bookingApi";
 import { fetchWallet } from "../wallet/api/walletApi";
 import { formatINR } from "../../utils/formatters";
+import { formatDate } from "../../utils/date";
 import {
   ShoppingBagIcon,
   DocumentTextIcon,
@@ -198,7 +199,7 @@ export default function EmployeeHomePage() {
           </div>
           {todayBookings.length > 0 && (
             <span className="px-2.5 py-0.5 rounded text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-200">
-              {todayStr}
+              {formatDate(todayStr)}
             </span>
           )}
         </div>

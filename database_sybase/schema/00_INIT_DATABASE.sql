@@ -7,13 +7,13 @@
    ============================================================ */
 
 -- Select the CMS production database
-USE CMS_DB
+USE cowaa
 GO
 
 -- Verify we are on the correct database
-IF DB_NAME() != 'CMS_DB'
+IF DB_NAME() != 'cowaa'
 BEGIN
-    RAISERROR 20000 'FATAL: Not connected to CMS_DB. Aborting deployment.'
+    RAISERROR 20000 'FATAL: Not connected to cowaa. Aborting deployment.'
     RETURN
 END
 GO
@@ -21,5 +21,5 @@ GO
 -- Confirm page-size is 8KB (minimum recommended for CMS row widths)
 -- DBA must verify: sp_configure 'default data cache size'
 -- isql -S <server> -U sa -Q "sp_configure 'page size'"
-PRINT 'CMS_DB context established. Proceed with schema creation.'
+PRINT 'cowaa context established. Proceed with schema creation.'
 GO

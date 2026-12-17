@@ -21,7 +21,7 @@
    - UNIQUE KEY inside CREATE TABLE -> separate CREATE UNIQUE INDEX.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in strict reverse FK dependency order

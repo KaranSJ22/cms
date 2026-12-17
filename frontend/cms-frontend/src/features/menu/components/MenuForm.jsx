@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getServices } from '../../services/api/servicesApi';
 import { getCustomerTypes } from '../../common/api/commonApi';
+import { DateInput } from '../../../components/ui/DateInput';
 
 export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
   const navigate = useNavigate();
@@ -110,8 +111,9 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
         newErrors.pricing = 'Please provide at least one customer type price rate.';
       } else {
         priceEntries.forEach(([code, val]) => {
-          if (Number(val) <= 0) {
-            newErrors[`price_${code}`] = 'Price must be greater than 0';
+          const num = Number(val);
+          if (num <= 0 || num > 99999999.99) {
+            newErrors[`price_${code}`] = 'Price must be between 0.01 and 99,999,999.99';
           }
         });
       }
@@ -356,8 +358,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
                       <label className="block text-[0.72rem] font-semibold text-slate-700 mb-1">
                         Effective From Date <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={effFrom}
                         onChange={(e) => setEffFrom(e.target.value)}
                         className={`w-full px-3 py-1.5 text-xs bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/30 ${
@@ -411,6 +412,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
                           type="number"
                           step="0.01"
                           min="0.01"
+                          max="99999999.99"
                           placeholder="0.00"
                           value={prices[ct.CTYPECODE] || ''}
                           onChange={(e) => handlePriceChange(ct.CTYPECODE, e.target.value)}

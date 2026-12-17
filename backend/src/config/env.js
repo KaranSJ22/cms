@@ -51,7 +51,7 @@ export const env = {
   DB_SERVER: process.env.DB_SERVER || process.env.DB_HOST || "localhost",
   DB_USER: process.env.DB_USER || "root",
   DB_PASSWORD: process.env.DB_PASSWORD || "",
-  DB_NAME: process.env.DB_NAME || "CMS_DB",
+  DB_NAME: process.env.DB_NAME || "cowaa",
   DB_SSL: process.env.DB_SSL === "true",
   DB_CONNECTION_LIMIT: Number(process.env.DB_CONNECTION_LIMIT) || 25,
   DB_POOL_MIN: Number(process.env.DB_POOL_MIN) || 2,
@@ -62,4 +62,8 @@ export const env = {
   SSO_SECRET_KEY: process.env.SSO_SECRET_KEY,
   DEFAULT_TEMP_PASSWORD: process.env.DEFAULT_TEMP_PASSWORD || "Welcome@123",
   CLIENT_RESET_PWD_SP: process.env.CLIENT_RESET_PWD_SP || "",
+  TRUST_PROXY: process.env.TRUST_PROXY ?? "loopback",
+  NOSHOW_SWEEP_ENABLED: process.env.NOSHOW_SWEEP_ENABLED !== "false",
+  NOSHOW_SWEEP_TIME_IST: process.env.NOSHOW_SWEEP_TIME_IST || "00:15",
+  NOSHOW_SWEEP_USER_ID: Number(process.env.NOSHOW_SWEEP_USER_ID) || 1,
 };

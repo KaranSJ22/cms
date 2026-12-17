@@ -120,8 +120,8 @@ export default function CanteenFacilitiesPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (!canteenForm.CANTEENNAME.trim()) {
-      setFormError('Canteen facility name is required.');
+    if (canteenForm.CANTEENNAME.trim().length < 2) {
+      setFormError('Canteen facility name must be at least 2 characters.');
       return;
     }
 
@@ -134,8 +134,8 @@ export default function CanteenFacilitiesPage() {
           STATUSCODE: editingCanteen.STATUSCODE || 'ACT',
         });
       } else {
-        if (!canteenForm.CANTEENCODE.trim()) {
-          setFormError('Canteen Code is required.');
+        if (canteenForm.CANTEENCODE.trim().length < 2) {
+          setFormError('Canteen Code must be at least 2 characters.');
           return;
         }
 
@@ -422,6 +422,8 @@ export default function CanteenFacilitiesPage() {
                     <input
                       type="text"
                       required
+                      minLength={2}
+                      maxLength={20}
                       value={canteenForm.CANTEENCODE}
                       onChange={(e) =>
                         setCanteenForm({ ...canteenForm, CANTEENCODE: e.target.value.toUpperCase() })
@@ -440,6 +442,8 @@ export default function CanteenFacilitiesPage() {
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={120}
                   value={canteenForm.CANTEENNAME}
                   onChange={(e) => setCanteenForm({ ...canteenForm, CANTEENNAME: e.target.value })}
                   placeholder="e.g. Propulsion Wing Dining Hall"
@@ -453,6 +457,7 @@ export default function CanteenFacilitiesPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={150}
                   value={canteenForm.LOCATION}
                   onChange={(e) => setCanteenForm({ ...canteenForm, LOCATION: e.target.value })}
                   placeholder="e.g. Building 22, Ground Floor"

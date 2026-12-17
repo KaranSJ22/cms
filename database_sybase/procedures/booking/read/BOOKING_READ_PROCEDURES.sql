@@ -2,7 +2,7 @@
    BOOKING_READ_PROCEDURES.sql  —  Sybase ASE 16
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 /* ============================================================
@@ -482,10 +482,12 @@ BEGIN
     SELECT
         B.BOOKID,
         B.BOOKNO,
+        C.CUSTOMERID,
         ST.STATUSCODE,
         COALESCE(PE.EMPCODE, CE.CONTCODE, OE.EMPCODE, U.LOGINID, '-') AS EMPLOYEECODE,
         C.DISPNAME AS EMPLOYEENAME,
         B.SERVICEDATE AS BOOKINGDATE,
+        COALESCE(NULLIF(LTRIM(RTRIM(MI.SHORTNAME)), ''), MI.ITEMNAME) AS SHORTNAME,
         MI.ITEMNAME,
         BI.QTY AS QUANTITY
     FROM dbo.CMS_BOOKING B

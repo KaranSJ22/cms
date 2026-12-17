@@ -10,7 +10,7 @@
      + trigger so multiple NULL rows are permitted (MySQL parity).
    - FOR UPDATE trigger updates CMS_WALLET.UPDATEDAT automatically.
    ============================================================ */
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_WALLETTRAN') IS NOT NULL DROP TABLE dbo.CMS_WALLETTRAN

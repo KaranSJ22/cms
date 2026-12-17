@@ -1,8 +1,11 @@
 import * as bookingRepository from "./booking.repository.js";
 import * as daymenuService from "../daymenu/daymenu.service.js";
+import { getResourceCanteenId } from "../canteen/canteen.service.js";
 import { BadRequestError, NotFoundError, ForbiddenError } from "../../common/errors/appError.js";
-import { isPastCutoff, toMySQLDate, getTodayIST } from "../../utils/dateTime.js";
+import { isPastCutoff, toMySQLDate, getTodayIST, getYesterdayIST } from "../../utils/dateTime.js";
+import { env } from "../../config/env.js";
 import {
+  ROLES,
   STAFF_ROLES,
   isSysAdmin,
   hasAnyCanteenRole,
@@ -406,7 +409,13 @@ export const listBookings = async (filters, user = null) => {
  * @param {number|string} daySlotId - Day slot ID
  * @returns {Promise<Array<object>>} Kitchen prep rows
  */
-export const fetchKitchenPrep = async (daySlotId) => {
+export const fetchKitchenPrep = async (daySlotId, user = null) => {
+  if (user) {
+    const canteenId = await getResourceCanteenId("DAYSLOT", daySlotId);
+    if (canteenId && !canAccessCanteen(user, canteenId, STAFF_ROLES)) {
+      throw new ForbiddenError("You are not assigned to this canteen's kitchen preparation data");
+    }
+  }
   return await bookingRepository.getKitchenPrep(daySlotId);
 };
 
@@ -418,7 +427,11 @@ export const fetchKitchenPrep = async (daySlotId) => {
  * @returns {Promise<object|null>} Created booking summary row
  */
 export const createBooking = async (data, user) => {
-  const customerId = user?.CUSTOMERID || data.PCUSTOMERID;
+  const isStaffOrAdmin = isSysAdmin(user) || hasAnyCanteenRole(user, STAFF_ROLES);
+  const customerId = user?.CUSTOMERID || (isStaffOrAdmin ? data.PCUSTOMERID : null);
+  if (!customerId) {
+    throw new ForbiddenError("A linked customer profile is required to place a booking");
+  }
 
   // Validate BOOKUNTIL in batch
   if (data.PITEMSJSON && data.PITEMSJSON.length > 0) {
@@ -561,40 +574,48 @@ export const cancelBooking = async (bookingId, data, user) => {
 
   assertCanAccessBooking(bookingInfo, user, "cancel");
 
-  // Check if past cancel cutoff
-  const activeItems = (bookingInfo.ITEMS || []).filter(
-    (item) => item.STATUSCODE === "CRT" || item.STATUSID === 30
-  );
+  const canteenId = bookingInfo.HEADER.CANTEENID ? Number(bookingInfo.HEADER.CANTEENID) : null;
+  const isAuthorizedStaff = canteenId ? canAccessCanteen(user, canteenId, STAFF_ROLES) : isSysAdmin(user);
+  const isStaffOverride = Boolean(data?.PISSTAFFOVERRIDE) && isAuthorizedStaff;
 
-  for (const item of activeItems) {
-    const menuDetail = await daymenuService.getDayMenuById(item.DAYMENUID);
-    if (menuDetail && isPastCutoff(menuDetail.BOOKUNTIL)) {
-      throw new BadRequestError(`Cancellation window has closed for item: ${menuDetail.ITEMNAME}`);
+  if (!isStaffOverride) {
+    // Check if past cancel cutoff
+    const activeItems = (bookingInfo.ITEMS || []).filter(
+      (item) => item.STATUSCODE === "CRT" || item.STATUSID === 30
+    );
+
+    for (const item of activeItems) {
+      const menuDetail = await daymenuService.getDayMenuById(item.DAYMENUID);
+      const cutoff = menuDetail?.CANCELUNTIL || menuDetail?.BOOKUNTIL;
+      if (menuDetail && isPastCutoff(cutoff)) {
+        throw new BadRequestError(`Cancellation window has closed for item: ${menuDetail.ITEMNAME}`);
+      }
     }
   }
 
   return await bookingRepository.cancelBooking({
     PBOOKINGID: Number(bookingId),
     ...data,
+    PISSTAFFOVERRIDE: isStaffOverride ? 1 : 0,
     PCANCELLEDBY: user.USERID,
   });
 };
 
 /**
- * Validates that an operation cannot be performed on a future-dated booking.
+ * Validates that an operation cannot be performed on a future-dated booking and checks canteen access.
  */
-const assertNotFutureBooking = async (bookingId, actionDescription) => {
+const assertNotFutureBooking = async (bookingId, actionDescription, user = null) => {
   const booking = await bookingRepository.getBooking(bookingId);
+  if (user && booking?.HEADER?.CANTEENID && !canAccessCanteen(user, booking.HEADER.CANTEENID, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not assigned to this booking's canteen");
+  }
   const servDate = booking?.HEADER?.SERVICEDATE;
   if (!servDate) return;
 
-  const servDateStr =
-    typeof servDate === "string"
-      ? servDate.slice(0, 10)
-      : new Date(servDate).toISOString().slice(0, 10);
+  const servDateStr = toMySQLDate(servDate);
   const todayStr = getTodayIST();
 
-  if (servDateStr > todayStr) {
+  if (servDateStr && servDateStr > todayStr) {
     throw new BadRequestError(
       `Cannot ${actionDescription} a future booking before its scheduled date (Scheduled: ${servDateStr}, Today: ${todayStr})`
     );
@@ -608,10 +629,11 @@ const assertNotFutureBooking = async (bookingId, actionDescription) => {
  * @param {object} data - Serve payload
  * @param {number} userId - Staff user ID serving the booking
  * @param {number|null} [kioskId=null] - Optional kiosk ID
+ * @param {object|null} [user=null] - Authenticated staff user context
  * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSSERVEBOOK`
  */
-export const serveBooking = async (bookingId, data, userId, kioskId = null) => {
-  await assertNotFutureBooking(bookingId, "serve");
+export const serveBooking = async (bookingId, data, userId, kioskId = null, user = null) => {
+  await assertNotFutureBooking(bookingId, "serve", user);
   return await bookingRepository.serveBooking({
     PBOOKINGID: Number(bookingId),
     ...data,
@@ -626,10 +648,11 @@ export const serveBooking = async (bookingId, data, userId, kioskId = null) => {
  * @param {number|string} bookingId - Booking ID
  * @param {object} data - No-show payload (`PCHGREASON`, etc.)
  * @param {number} userId - Staff user ID marking no-show
+ * @param {object|null} [user=null] - Authenticated staff user context
  * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSNOSHOWSINGLEBOOK`
  */
-export const noShowBooking = async (bookingId, data, userId) => {
-  await assertNotFutureBooking(bookingId, "mark as no-show");
+export const noShowBooking = async (bookingId, data, userId, user = null) => {
+  await assertNotFutureBooking(bookingId, "mark as no-show", user);
   return await bookingRepository.noShowBooking({
     PBOOKINGID: Number(bookingId),
     ...data,
@@ -638,14 +661,53 @@ export const noShowBooking = async (bookingId, data, userId) => {
 };
 
 /**
+ * Runs the end-of-day no-show sweep for uncollected `CRT` bookings on or before `cutoffDate` (IST).
+ * Defaults to yesterday in IST when `cutoffDate` is omitted so offline kiosks can sync late serves first.
+ *
+ * @param {object} [params={}] - Sweep options
+ * @param {string|Date|null} [params.cutoffDate] - Cutoff service date (`YYYY-MM-DD`, defaults to yesterday IST)
+ * @param {number|null} [params.serviceId=null] - Optional service ID filter
+ * @param {number} [params.changedBy] - System/admin user ID performing the sweep
+ * @returns {Promise<{ CUTOFF_DATE: string, PROCESSED_COUNT: number }>} Sweep summary
+ */
+export const runEndOfDayNoShowSweep = async ({
+  cutoffDate = null,
+  serviceId = null,
+  changedBy = env.NOSHOW_SWEEP_USER_ID,
+} = {}) => {
+  const resolvedCutoff = cutoffDate ? toMySQLDate(cutoffDate) : getYesterdayIST();
+  const todayIst = getTodayIST();
+  if (!resolvedCutoff || resolvedCutoff > todayIst) {
+    throw new BadRequestError("Batch no-show sweep cannot run for a future date");
+  }
+  const result = await bookingRepository.runNoShowBatch({
+    PSERVICEDATE: resolvedCutoff,
+    PSERVICEID: serviceId ? Number(serviceId) : null,
+    PCHANGEDBY: Number(changedBy) || 1,
+  });
+  return {
+    CUTOFF_DATE: resolvedCutoff,
+    PROCESSED_COUNT: result.PROCESSED_COUNT,
+  };
+};
+
+/**
  * Toggles kiosk availability for a day menu item.
  *
  * @param {number|string} dayMenuId - Day menu item ID
  * @param {object} data - Toggle payload (`PISKIOSK`)
- * @param {number} userId - Staff user ID performing the toggle
+ * @param {object|number} userOrId - Authenticated staff user or user ID performing the toggle
  * @returns {Promise<Array<Array<object>>>} Raw result sets returned by `CMSTOGGLEKIOSK`
  */
-export const toggleKiosk = async (dayMenuId, data, userId) => {
+export const toggleKiosk = async (dayMenuId, data, userOrId) => {
+  const user = typeof userOrId === "object" && userOrId !== null ? userOrId : null;
+  const userId = user ? user.USERID : userOrId;
+  if (user) {
+    const canteenId = await getResourceCanteenId("DAYMENU", dayMenuId);
+    if (canteenId && !canAccessCanteen(user, canteenId, ROLES.CNTMGR, ROLES.CNTSTF)) {
+      throw new ForbiddenError("You are not assigned to this canteen");
+    }
+  }
   return await bookingRepository.toggleKiosk({
     PDAYMENUID: Number(dayMenuId),
     ...data,
@@ -679,8 +741,8 @@ export const scanRfid = async (rfidHash, serviceId) => {
  * @param {number} userId - Staff user ID serving the item
  * @returns {Promise<object|null>} Updated booking item row
  */
-export const serveBookingItem = async (bookingId, itemId, data, userId) => {
-  await assertNotFutureBooking(bookingId, "serve an item from");
+export const serveBookingItem = async (bookingId, itemId, data, userId, user = null) => {
+  await assertNotFutureBooking(bookingId, "serve an item from", user);
   return await bookingRepository.serveBookingItem({
     PBOOKINGID: Number(bookingId),
     PBOOKITEMID: Number(itemId),
@@ -698,9 +760,13 @@ export const serveBookingItem = async (bookingId, itemId, data, userId) => {
  * @param {number|null} [serviceId=null] - Optional service ID scope
  * @param {number|null} [kioskId=null] - Optional kiosk ID
  * @param {number|null} [daySlotId=null] - Optional day slot ID
+ * @param {object|null} [user=null] - Authenticated staff user context
  * @returns {Promise<{HEADER: object, ITEMS: Array<object>}>} Resolved booking header and items
  */
-export const resolveBooking = async (identifier, canteenId = null, serviceId = null, kioskId = null, daySlotId = null) => {
+export const resolveBooking = async (identifier, canteenId = null, serviceId = null, kioskId = null, daySlotId = null, user = null) => {
+  if (user && canteenId && !canAccessCanteen(user, canteenId, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not assigned to this canteen for counter operations");
+  }
   let targetIdentifier = (identifier || "").trim();
 
   // If identifier is a 10-digit phone number, resolve to CUSTOMERID first (Supports visitors without RFID)
@@ -730,6 +796,10 @@ export const resolveBooking = async (identifier, canteenId = null, serviceId = n
     throw new NotFoundError("No active booking found for this identifier");
   }
 
+  if (user && booking.HEADER.CANTEENID && !canAccessCanteen(user, booking.HEADER.CANTEENID, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not assigned to this booking's canteen");
+  }
+
   return booking;
 };
 
@@ -743,9 +813,10 @@ export const resolveBooking = async (identifier, canteenId = null, serviceId = n
  * @returns {Promise<Array<object>>} Created booking rows
  */
 export const createWeeklyBookingBatch = async (data, user) => {
-  const customerId = user?.CUSTOMERID || data.PCUSTOMERID;
+  const isStaffOrAdmin = isSysAdmin(user) || hasAnyCanteenRole(user, STAFF_ROLES);
+  const customerId = user?.CUSTOMERID || (isStaffOrAdmin ? data.PCUSTOMERID : null);
   if (!customerId) {
-    throw new BadRequestError("Customer profile not found");
+    throw new ForbiddenError("Customer profile not found");
   }
 
   const createdBookings = await bookingRepository.createWeeklyBookingBatch({
@@ -948,10 +1019,12 @@ export const getBookingPrintReport = async (query, user) => {
     ROWS: rows.map((r) => ({
       BOOKID: r.BOOKID,
       BOOKNO: r.BOOKNO,
+      CUSTOMERID: r.CUSTOMERID ?? null,
       STATUSCODE: r.STATUSCODE,
       EMPLOYEECODE: r.EMPLOYEECODE || "-",
       EMPLOYEENAME: r.EMPLOYEENAME,
       BOOKINGDATE: typeof r.BOOKINGDATE === "string" ? r.BOOKINGDATE.slice(0, 10) : r.BOOKINGDATE,
+      SHORTNAME: r.SHORTNAME || r.ITEMNAME,
       ITEMNAME: r.ITEMNAME,
       QUANTITY: Number(r.QUANTITY || 0),
     })),

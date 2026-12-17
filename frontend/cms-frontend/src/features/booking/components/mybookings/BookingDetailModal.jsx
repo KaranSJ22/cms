@@ -1,4 +1,5 @@
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import { formatDate } from "../../../../utils/date";
 
 export default function BookingDetailModal({ selectedBooking, onClose, user }) {
   if (!selectedBooking) return null;
@@ -40,12 +41,7 @@ export default function BookingDetailModal({ selectedBooking, onClose, user }) {
             <div>
               <span className="text-slate-400 block font-medium">Date:</span>
               <span className="font-bold text-slate-800 text-sm">
-                {header.SERVICEDATE ? new Date(header.SERVICEDATE).toLocaleDateString("en-US", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                }) : "N/A"}
+                {header.SERVICEDATE ? formatDate(header.SERVICEDATE) : "N/A"}
               </span>
             </div>
             <div>

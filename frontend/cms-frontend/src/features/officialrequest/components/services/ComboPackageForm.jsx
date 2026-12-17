@@ -15,6 +15,8 @@ export default function ComboPackageForm({ comboForm, setComboForm }) {
         <input
           type="text"
           placeholder="e.g. Samosa + Filter Coffee Snack Pack"
+          minLength={2}
+          maxLength={100}
           value={comboForm.COMBONAME}
           onChange={(e) =>
             setComboForm({ ...comboForm, COMBONAME: e.target.value })
@@ -30,6 +32,7 @@ export default function ComboPackageForm({ comboForm, setComboForm }) {
         </label>
         <input
           type="text"
+          maxLength={255}
           placeholder="e.g. Served in paper conference trays with mint chutney"
           value={comboForm.DESCR}
           onChange={(e) =>

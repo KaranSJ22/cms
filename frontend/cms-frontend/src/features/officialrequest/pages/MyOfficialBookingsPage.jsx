@@ -17,6 +17,8 @@ import {
   UserIcon,
 } from "@heroicons/react/24/outline";
 import PageHeader from "../../../components/common/PageHeader";
+import { formatDateTime } from "../../../utils/date";
+import { DateTimeInput } from "../../../components/ui/DateInput";
 
 export default function MyOfficialBookingsPage() {
   const navigate = useNavigate();
@@ -181,7 +183,7 @@ export default function MyOfficialBookingsPage() {
                 <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800/80 pt-3">
                   <div className="flex items-center gap-2">
                     <ClockIcon className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{new Date(b.EVENTDATETIME).toLocaleString()}</span>
+                    <span>{formatDateTime(b.EVENTDATETIME)}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <MapPinIcon className="w-3.5 h-3.5 text-slate-400" />
@@ -258,7 +260,7 @@ export default function MyOfficialBookingsPage() {
               <div>
                 <span className="text-slate-400 block mb-0.5">Event Date & Time</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {new Date(selectedBooking.EVENTDATETIME).toLocaleString()}
+                  {formatDateTime(selectedBooking.EVENTDATETIME)}
                 </span>
               </div>
               <div>
@@ -316,7 +318,7 @@ export default function MyOfficialBookingsPage() {
                           {h.ACTION} by {h.ACTIONBY_NAME} ({h.ACTIONROLE})
                         </span>
                         <span className="text-[11px] text-slate-400">
-                          {new Date(h.ACTIONAT).toLocaleString()}
+                          {formatDateTime(h.ACTIONAT)}
                         </span>
                       </div>
                       {h.REJREASON && (
@@ -390,6 +392,22 @@ function ResubmitForm({ booking, onSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (purpose.trim().length < 3) {
+      setError("Purpose must be at least 3 characters");
+      return;
+    }
+    if (venue.trim().length < 2) {
+      setError("Venue must be at least 2 characters");
+      return;
+    }
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+      setError("Quantity must be at least 1");
+      return;
+    }
+    if (!Number.isInteger(Number(noOfPeople)) || Number(noOfPeople) < 1) {
+      setError("Number of people must be at least 1");
+      return;
+    }
     try {
       setLoading(true);
       setError("");
@@ -418,6 +436,8 @@ function ResubmitForm({ booking, onSuccess }) {
         <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Purpose *</label>
         <input
           type="text"
+          minLength={3}
+          maxLength={255}
           value={purpose}
           onChange={(e) => setPurpose(e.target.value)}
           className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
@@ -429,6 +449,8 @@ function ResubmitForm({ booking, onSuccess }) {
         <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Venue *</label>
         <input
           type="text"
+          minLength={2}
+          maxLength={255}
           value={venue}
           onChange={(e) => setVenue(e.target.value)}
           className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
@@ -438,8 +460,7 @@ function ResubmitForm({ booking, onSuccess }) {
 
       <div>
         <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Date & Time *</label>
-        <input
-          type="datetime-local"
+        <DateTimeInput
           value={eventDateTime}
           onChange={(e) => setEventDateTime(e.target.value)}
           className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
@@ -453,6 +474,7 @@ function ResubmitForm({ booking, onSuccess }) {
           <input
             type="number"
             min="1"
+            step="1"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
             className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
@@ -464,6 +486,7 @@ function ResubmitForm({ booking, onSuccess }) {
           <input
             type="number"
             min="1"
+            step="1"
             value={noOfPeople}
             onChange={(e) => setNoOfPeople(e.target.value)}
             className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"

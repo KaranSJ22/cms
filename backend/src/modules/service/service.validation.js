@@ -1,16 +1,7 @@
 import { z } from "zod";
+import { isEndTimeAfterStartTime, timeStringSchema } from "../../utils/validation.js";
 
-const timeSchema = z
-  .string()
-  .trim()
-  .regex(/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/, "Invalid time format");
-
-const dateSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format")
-  .nullable()
-  .optional();
+const timeSchema = timeStringSchema("Invalid time format");
 
 export const serviceIdSchema = z.object({
   params: z
@@ -24,9 +15,13 @@ export const createServiceSchema = z.object({
   body: z
     .object({
       SERVCODE: z.string().trim().min(1, "Service Code is required").max(20),
-      SERVNAME: z.string().trim().min(1).max(80),
+      SERVNAME: z.string().trim().min(1).max(100),
       DEFSTART: timeSchema,
       DEFEND: timeSchema,
+    })
+    .refine((data) => isEndTimeAfterStartTime(data.DEFSTART, data.DEFEND), {
+      message: "DEFEND must be after DEFSTART",
+      path: ["DEFEND"],
     }),
 });
 
@@ -38,10 +33,14 @@ export const updateServiceSchema = z.object({
     ,
   body: z
     .object({
-      SERVNAME: z.string().trim().min(1).max(80),
+      SERVNAME: z.string().trim().min(1).max(100),
       DEFSTART: timeSchema,
       DEFEND: timeSchema,
       STATUS: z.enum(["ACT", "DIS", "INACT"]).default("ACT"),
       CHGREASON: z.string().trim().max(255).nullable().optional(),
+    })
+    .refine((data) => isEndTimeAfterStartTime(data.DEFSTART, data.DEFEND), {
+      message: "DEFEND must be after DEFSTART",
+      path: ["DEFEND"],
     }),
 });

@@ -13,7 +13,7 @@
    - MUSTCHANGEPWD: 1 forces password change on first login (CNT/VIS).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_USER') IS NOT NULL

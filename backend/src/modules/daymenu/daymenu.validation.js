@@ -1,23 +1,17 @@
 import { z } from "zod";
 import { getTodayIST } from "../../utils/dateTime.js";
+import {
+  calendarDateSchema,
+  calendarDateTimeSchema,
+  isEndTimeAfterStartTime,
+  parseComparableTimestamp,
+  timeStringSchema,
+  tinyintFlagSchema,
+} from "../../utils/validation.js";
 
-const dateTimeSchema = z
-  .string()
-  .trim()
-  .refine(
-    (val) => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.test(val),
-    { message: "Invalid ISO datetime" }
-  );
-
-const dateSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format");
-
-const booleanFlagSchema = z.coerce
-  .number()
-  .int()
-  .refine((value) => value === 0 || value === 1, "Invalid boolean value");
+const dateTimeSchema = calendarDateTimeSchema("Invalid ISO datetime");
+const dateSchema = calendarDateSchema("Invalid date format");
+const booleanFlagSchema = tinyintFlagSchema;
 
 export const daySlotParamSchema = z.object({
   params: z.object({
@@ -38,12 +32,15 @@ export const replaceDayMenuSchema = z.object({
         ISSPECIAL: booleanFlagSchema,
         ISPREBOOK: booleanFlagSchema,
         ISKIOSK: booleanFlagSchema,
-        AVAILQTY: z.coerce.number().int().nullable().optional(),
-        MAXQTY: z.coerce.number().int(),
+        AVAILQTY: z.coerce.number().int().min(0, "AVAILQTY cannot be negative").nullable().optional(),
+        MAXQTY: z.coerce.number().int().min(1, "MAXQTY must be at least 1"),
         BOOKUNTIL: dateTimeSchema,
         CANCELUNTIL: dateTimeSchema,
         REMARKS: z.string().trim().max(255).nullable().optional(),
-      })
+      }).refine(
+        (item) => parseComparableTimestamp(item.CANCELUNTIL) <= parseComparableTimestamp(item.BOOKUNTIL),
+        { message: "CANCELUNTIL cannot be after BOOKUNTIL", path: ["CANCELUNTIL"] }
+      )
     ).min(1, "At least one item is required in the menu"),
   }),
 });
@@ -79,10 +76,7 @@ export const getDayMenusSchema = z.object({
     ,
 });
 
-const timeSchema = z
-  .string()
-  .trim()
-  .regex(/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/, "Invalid time format (expected HH:MM or HH:MM:SS)");
+const timeSchema = timeStringSchema("Invalid time format (expected HH:MM or HH:MM:SS)");
 
 const bulkMenuItemSchema = z.object({
   MENUITEMID: z.coerce.number().int().positive(),
@@ -91,10 +85,13 @@ const bulkMenuItemSchema = z.object({
   ISPREBOOK: booleanFlagSchema,
   ISKIOSK: booleanFlagSchema,
   MAXQTY: z.coerce.number().int().min(1, "MAXQTY must be at least 1"),
-  AVAILQTY: z.coerce.number().int().nullable().optional(),
+  AVAILQTY: z.coerce.number().int().min(0, "AVAILQTY cannot be negative").nullable().optional(),
   BOOKUNTIL: dateTimeSchema,
   CANCELUNTIL: dateTimeSchema,
-});
+}).refine(
+  (item) => parseComparableTimestamp(item.CANCELUNTIL) <= parseComparableTimestamp(item.BOOKUNTIL),
+  { message: "CANCELUNTIL cannot be after BOOKUNTIL", path: ["CANCELUNTIL"] }
+);
 
 const bulkDaySchema = z.object({
   // dayIndex represents Day 0 to Day 4 (Monday to Friday, or up to 6)
@@ -123,5 +120,11 @@ export const bulkCreateDayMenuSchema = z.object({
   }, {
     message: "Cannot configure a bulk menu for a week that has already passed",
     path: ["STARTDATE"],
+  }).refine((data) => isEndTimeAfterStartTime(data.STARTTIME, data.ENDTIME), {
+    message: "ENDTIME must be after STARTTIME",
+    path: ["ENDTIME"],
+  }).refine((data) => data.DAYS.every((d) => isEndTimeAfterStartTime(d.STARTTIME || data.STARTTIME, d.ENDTIME || data.ENDTIME)), {
+    message: "Each day's ENDTIME must be after STARTTIME",
+    path: ["DAYS"],
   }),
 });

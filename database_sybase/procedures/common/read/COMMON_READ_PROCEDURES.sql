@@ -17,7 +17,7 @@
      - CMS_ROLESCN renamed CMS_ROLESCREEN (schema name used).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSLISTROLESCN') IS NOT NULL DROP PROCEDURE dbo.CMSLISTROLESCN

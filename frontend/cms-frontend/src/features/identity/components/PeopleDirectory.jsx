@@ -3,11 +3,15 @@ import { identityService as service } from '../api/identityService'
 import { useFetchData } from '../hooks/useIdentity'
 import { PrimaryBtn } from '../../../components/ui/Buttons'
 import { localDate } from '../directoryDate'
+import { formatDate } from '../../../utils/date'
 import PersonDialog from './PersonDialog'
 
 const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800'
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
-const date = value => localDate(value) || '—'
+const date = value => {
+  const iso = localDate(value)
+  return iso ? formatDate(iso) : '—'
+}
 
 export default function PeopleDirectory({ kind, canteens, onChanged, refreshCanteens }) {
   const permanent = kind === 'PRM'
@@ -29,7 +33,7 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
   const { data, loading, error, refetch } = useFetchData(load)
   const term = search.trim().toLowerCase()
   const rows = permanent ? data : data.filter(row =>
-    [row.FULLNAME, row.LOGINID, row.VISNAME, row.VISORG, row.VENDORNAME, row.CONTCODE,
+    [row.CUSTOMERID, row.FULLNAME, row.LOGINID, row.VISNAME, row.VISORG, row.VENDORNAME, row.CONTCODE,
       row.EMAIL, row.VISMOBILE, row.MOBILENO].some(v => v && String(v).toLowerCase().includes(term))
   )
 
@@ -58,7 +62,7 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
         <form onSubmit={submit} className="flex flex-wrap gap-3 p-4 items-center border-b border-slate-200">
           <input type="search" aria-label="Search directory" maxLength={100} value={search}
             onChange={e => setSearch(e.target.value)} className={control + ' flex-1 min-w-48'}
-            placeholder={permanent ? 'Search HR by code, name or email' : 'Filter by login, name, contact or organization'} />
+            placeholder={permanent ? 'Search HR by code, name or email' : contractor ? 'Filter by login, name, contact or organization' : 'Filter by customer ID, name, mobile or organization'} />
           {!permanent && (
             <select aria-label="Account status" value={status} onChange={e => setStatus(e.target.value)} className={control}>
               <option value="">All statuses</option>
@@ -103,7 +107,7 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
                     <tr key={row.EMPLOYEECODE || row.CUSTOMERID} className="hover:bg-slate-50 [&>td]:p-4">
                       <td>
                         <strong>{row.EMPLOYEENAME || row.FULLNAME || row.VISNAME}</strong>
-                        <div className="text-xs text-slate-500">{row.EMPLOYEECODE || row.LOGINID || row.CONTCODE}</div>
+                        <div className="text-xs text-slate-500">{row.EMPLOYEECODE || row.CONTCODE || row.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')}</div>
                         <div className="text-xs text-slate-500">{row.EMAILIDOFFC || row.EMAIL}</div>
                         <div className="text-xs text-slate-500">{row.MOBILENO || row.VISMOBILE}</div>
                       </td>

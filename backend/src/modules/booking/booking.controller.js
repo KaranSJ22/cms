@@ -1,10 +1,16 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendSuccess } from "../../utils/apiResponse.js";
+import { ForbiddenError } from "../../common/errors/appError.js";
+import { STAFF_ROLES, isSysAdmin, hasAnyCanteenRole } from "../../utils/roles.js";
 import * as bookingService from "./booking.service.js";
 
 /** Retrieves an active pre-booking for a customer/canteen/service/date context (`GET /api/bookings/active`). */
 export const getActiveBookingController = asyncHandler(async (req, res) => {
-  const customerId = req.user.CUSTOMERID || req.query.customerId;
+  const canLookupOther = isSysAdmin(req.user) || hasAnyCanteenRole(req.user, STAFF_ROLES);
+  if (!canLookupOther && req.query.customerId && Number(req.query.customerId) !== Number(req.user.CUSTOMERID)) {
+    throw new ForbiddenError("You can only view your own active booking");
+  }
+  const customerId = req.user.CUSTOMERID || (canLookupOther ? req.query.customerId : null);
   if (!customerId) {
     return sendSuccess(res, null, "No customer identified");
   }
@@ -46,7 +52,7 @@ export const getBookingsController = asyncHandler(async (req, res) => {
 
 /** Retrieves kitchen prep item totals for a day slot (`GET /api/bookings/kitchen-prep`). */
 export const getKitchenPrepController = asyncHandler(async (req, res) => {
-  const data = await bookingService.fetchKitchenPrep(req.validated.query.daySlotId);
+  const data = await bookingService.fetchKitchenPrep(req.validated.query.daySlotId, req.user);
   return sendSuccess(res, data, "Kitchen prep data retrieved successfully");
 });
 
@@ -114,7 +120,8 @@ export const serveBookingController = asyncHandler(async (req, res) => {
     req.params.id,
     req.validated.body,
     req.user.USERID,
-    req.kiosk?.kioskId || null
+    req.kiosk?.kioskId || null,
+    req.user
   );
   return sendSuccess(res, data, "Booking served successfully");
 });
@@ -124,9 +131,21 @@ export const noShowBookingController = asyncHandler(async (req, res) => {
   const data = await bookingService.noShowBooking(
     req.params.id,
     req.validated.body,
-    req.user.USERID
+    req.user.USERID,
+    req.user
   );
   return sendSuccess(res, data, "Booking marked as no-show successfully");
+});
+
+/** Runs the end-of-day batch no-show sweep (`POST /api/bookings/no-show-sweep`). */
+export const runNoShowSweepController = asyncHandler(async (req, res) => {
+  const { PSERVICEDATE = null, PSERVICEID = null } = req.validated?.body || {};
+  const data = await bookingService.runEndOfDayNoShowSweep({
+    cutoffDate: PSERVICEDATE,
+    serviceId: PSERVICEID,
+    changedBy: req.user.USERID,
+  });
+  return sendSuccess(res, data, "End-of-day no-show sweep completed");
 });
 
 /** Toggles kiosk availability on a day menu item (`PATCH /api/bookings/kiosk-toggle/:dayMenuId`). */
@@ -134,7 +153,7 @@ export const toggleKioskController = asyncHandler(async (req, res) => {
   const data = await bookingService.toggleKiosk(
     req.params.dayMenuId,
     req.validated.body,
-    req.user.USERID
+    req.user
   );
   return sendSuccess(res, data, "Kiosk availability toggled successfully");
 });
@@ -154,7 +173,8 @@ export const serveBookingItemController = asyncHandler(async (req, res) => {
     req.params.id,
     req.params.itemId,
     req.validated.body,
-    req.user.USERID
+    req.user.USERID,
+    req.user
   );
   return sendSuccess(res, data, "Booking item served successfully");
 });
@@ -165,13 +185,13 @@ export const resolveBookingController = asyncHandler(async (req, res) => {
   const serviceId = req.query.serviceId || null;
   const kioskId = req.query.kioskId || null;
   const daySlotId = req.query.daySlotId || null;
-  const data = await bookingService.resolveBooking(req.params.identifier, canteenId, serviceId, kioskId, daySlotId);
+  const data = await bookingService.resolveBooking(req.params.identifier, canteenId, serviceId, kioskId, daySlotId, req.user);
   return sendSuccess(res, data, "Booking resolved successfully");
 });
 
 /** Creates a batch of weekly pass bookings (`POST /api/bookings/weekly-batch`). */
 export const createWeeklyBookingBatchController = asyncHandler(async (req, res) => {
-  const result = await bookingService.createWeeklyBookingBatch(req.body, req.user);
+  const result = await bookingService.createWeeklyBookingBatch(req.validated.body, req.user);
   return sendSuccess(res, result, "Weekly meal pass booked successfully!", 201);
 });
 

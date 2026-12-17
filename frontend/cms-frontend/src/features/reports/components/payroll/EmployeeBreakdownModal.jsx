@@ -1,5 +1,6 @@
 import { XMarkIcon, XCircleIcon } from "@heroicons/react/24/outline";
 import { formatINR } from "../../../../utils/formatters";
+import { formatDate } from "../../../../utils/date";
 
 export default function EmployeeBreakdownModal({
   detailModalOpen,
@@ -66,7 +67,7 @@ export default function EmployeeBreakdownModal({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs font-bold text-slate-800">
-                        {booking.SERVICEDATE}
+                        {formatDate(booking.SERVICEDATE)}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
                         {booking.SERVNAME}

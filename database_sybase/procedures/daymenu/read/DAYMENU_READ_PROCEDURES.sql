@@ -2,7 +2,7 @@
    DAYMENU_READ_PROCEDURES.sql  —  Sybase ASE 16
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSLISTPENDINGDMENUS') IS NOT NULL DROP PROCEDURE dbo.CMSLISTPENDINGDMENUS

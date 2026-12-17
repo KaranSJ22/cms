@@ -13,6 +13,8 @@ End-to-end overview for ISRO engineering teams extending **CanteenMitra (CMS)** 
 
 ## 1. End-to-End Feature Flow
 
+![End-to-End Feature Integration Flow](../Diagrams/developers/feature_integration.png)
+
 Every full-stack feature in CMS connects up to four layers:
 
 ```text
@@ -21,8 +23,8 @@ Database (database/) ─▶ Backend API (backend/src/) ─▶ Web Portal (fronte
 ```
 
 **Core architectural invariants:**
-1. **Stored Procedure Boundary:** All database queries and writes live in `database/procedures/<domain>/` and are called exclusively via `callSP(...)` / `withTransaction(...)` in `backend/src/db/connection.js`.
-2. **Two-Tier RBAC:** Separate global **System Roles** (`SYSADM`) from **Canteen-Scoped Roles** (`CNTMGR`, `CNTAST`, `CNTSTF`) and **Customer Types** (`PRM`, `CNT`/`CONTEMP`, `OCE`, `VIS`).
+1. **Stored Procedure Boundary:** All database queries and writes live in `database_sybase/procedures/<domain>/` and are called exclusively via `callSP(...)` / `withTransaction(...)` in `backend/src/db/connection.js`.
+2. **Two-Tier RBAC:** Separate global **System Roles** (`SYSADM`) from **Canteen-Scoped Roles** (`CNTMGR`, `CNTAST`, `CNTSTF`) and **Customer Types** (`PRM`, `CNT`, `OCE`, `VIS`).
 3. **IST Timezone Discipline:** All backend date/cutoff logic must use `backend/src/utils/dateTime.js` (`getTodayIST()`, `isPastCutoff()`, etc.).
 4. **Upper-Case Wire Envelope:** API responses use `{ SUCCESS, MESSAGE, DATA, PAGINATION? }` (`sendSuccess`) with uppercase DTO field names (`CANTEENID`, `BOOKID`, `STATUSID`).
 5. **Centralized Frontend Copy & Theme:** Static titles/branding live in `frontend/cms-frontend/src/config/siteContent.js`, and Tailwind v4 `@theme` tokens + `.cms-*` component classes live in `frontend/cms-frontend/src/index.css`.
@@ -33,7 +35,7 @@ Database (database/) ─▶ Backend API (backend/src/) ─▶ Web Portal (fronte
 
 | Layer | Where to Go |
 |---|---|
-| **1. Database Tables & Stored Procedures** | Keep `database/schema/*.sql` and `database/procedures/**/*.sql` updated directly (see [Backend Developer Guide](backend-developer-guide.md)). For live deployment & release zip archiving, see [Maintainers Guide](maintainers-guide.md). |
+| **1. Database Tables & Stored Procedures** | Keep `database_sybase/schema/*.sql` and `database_sybase/procedures/**/*.sql` updated directly (see [Backend Developer Guide](backend-developer-guide.md)). For live deployment & release zip archiving, see [Maintainers Guide](maintainers-guide.md). |
 | **2. Backend API Module** | Create `backend/src/modules/<feature>/` (`validation`, `repository`, `service`, `controller`, `routes`, `__tests__`), mount in `src/routes/index.routes.js`, and document in `src/docs/<feature>.docs.js` (see [Backend Developer Guide](backend-developer-guide.md)). |
 | **3. Web Portal Page & Navigation** | Create `frontend/cms-frontend/src/features/<feature>/`, add header/nav copy in `src/config/siteContent.js`, and wire `AppRoutes.jsx` + `routeConfig.js` (see [Frontend Developer Guide](frontend-developer-guide.md)). |
 | **4. Edge Kiosk Integration (if offline/terminal needed)** | See Section 3 below. |
@@ -41,6 +43,8 @@ Database (database/) ─▶ Backend API (backend/src/) ─▶ Web Portal (fronte
 ---
 
 ## 3. Edge Kiosk Integration (If Applicable)
+
+![Kiosk Offline & Sync Workflow](../Diagrams/developers/kiosk.png)
 
 Only required if a feature must work on Raspberry Pi self-service or counter terminals:
 1. **Central API (`backend/src/modules/kiosk/`):**

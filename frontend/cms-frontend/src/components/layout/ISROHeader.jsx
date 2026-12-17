@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { usePermissions } from '../../hooks/usePermissions'
 import { ROLE_META } from '../../utils/constants'
 import { ORG_BRANDING, COMMON_TEXT } from '../../config/siteContent'
+import { formatDate } from '../../utils/date'
 import {
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
@@ -31,14 +32,8 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
           hour12: false,
         })
       )
-      // Format Date (DD MMM YYYY)
-      setDateStr(
-        now.toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        })
-      )
+      // Format Date (DD/MM/YYYY)
+      setDateStr(formatDate(now))
     }
 
     updateClock()

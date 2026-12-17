@@ -6,7 +6,7 @@
              Requires SEED_STATUS.sql and SEED_DATA.sql first.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.TMP_SEED_SERVICES') IS NOT NULL

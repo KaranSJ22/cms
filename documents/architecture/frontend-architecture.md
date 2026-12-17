@@ -121,6 +121,8 @@ The technology stack is verified against `frontend/cms-frontend/package.json` an
 
 ## 4. High-Level Frontend Architecture
 
+![Frontend Structure Overview](../Diagrams/developers/frontend.png)
+
 The frontend application operates as a client-side rendered Single Page Application served by Nginx and running in modern web browsers and embedded Chromium hardware kiosks.
 
 ```mermaid

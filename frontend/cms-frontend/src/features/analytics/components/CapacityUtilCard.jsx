@@ -1,3 +1,5 @@
+import { formatDate } from "../../../utils/date";
+
 /**
  * Compact capacity utilization list with color-coded progress bars.
  */
@@ -23,7 +25,7 @@ export default function CapacityUtilCard({ rows = [] }) {
                   {row.ITEMNAME}
                 </span>
                 <span className="text-[11px] text-slate-500">
-                  {row.CANTEENNAME} • {row.SERVNAME} • {row.SERVDATE}
+                  {row.CANTEENNAME} • {row.SERVNAME} • {formatDate(row.SERVDATE)}
                 </span>
               </div>
               <div className="text-right shrink-0">

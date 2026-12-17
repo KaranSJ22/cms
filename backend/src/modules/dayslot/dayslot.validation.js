@@ -1,14 +1,8 @@
 import { z } from "zod";
+import { calendarDateSchema, isEndTimeAfterStartTime, timeStringSchema } from "../../utils/validation.js";
 
-const timeSchema = z
-  .string()
-  .trim()
-  .regex(/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/, "Invalid time format");
-
-const dateSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format");
+const timeSchema = timeStringSchema("Invalid time format");
+const dateSchema = calendarDateSchema("Invalid date format");
 
 export const daySlotIdSchema = z.object({
   params: z
@@ -39,6 +33,10 @@ export const createDaySlotSchema = z.object({
     }, {
       message: "Cannot create a day slot for a past date",
       path: ["SERVICEDATE"],
+    })
+    .refine((data) => isEndTimeAfterStartTime(data.STARTTIME, data.ENDTIME), {
+      message: "ENDTIME must be after STARTTIME",
+      path: ["ENDTIME"],
     }),
 });
 
@@ -55,7 +53,10 @@ export const updateDaySlotSchema = z.object({
       STATUS: z.string().trim().min(1).max(20),
       CHGREASON: z.string().trim().max(255).nullable().optional(),
     })
-    ,
+    .refine((data) => isEndTimeAfterStartTime(data.STARTTIME, data.ENDTIME), {
+      message: "ENDTIME must be after STARTTIME",
+      path: ["ENDTIME"],
+    }),
 });
 
 export const listDaySlotsSchema = z.object({

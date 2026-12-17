@@ -35,7 +35,7 @@ export default function ResetPasswordDialog({ initialId, onClose }) {
         <p className="text-sm text-slate-300">Permanent employees should use their organizational SSO recovery service.
           {config.SSO_PORTAL_URL && !config.IS_LOCAL_SSO && <a className="block text-orange-300" href={config.SSO_PORTAL_URL}>Open SSO portal</a>}
         </p>
-        <FormField id="reset-login" label="Login ID" value={loginId} onChange={setLoginId} required />
+        <FormField id="reset-login" label="Login ID" value={loginId} onChange={setLoginId} minLength={3} maxLength={50} required />
         {message && <p role="status" className="text-sm text-amber-200">{message}</p>}
         <PrimaryBtn type="submit" loading={busy}>Request reset</PrimaryBtn>
         <button type="button" className="w-full text-sm" onClick={onClose}>Back to login</button>

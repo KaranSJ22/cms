@@ -3,7 +3,7 @@
    Read-only official catering and kiosk chart procedures
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSCHARTOFFICIALPIPELINE') IS NOT NULL DROP PROCEDURE dbo.CMSCHARTOFFICIALPIPELINE

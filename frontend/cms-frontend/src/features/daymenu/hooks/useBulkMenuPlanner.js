@@ -501,6 +501,10 @@ export function useBulkMenuPlanner() {
       alert('Please fill in all context fields.');
       return;
     }
+    if (endTime <= startTime) {
+      alert('End time must be after start time.');
+      return;
+    }
 
     const effectiveAction = action || (isManager ? 'PUBLISH' : 'SUBMIT');
 

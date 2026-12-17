@@ -52,9 +52,9 @@ export default function ChangePasswordPage() {
         <h1 className="text-2xl font-bold">{required ? 'Set your new password' : 'Change password'}</h1>
         <p className="text-sm text-slate-400 mt-2">{required && 'Change your temporary password to continue. '}Use 6–72 characters.</p>
       </div>
-      <FormField id="current" label="Current password" autoComplete="current-password" type="password" value={current} onChange={setCurrent} required />
-      <FormField id="new" label="New password" autoComplete="new-password" type="password" value={next} onChange={setNext} required />
-      <FormField id="confirm" label="Confirm new password" autoComplete="new-password" type="password" value={confirm} onChange={setConfirm} required />
+      <FormField id="current" label="Current password" autoComplete="current-password" type="password" value={current} onChange={setCurrent} maxLength={72} required />
+      <FormField id="new" label="New password" autoComplete="new-password" type="password" value={next} onChange={setNext} minLength={6} maxLength={72} required />
+      <FormField id="confirm" label="Confirm new password" autoComplete="new-password" type="password" value={confirm} onChange={setConfirm} minLength={6} maxLength={72} required />
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       <PrimaryBtn type="submit" loading={busy}>Save password</PrimaryBtn>
       <button type="button" disabled={busy} onClick={cancel} className="block mx-auto text-sm text-slate-300">{required ? 'Sign out' : 'Cancel'}</button>

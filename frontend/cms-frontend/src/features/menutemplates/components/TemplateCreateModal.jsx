@@ -165,8 +165,11 @@ export function TemplateCreateModal({ isOpen, onClose, canteenId, onComplete }) 
           PISSPECIAL: item.ISSPECIAL ? 1 : 0,
           PISPREBOOK: item.ISPREBOOK ? 1 : 0,
           PISKIOSK: item.ISKIOSK ? 1 : 0,
-          PMAXQTY: Number(item.MAXQTY) || 10,
-          PDEFAVAILQTY: Number(item.DEFAVAILQTY) || 0,
+          PMAXQTY: Math.max(1, parseInt(item.MAXQTY, 10) || 10),
+          PDEFAVAILQTY:
+            item.DEFAVAILQTY === '' || item.DEFAVAILQTY === null || item.DEFAVAILQTY === undefined
+              ? null
+              : Math.max(0, parseInt(item.DEFAVAILQTY, 10) || 0),
         });
       }
 
@@ -225,6 +228,7 @@ export function TemplateCreateModal({ isOpen, onClose, canteenId, onComplete }) 
               </label>
               <input
                 type="text"
+                maxLength={80}
                 value={tplName}
                 onChange={(e) => setTplName(e.target.value)}
                 placeholder="e.g. Wednesday South Indian Lunch"
@@ -402,6 +406,7 @@ export function TemplateCreateModal({ isOpen, onClose, canteenId, onComplete }) 
                             type="number"
                             min="1"
                             max="99"
+                            step="1"
                             value={item.MAXQTY}
                             onChange={(e) => handleUpdateItem(idx, 'MAXQTY', e.target.value)}
                             className="w-14 p-1 rounded-lg border border-slate-300 dark:border-neutral-700 text-center font-mono text-xs bg-white dark:bg-neutral-800 text-slate-900 dark:text-white"

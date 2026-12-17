@@ -5,7 +5,7 @@
    do not use SQL Server UPDLOCK hints in these procedures.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSADDWALLETAMT') IS NOT NULL DROP PROCEDURE dbo.CMSADDWALLETAMT

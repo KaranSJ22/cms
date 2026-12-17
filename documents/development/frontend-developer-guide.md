@@ -54,6 +54,8 @@ frontend/cms-frontend/
 
 ## 2. Standard Flow to Add Any New Page
 
+![Frontend Structure Overview](../Diagrams/developers/frontend.png)
+
 *(For editing existing page titles, branding text, Tailwind theme tokens, or status labels without building a new feature, see the [Maintainers Guide](maintainers-guide.md).)*
 
 Follow these 6 ordered steps whenever adding a new page:

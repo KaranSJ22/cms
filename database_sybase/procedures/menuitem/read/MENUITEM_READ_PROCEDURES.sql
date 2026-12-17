@@ -3,7 +3,7 @@
    Covers Dishes, Active Price Bands, Readiness Checks, and Price History
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSGETITEMPRICEHISTORY') IS NOT NULL DROP PROCEDURE dbo.CMSGETITEMPRICEHISTORY

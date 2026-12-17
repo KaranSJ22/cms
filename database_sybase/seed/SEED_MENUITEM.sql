@@ -11,7 +11,7 @@
      SEED_SERVICE.sql first.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- 1. Ensure auto-number configuration for CMS_MENUITEM exists

@@ -13,7 +13,7 @@ import {
 } from "@heroicons/react/24/outline";
 import PageHeader from "../../../components/common/PageHeader";
 import { ORG_BRANDING } from "../../../config/siteContent";
-import { formatEventDate, formatEventTime } from "../../../utils/date";
+import { formatDate, formatDateTime, formatEventDate, formatEventTime } from "../../../utils/date";
 import PrepFilterBar from "../components/kitchen/PrepFilterBar";
 import ItemAggregationTable from "../components/kitchen/ItemAggregationTable";
 import EventTimelineView from "../components/kitchen/EventTimelineView";
@@ -304,10 +304,10 @@ export default function OfficialKitchenPrepPage() {
             : `Official Event Assembly & Dispatch Slips — ${selectedCanteenObj?.CANTEENNAME || "Canteen"}`}
         </h2>
         <div className="flex justify-between text-sm mt-2">
-          <span>Target Date: <strong>{selectedDate}</strong></span>
+          <span>Target Date: <strong>{formatDate(selectedDate)}</strong></span>
           <span>Total Headcount: <strong>{summaryData?.TOTAL_PAX || 0} Pax</strong></span>
           <span>Confirmed Events: <strong>{summaryData?.TOTAL_BOOKINGS || 0}</strong></span>
-          <span>Printed: <strong>{new Date().toLocaleString()}</strong></span>
+          <span>Printed: <strong>{formatDateTime(new Date())}</strong></span>
         </div>
       </div>
 
@@ -316,7 +316,7 @@ export default function OfficialKitchenPrepPage() {
         <div className="py-24 flex flex-col items-center justify-center gap-3">
           <div className="w-9 h-9 rounded-full border-3 border-orange-500 border-t-transparent animate-spin" />
           <p className="text-xs font-semibold text-slate-500">
-            Calculating kitchen quantities for {selectedDate}...
+            Calculating kitchen quantities for {formatDate(selectedDate)}...
           </p>
         </div>
       ) : summaryData?.TOTAL_BOOKINGS === 0 ? (

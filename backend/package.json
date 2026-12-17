@@ -6,18 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "mock:sso": "node mock-sso/server.js",
-    "test:integration": "vitest run --config vitest.config.js",
-    "test:access": "vitest run --config vitest.access.config.js",
-    "test:sso": "vitest run --config mock-sso/vitest.config.js",
     "start": "node src/server.js",
-    "db:sync": "node scripts/db-sync.js",
-    "db:init": "node scripts/db-init.js",
-    "db:init:test": "node scripts/run-all-sql.js --database=cms_test_db",
-    "db:run-all": "node scripts/run-all-sql.js",
-    "db:drop": "node scripts/run-all-sql.js --drop-only",
-    "db:drop:test": "node scripts/run-all-sql.js --drop-only --database=cms_test_db",
-    "db:verify": "node scripts/db-verify.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },

@@ -16,6 +16,7 @@ import {
   EyeIcon,
 } from "@heroicons/react/24/outline";
 import PageHeader from "../../../components/common/PageHeader";
+import { formatDateTime } from "../../../utils/date";
 
 export default function AssignedApprovalsPage() {
   const [requests, setRequests] = useState([]);
@@ -152,7 +153,7 @@ export default function AssignedApprovalsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600 dark:text-slate-300 pt-1">
                   <div className="flex items-center gap-1.5">
                     <ClockIcon className="w-4 h-4 text-slate-400" />
-                    <span>{new Date(r.EVENTDATETIME).toLocaleString()}</span>
+                    <span>{formatDateTime(r.EVENTDATETIME)}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <MapPinIcon className="w-4 h-4 text-slate-400" />
@@ -257,6 +258,7 @@ export default function AssignedApprovalsPage() {
                 </label>
                 <textarea
                   rows="3"
+                  maxLength={500}
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="e.g. Budget not approved for this event / Date conflict / Reschedule required"
@@ -325,7 +327,7 @@ export default function AssignedApprovalsPage() {
               <div>
                 <span className="text-slate-400 block mb-0.5">Event Date &amp; Time</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {new Date(selectedBooking.EVENTDATETIME).toLocaleString()}
+                  {formatDateTime(selectedBooking.EVENTDATETIME)}
                 </span>
               </div>
               <div>
@@ -384,7 +386,7 @@ export default function AssignedApprovalsPage() {
                             {h.ACTION} by {h.ACTIONBY_NAME} ({h.ACTIONROLE})
                           </span>
                           <span className="text-[11px] text-slate-400">
-                            {new Date(h.ACTIONAT).toLocaleString()}
+                            {formatDateTime(h.ACTIONAT)}
                           </span>
                         </div>
                         {h.REJREASON && (

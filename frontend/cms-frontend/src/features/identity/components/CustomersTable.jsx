@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/date';
+
 export function CustomersTable({ customers, loading, error }) {
   if (loading) {
     return <div className="p-8 text-center text-slate-500 text-sm animate-pulse">Loading customers...</div>;
@@ -53,9 +55,9 @@ export function CustomersTable({ customers, loading, error }) {
                 </span>
               </td>
               <td className="px-4 py-3 text-[0.75rem]">
-                {customer.VALIDFROM ? new Date(customer.VALIDFROM).toLocaleDateString() : 'N/A'} 
+                {customer.VALIDFROM ? formatDate(customer.VALIDFROM) : 'N/A'} 
                 <span className="text-slate-400 mx-1">-</span> 
-                {customer.VALIDUNTIL ? new Date(customer.VALIDUNTIL).toLocaleDateString() : 'N/A'}
+                {customer.VALIDUNTIL ? formatDate(customer.VALIDUNTIL) : 'N/A'}
               </td>
             </tr>
           ))}

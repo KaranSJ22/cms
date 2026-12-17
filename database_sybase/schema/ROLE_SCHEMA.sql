@@ -8,7 +8,7 @@
    NOTES   : ISACTIVE TINYINT(1) -> ISACTIVE TINYINT (Sybase).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Remove testing-only objects absent from the MySQL schema.

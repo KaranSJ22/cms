@@ -3,7 +3,7 @@
    Covers Canteen, Centre, Meal Service, and Holiday Queries
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 /* ============================================================

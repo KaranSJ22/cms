@@ -1,3 +1,5 @@
+import { formatDate } from "../../../../utils/date";
+
 export default function ActiveBookingCard({
   activeBooking,
   actionLoading,
@@ -40,7 +42,7 @@ export default function ActiveBookingCard({
             )}
             {isFuture && (
               <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                Future Booking ({activeBooking.HEADER.SERVICEDATE?.slice(0, 10)})
+                Future Booking ({formatDate(activeBooking.HEADER.SERVICEDATE)})
               </span>
             )}
             {!isFuture && activeBooking.HEADER.ISINWINDOW === 0 && (

@@ -1,6 +1,6 @@
 # CMS Sybase ASE migration
 
-This folder is the Sybase ASE target for the MySQL database in `cms/database`. The target database is `CMS_DB`; the source scripts use `cms_db`. Preserve the source's table and stored procedure identifiers when completing the conversion. Sybase objects are owned by `dbo`.
+This folder is the Sybase ASE target for the MySQL database in `cms/database`. The target database is `cowaa`; the source scripts use `cms_db`. Preserve the source's table and stored procedure identifiers when completing the conversion. Sybase objects are owned by `dbo`.
 
 ## Current status
 

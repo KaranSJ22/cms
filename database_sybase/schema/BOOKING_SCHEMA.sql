@@ -23,7 +23,7 @@
    - STATUSID codes: 30=Created, 32=Served, 33=Cancelled, 34=NoShow.
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in strict reverse FK dependency order

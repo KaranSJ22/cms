@@ -1,6 +1,6 @@
 # CMS Maintainers Guide (`Frontend`, `Backend`, `Database` & `Kiosk`)
 
-Operational maintenance handbook for ISRO engineers maintaining **CanteenMitra (CMS)** in production—covering UI copy/theme edits, role changes, backend troubleshooting, and zero-data-loss database deployments.
+Operational maintenance guide for maintaining **CanteenMitra (CMS)** in production—covering UI copy/theme edits, role changes, backend troubleshooting, and zero-data-loss database deployments.
 
 > **Related Docs:** [Frontend Developer Guide](frontend-developer-guide.md) · [Backend Developer Guide](backend-developer-guide.md) · [Feature Integration Guide](feature-integration-guide.md) · [Developer Setup](setup.md) · [Coding Standards](coding-standards.md)
 

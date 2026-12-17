@@ -21,7 +21,7 @@
    - Composite unique on (CANTEENID, SERVICEID, TPLNAME).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in reverse dependency order

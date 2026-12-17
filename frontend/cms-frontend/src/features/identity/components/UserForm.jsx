@@ -65,6 +65,9 @@ export function UserForm({ onSubmit, loading, onCancel }) {
           value={formData.LOGINID} 
           onChange={(val) => handleChange('LOGINID', val)} 
           placeholder="user@example.com or username" 
+          minLength={3}
+          maxLength={50}
+          required
         />
         {errors.LOGINID && <ErrMsg>{errors.LOGINID}</ErrMsg>}
       </div>
@@ -75,6 +78,9 @@ export function UserForm({ onSubmit, loading, onCancel }) {
           value={formData.FULLNAME} 
           onChange={(val) => handleChange('FULLNAME', val)} 
           placeholder="John Doe" 
+          minLength={2}
+          maxLength={120}
+          required
         />
         {errors.FULLNAME && <ErrMsg>{errors.FULLNAME}</ErrMsg>}
       </div>
@@ -86,6 +92,7 @@ export function UserForm({ onSubmit, loading, onCancel }) {
           value={formData.EMAIL} 
           onChange={(val) => handleChange('EMAIL', val)} 
           placeholder="john.doe@example.com" 
+          maxLength={120}
         />
         {errors.EMAIL && <ErrMsg>{errors.EMAIL}</ErrMsg>}
       </div>
@@ -96,6 +103,8 @@ export function UserForm({ onSubmit, loading, onCancel }) {
           value={formData.MOBILENO} 
           onChange={(val) => handleChange('MOBILENO', val)} 
           placeholder="9876543210" 
+          maxLength={10}
+          pattern="[6-9][0-9]{9}"
         />
         {errors.MOBILENO && <ErrMsg>{errors.MOBILENO}</ErrMsg>}
       </div>
@@ -107,6 +116,9 @@ export function UserForm({ onSubmit, loading, onCancel }) {
           value={formData.PASSWORD} 
           onChange={(val) => handleChange('PASSWORD', val)} 
           placeholder="Min 8 characters" 
+          minLength={8}
+          maxLength={72}
+          required
         />
         {errors.PASSWORD && <ErrMsg>{errors.PASSWORD}</ErrMsg>}
       </div>
@@ -130,6 +142,7 @@ export function UserForm({ onSubmit, loading, onCancel }) {
             value={formData.AUTHID} 
             onChange={(val) => handleChange('AUTHID', val)} 
             placeholder="SSO Identifier" 
+            maxLength={120}
           />
         </div>
       )}

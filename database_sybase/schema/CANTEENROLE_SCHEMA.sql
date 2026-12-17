@@ -11,7 +11,7 @@
    - Composite unique on (USERID, ROLEID, CANTEENID).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMS_CANTEENROLE') IS NOT NULL

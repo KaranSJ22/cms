@@ -5,6 +5,7 @@ import {
   PencilSquareIcon,
 } from "@heroicons/react/24/outline";
 import { formatINR } from "../../../../utils/formatters";
+import { formatDate } from "../../../../utils/date";
 
 export default function TodayBookingsTab({
   upcomingBookings = [],
@@ -85,7 +86,7 @@ export default function TodayBookingsTab({
                   <p className="text-[11px] text-slate-400">
                     Date:{" "}
                     <span className="text-slate-200 font-semibold font-mono">
-                      {b.SERVICEDATE?.slice(0, 10)}
+                      {formatDate(b.SERVICEDATE)}
                     </span>
                   </p>
                 </div>

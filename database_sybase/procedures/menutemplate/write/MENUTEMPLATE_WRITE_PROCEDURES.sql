@@ -2,7 +2,7 @@
    MENUTEMPLATE_WRITE_PROCEDURES.sql — Sybase ASE 16
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 IF OBJECT_ID('dbo.CMSADDMENUTPL') IS NOT NULL DROP PROCEDURE dbo.CMSADDMENUTPL

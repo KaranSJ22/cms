@@ -4,7 +4,7 @@ import { getActiveCanteens, getDaySlots } from "../../dayslot/api/daySlotsApi";
 import { getWeeklyPublishedMenu } from "../../booking/api/bookingApi";
 import * as servicesApi from "../../services/api/servicesApi";
 import { useAuth } from "../../../hooks/useAuth";
-import { getMondayDate, formatDateISO } from "../../../utils/date";
+import { getMondayDate, formatDateISO, formatDate } from "../../../utils/date";
 import { filterAccessibleCanteens } from "../../../utils/roles";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import MenuMonitorFilterBar from "../components/monitor/MenuMonitorFilterBar";
@@ -41,7 +41,7 @@ export default function MenuMonitorPage() {
         dayIndex: i,
         dayName: DAY_NAMES[i],
         dateStr: formatDateISO(dateObj),
-        displayDate: dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        displayDate: formatDate(dateObj),
         isWeekend,
       };
     });

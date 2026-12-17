@@ -160,7 +160,7 @@ test("BUG-03 live wallet cache upsert preserves unsettled outbox deductions on l
 test("BUG-03 deleted wallet cache with pending booking does not wipe balance to zero on snapshot",async()=>{
   await booking.bookNextDay(order);
   assert.equal(balance(),75);
-  await serving.serveBooking(1,1,"staff",5);
+  await serving.cancelCounterBooking(1,"QA","staff",5);
   reply=(_,b)=>({data:{results:[{eventUuid:b.events[0].eventUuid,status:"REJECTED"}]}});
   await sync.pushServingEventsBatch();
   assert.equal(value("select count(*) from cached_wallets where customer_id=1"),0);

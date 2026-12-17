@@ -1,5 +1,6 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendSuccess } from "../../utils/apiResponse.js";
+import { ForbiddenError } from "../../common/errors/appError.js";
 import { ROLES, isSysAdmin, getUserCanteenIds } from "../../utils/roles.js";
 import {
   getWorkspace,
@@ -65,6 +66,9 @@ export const getPendingDayMenusController = asyncHandler(async (req, res) => {
   const canteenId = req.query.canteenId ? Number(req.query.canteenId) : null;
   const isAdmin = isSysAdmin(req.user);
   const userCanteens = getUserCanteenIds(req.user, ROLES.CNTMGR, ROLES.CNTAST);
+  if (!isAdmin && canteenId && !userCanteens.includes(canteenId)) {
+    throw new ForbiddenError("You are not assigned to this canteen");
+  }
   let data = await fetchPendingDayMenus(canteenId);
   if (!isAdmin && !canteenId) {
     data = (data || []).filter((item) => userCanteens.includes(item.CANTEENID));

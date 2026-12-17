@@ -18,7 +18,7 @@
      CK_IP_EFFFROM (unique index UQ_ITEMPRICE covers (MENUITEMID, EFFFROM)).
    ============================================================ */
 
-USE CMS_DB
+USE cowaa
 GO
 
 -- Drop in strict reverse FK dependency order

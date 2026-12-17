@@ -44,6 +44,8 @@ Traditional institutional catering faces significant organizational challenges:
 
 ## 2. System Scope
 
+![High-Level System Architecture](../Diagrams/developers/HLD.png)
+
 The ISRO CMS ecosystem comprises four primary architectural pillars, complemented by edge hardware drivers and deployment automation:
 
 ```mermaid
@@ -117,6 +119,8 @@ flowchart TB
   1. Employee Self-Service Mode: RFID-based profile identification, wallet balance display, active booking viewing, and next-day express meal pre-booking.
   2. Staff Serving Counter Mode: Slot-aware booking lookup, itemized dish fulfillment, and spot walk-in surplus dispensing.
 - System Services: Managed via Linux `systemd` units (`cms-kiosk.service` and `cms-rfid.service`) configured with RAM log buffering (`log2ram`) to prevent micro-SD flash memory wear.
+
+![Kiosk Offline & Sync Workflow](../Diagrams/developers/kiosk.png)
 
 ### 2.5 Auxiliary Implemented Subsystems
 - Official Meeting Catering & Multi-Tier Approvals (`modules/officialrequest/`): Departmental meeting catering workflow allowing employees to request packaged meal combos (`CMS_OFFCOMBO`), routing requests through hierarchical approver tiers mapped by employee grade (`CMS_LVLMAP`), followed by Canteen Manager operational confirmation and kitchen prep tracking.
@@ -306,6 +310,13 @@ The system functionality is organized across 18 backend modules and 18 frontend 
 ## 6. End-to-End System Workflows
 
 ### 6.1 Advance Pre-Booking and Financial Settlement Workflow
+
+![Advance Booking Sequence Diagram](../Diagrams/sequence_diagram/advance_booking.png)
+
+![Personal Booking State Diagram](../Diagrams/state_diagrams/PB_state_diagram.png)
+
+![Wallet Withdrawal State Diagram](../Diagrams/state_diagrams/wallet_state_diagram.png)
+
 This sequence details how employees place advance meal reservations, demonstrating the behavioral divergence between permanent employees (payroll-deducted) and contract workers (wallet-debited).
 
 ```mermaid
@@ -358,6 +369,11 @@ sequenceDiagram
 ```
 
 ### 6.2 Canteen Menu Planning, Approval, and Publication Workflow
+
+![Day-Menu Approval State Diagram](../Diagrams/state_diagrams/daymenu_state_diagram.png)
+
+![Meal Setup and Menu Planning Workflow](../Diagrams/cntmgr/menuItem_planning.png)
+
 This workflow shows the transition of daily menus from preparation to public availability.
 
 ```mermaid
@@ -395,6 +411,9 @@ sequenceDiagram
 ```
 
 ### 6.3 Serving Counter Operations Workflow
+
+![Employee Booking and Counter Serving Workflow](../Diagrams/cntmgr/emp_booking_serving.png)
+
 This workflow shows the real-time identification and meal dispensing interaction at canteen counters.
 
 ```mermaid
@@ -430,6 +449,11 @@ sequenceDiagram
 ```
 
 ### 6.4 Official Departmental Meeting Catering Lifecycle
+
+![Official Catering Request Workflow](../Diagrams/cntmgr/official_request.png)
+
+![Official Catering State Diagram](../Diagrams/state_diagrams/official_service_state_diagram.png)
+
 This sequence illustrates the end-to-end processing of official hospitality requests.
 
 ```mermaid
@@ -694,6 +718,9 @@ Physical kiosk terminals (Raspberry Pi 5) run a Linux runtime environment:
 ## 10. Security Architecture
 
 ### 10.1 Authentication and Token Architecture
+
+![First-Time SSO Login Sequence](../Diagrams/sequence_diagram/SSO_Login.png)
+
 - Dual Identity Model: The system maintains an explicit separation between authentication credentials (`CMS_USER`) and canteen service identities (`CMS_CUSTOMER`). A user may exist for authentication without being a customer, or a customer (such as a visitor) may exist without direct web login credentials.
 - Local Password Hashing: Local credentials use bcrypt password hashing with auto-generated salts.
 - Production SSO Boundary: Ready for  ISRO SSO integration. Dedicated callback endpoints (`/api/auth/sso` and `/sso/callback`) isolate organizational single sign-on tokens, mapping external identities to internal CMS user records.

@@ -3,6 +3,7 @@ import * as servicesApi from "../../services/api/servicesApi";
 import { getActiveCanteens } from "../api/daySlotsApi";
 import { useAuth } from "../../../hooks/useAuth";
 import { filterAccessibleCanteens } from "../../../utils/roles";
+import { DateInput } from "../../../components/ui/DateInput";
 
 export default function DaySlotForm({
   initialData = null,
@@ -82,9 +83,14 @@ export default function DaySlotForm({
 
   const validateForm = () => {
     const newErrors = {};
+    const todayStr = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
     if (!formData.CANTEENID) newErrors.CANTEENID = "Canteen is required";
     if (!formData.SERVICEID) newErrors.SERVICEID = "Service is required";
-    if (!formData.SERVDATE) newErrors.SERVDATE = "Date is required";
+    if (!formData.SERVDATE) {
+      newErrors.SERVDATE = "Date is required";
+    } else if (!isEditMode && formData.SERVDATE < todayStr) {
+      newErrors.SERVDATE = "Cannot create a day slot for a past date";
+    }
     if (!formData.STARTTIME) newErrors.STARTTIME = "Start time is required";
     if (!formData.ENDTIME) newErrors.ENDTIME = "End time is required";
 
@@ -220,9 +226,9 @@ export default function DaySlotForm({
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Date <span className="text-rose-500">*</span>
             </label>
-            <input
-              type="date"
+            <DateInput
               name="SERVDATE"
+              min={!isEditMode ? new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10) : undefined}
               value={formData.SERVDATE}
               onChange={handleChange}
               disabled={isEditMode}
@@ -309,6 +315,7 @@ export default function DaySlotForm({
                 <input
                   type="text"
                   name="CHGREASON"
+                  maxLength={255}
                   value={formData.CHGREASON}
                   onChange={handleChange}
                   placeholder="Reason for modification"

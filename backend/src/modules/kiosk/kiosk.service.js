@@ -4,6 +4,7 @@ import * as bookingRepository from "../booking/booking.repository.js";
 import { WalkinService } from "../walkin/walkin.service.js";
 import { NotFoundError, BadRequestError, ForbiddenError } from "../../common/errors/appError.js";
 import { getTodayIST, getTomorrowIST, toMySQLDate } from "../../utils/dateTime.js";
+import { STAFF_ROLES, canAccessCanteen } from "../../utils/roles.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -237,9 +238,10 @@ export const bookNextDay = async (data, kiosk = null) => {
   const offlineUuid = data.OFFLINEUUID || data.offlineUuid || null;
   const kioskCode = data.KIOSKCODE || data.kioskCode || kiosk?.deviceCode || "KIOSK";
 
+  const cleanUuid = offlineUuid ? String(offlineUuid).trim() : null;
   // 1. Idempotency Guard: Check if booking with this offlineUuid already exists
-  if (offlineUuid) {
-    const match = await KioskRepository.checkBookingExists({ remarks: offlineUuid });
+  if (cleanUuid && cleanUuid.length >= 8) {
+    const match = await KioskRepository.checkBookingExists({ remarks: cleanUuid });
 
     if (match) {
       const walletRow = await KioskRepository.getCustomerWallet(data.CUSTOMERID);
@@ -331,13 +333,16 @@ export const bookNextDay = async (data, kiosk = null) => {
  * @param {number|string|null} [customerId=null] - Optional customer ID for ownership verification.
  * @returns {Promise<{booking: Object, items: Array<Object>}>} Booking header and item list.
  */
-export const getKioskBookingDetails = async (bookingId, customerId = null) => {
+export const getKioskBookingDetails = async (bookingId, customerId) => {
+  if (!customerId) {
+    throw new BadRequestError("Customer ID is required to view booking details");
+  }
   const bookingInfo = await bookingRepository.getBooking(Number(bookingId));
   if (!bookingInfo || !bookingInfo.HEADER) {
     throw new NotFoundError("Booking not found");
   }
 
-  if (customerId && Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
+  if (Number(bookingInfo.HEADER.CUSTOMERID) !== Number(customerId)) {
     throw new ForbiddenError("You do not have permission to view this booking");
   }
 
@@ -370,7 +375,10 @@ export const updateKioskBooking = async (data, kiosk = null) => {
 
   // Resolve user id from customer record
   const customerRow = await getCustomerUser(customerId);
-  const userId = customerRow?.USERID || 1;
+  const userId = customerRow?.USERID;
+  if (!userId) {
+    throw new BadRequestError("Customer account is not linked to a user for self-service booking updates");
+  }
 
   const formattedItems = (data.ITEMS || []).map((item) => ({
     DAYMENUID: Number(item.DAYMENUID || item.dayMenuId),
@@ -411,7 +419,10 @@ export const cancelKioskBooking = async (data, kiosk = null) => {
 
   // Resolve user id for audit tracking
   const customerRow = await getCustomerUser(customerId);
-  const userId = customerRow?.USERID || 1;
+  const userId = customerRow?.USERID;
+  if (!userId) {
+    throw new BadRequestError("Customer account is not linked to a user for self-service cancellation");
+  }
 
   const result = await KioskRepository.cancelBooking(
     bookingId,
@@ -429,10 +440,18 @@ export const cancelKioskBooking = async (data, kiosk = null) => {
  * @param {string} [reason="Cancelled at Serving Counter"] - Cancellation reason.
  * @returns {Promise<Array<Array<Object>>>} Result sets from `CMSCANCELBOOK`.
  */
-export const cancelCounterBooking = async (bookingId, userId, reason = "Cancelled at Serving Counter") => {
+export const cancelCounterBooking = async (
+  bookingId,
+  userId,
+  reason = "Cancelled at Serving Counter",
+  user = null
+) => {
   const booking = await getBookingBasic(Number(bookingId));
   if (!booking) {
     throw new NotFoundError("Booking not found");
+  }
+  if (user && booking.CANTEENID && !canAccessCanteen(user, booking.CANTEENID, STAFF_ROLES)) {
+    throw new ForbiddenError("You are not assigned to this booking's canteen");
   }
   if (booking.STATUSID === 32) {
     throw new BadRequestError("Cannot cancel an already served booking");
@@ -441,7 +460,7 @@ export const cancelCounterBooking = async (bookingId, userId, reason = "Cancelle
     throw new BadRequestError("Booking is already cancelled");
   }
 
-  return await KioskRepository.cancelBooking(Number(bookingId), Number(userId), reason);
+  return await KioskRepository.cancelBooking(Number(bookingId), Number(userId), reason, true);
 };
 
 
@@ -488,17 +507,14 @@ export const resolveServingBooking = async (identifier, canteenId = null, kioskI
  * @param {number|string|null} [kioskId=null] - Optional kiosk device ID.
  * @returns {Promise<Object|null>} Serve result record.
  */
-export const serveBooking = async (bookingId, userId, kioskId = null) => {
-  const booking = await bookingService.getBooking(bookingId);
+export const serveBooking = async (bookingId, userId, kioskId = null, user = null) => {
+  const booking = await bookingService.getBooking(bookingId, user);
   const servDate = booking?.HEADER?.SERVICEDATE;
   if (servDate) {
-    const servDateStr =
-      typeof servDate === "string"
-        ? servDate.slice(0, 10)
-        : new Date(servDate).toISOString().slice(0, 10);
+    const servDateStr = toMySQLDate(servDate);
     const todayStr = getTodayIST();
 
-    if (servDateStr > todayStr) {
+    if (servDateStr && servDateStr > todayStr) {
       throw new BadRequestError(
         `Cannot serve a future booking before its scheduled date (Scheduled: ${servDateStr}, Today: ${todayStr})`
       );
@@ -585,10 +601,17 @@ export const syncOfflineBatch = async ({ kioskCode, batchId, items = [] }, kiosk
     } = item;
 
     try {
+      const normalizedDate = toMySQLDate(servDate);
+      const today = getTodayIST();
+      if (!normalizedDate || normalizedDate <= today) {
+        throw new BadRequestError("Offline kiosk pre-bookings are only allowed for tomorrow or upcoming days");
+      }
+
+      const cleanOfflineUuid = offlineUuid ? String(offlineUuid).trim() : null;
       // 1. Primary Idempotency Check: check if offlineUuid was already recorded in REMARKS
       let existingBooking = null;
-      if (offlineUuid) {
-        existingBooking = await KioskRepository.checkBookingExists({ remarks: offlineUuid });
+      if (cleanOfflineUuid && cleanOfflineUuid.length >= 8) {
+        existingBooking = await KioskRepository.checkBookingExists({ remarks: cleanOfflineUuid });
       }
 
       // Secondary check: check if already booked for this customer + service + date
@@ -596,7 +619,7 @@ export const syncOfflineBatch = async ({ kioskCode, batchId, items = [] }, kiosk
         const competing = await KioskRepository.checkBookingExists({
           customerId,
           serviceId,
-          serviceDate: toMySQLDate(servDate),
+          serviceDate: normalizedDate,
         });
         if (competing) throw new BadRequestError("Another booking exists for this service.");
       }
@@ -620,17 +643,20 @@ export const syncOfflineBatch = async ({ kioskCode, batchId, items = [] }, kiosk
       }));
 
       const customerRow = await getCustomerUser(customerId);
-      const userId = customerRow?.USERID || 1;
+      const userId = customerRow?.USERID;
+      if (!userId) {
+        throw new BadRequestError("Customer account is not linked to a user for offline booking sync");
+      }
 
       const created = await bookingService.createBooking(
         {
           PBOOKTYPECODE: "KS",
           PSERVICEID: serviceId,
-          PSERVICEDATE: toMySQLDate(servDate),
+          PSERVICEDATE: normalizedDate,
           PCUSTOMERID: customerId,
           PITEMSJSON: formattedItems,
           PKIOSKID: kiosk?.kioskId || null,
-          PREMARKS: `OFFLINE_SYNC [${kioskCode || "K1"}:${offlineUuid || ""}]`,
+          PREMARKS: `OFFLINE_SYNC [${kioskCode || "K1"}:${cleanOfflineUuid || ""}]`,
         },
         { USERID: userId, CUSTOMERID: customerId }
       );
@@ -672,9 +698,12 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
 
     try {
       if (eventType === "SERVE") {
-        const { bookingId, kioskId, servedBy, servedOn } = payload;
+        const { bookingId, kioskId, servedBy } = payload;
         const effectiveKioskId = kioskId || kiosk?.kioskId || null;
-        const effectiveUserId = servedBy || 1;
+        const effectiveUserId = Number(servedBy);
+        if (!Number.isInteger(effectiveUserId) || effectiveUserId <= 0) {
+          throw new BadRequestError("Serving operator user ID (servedBy) is required");
+        }
 
         // Check if booking is already marked as served in central
         const existing = await KioskRepository.getBookingBasic(bookingId);
@@ -707,10 +736,13 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
         });
       } else if (eventType === "WALKIN_SERVE") {
         const { offlineUuid, customerId, canteenId, serviceId, items = [], staffUserId } = payload;
-        const targetUuid = offlineUuid || eventUuid;
+        const targetUuid = (offlineUuid || eventUuid || "").trim();
 
         // Idempotency check via REMARKS
-        const existingWalkin = await KioskRepository.checkBookingExists({ remarks: targetUuid });
+        const existingWalkin =
+          targetUuid.length >= 8
+            ? await KioskRepository.checkBookingExists({ remarks: targetUuid })
+            : null;
 
         if (existingWalkin) {
           results.push({
@@ -723,7 +755,10 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
           continue;
         }
 
-        const effectiveUserId = staffUserId || 1;
+        const effectiveUserId = Number(staffUserId);
+        if (!Number.isInteger(effectiveUserId) || effectiveUserId <= 0) {
+          throw new BadRequestError("Staff operator user ID (staffUserId) is required for walk-in sync");
+        }
         const result = await WalkinService.serveWalkin(
           {
             customerId: Number(customerId),
@@ -762,7 +797,7 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
         }
 
         // Idempotency: already cancelled
-        if (existing.STATUSCODE === "CAN" || existing.STATUSID === 60) {
+        if (existing.STATUSCODE === "CAN" || existing.STATUSID === 60 || existing.STATUSID === 33) {
           results.push({
             eventUuid,
             status: "SYNCED",
@@ -782,16 +817,24 @@ export const syncServingEventsBatch = async ({ kioskCode, batchId, events = [] }
         }
 
         // Resolve user id for audit tracking
-        let effectiveUserId = cancelledBy;
+        let effectiveUserId = cancelledBy ? Number(cancelledBy) : null;
         if (!effectiveUserId && customerId) {
           const customerRow = await getCustomerUser(Number(customerId));
-          effectiveUserId = customerRow?.USERID || 1;
+          effectiveUserId = customerRow?.USERID || null;
         }
+        if (!effectiveUserId) {
+          throw new BadRequestError("Cancellation operator or customer user ID is required");
+        }
+
+        const isCounterStaffCancel =
+          kiosk?.kioskType === "STAFF_COUNTER" ||
+          (Boolean(cancelledBy) && Boolean(customerId) && Number(cancelledBy) !== Number(customerId));
 
         await KioskRepository.cancelBooking(
           cleanBookId,
-          effectiveUserId || 1,
-          cancelReason || `Cancelled offline at Kiosk [${kioskCode || kiosk?.deviceCode || "Kiosk"}]`
+          effectiveUserId,
+          cancelReason || `Cancelled offline at Kiosk [${kioskCode || kiosk?.deviceCode || "Kiosk"}]`,
+          isCounterStaffCancel
         );
 
         results.push({

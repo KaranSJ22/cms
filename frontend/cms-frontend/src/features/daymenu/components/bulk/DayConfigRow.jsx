@@ -93,13 +93,14 @@ export default function DayConfigRow({
           <input
             type="number"
             min={1}
+            step={1}
             value={config.MAXQTY}
             disabled={isReadOnly}
             onChange={(e) =>
               onUpdateQty(
                 item.MENUITEMID,
                 'MAXQTY',
-                parseInt(e.target.value) || 1
+                Math.max(1, parseInt(e.target.value, 10) || 1)
               )
             }
             className={`w-14 px-2 py-0.5 text-xs border rounded-lg outline-none ${
@@ -112,6 +113,7 @@ export default function DayConfigRow({
           <input
             type="number"
             min={0}
+            step={1}
             placeholder="∞"
             value={config.AVAILQTY ?? ''}
             disabled={isReadOnly}
@@ -119,7 +121,7 @@ export default function DayConfigRow({
               onUpdateQty(
                 item.MENUITEMID,
                 'AVAILQTY',
-                e.target.value === '' ? null : parseInt(e.target.value)
+                e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0)
               )
             }
             className={`w-14 px-2 py-0.5 text-xs border rounded-lg outline-none ${
