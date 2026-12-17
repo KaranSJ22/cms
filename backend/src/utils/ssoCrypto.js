@@ -55,7 +55,7 @@ export const decryptToken = (token) => {
  */
 export const encryptToken = (username) => {
   const secretKey = getSecretKey();
-  const expiry = Date.now() + 5 * 60 * 1000; // 5 min expiry as requested
+  const expiry = Date.now() + 5 * 60 * 1000; // 5 min expiry
   const raw = `${username}:${expiry}`;
 
   const cipher = crypto.createCipheriv(
