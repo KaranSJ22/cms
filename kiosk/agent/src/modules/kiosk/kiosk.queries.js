@@ -3,6 +3,12 @@
  * Maps raw SQL queries to semantic, descriptive dictionary keys
  */
 export const KIOSK_QUERIES = {
+  FIND_CUSTOMER_BY_RFID_UID: `
+    SELECT * FROM cached_customers
+    WHERE rfid_uid = ? COLLATE NOCASE
+    LIMIT 1
+  `,
+
   // Look up customer by RFID UID or Login ID
   FIND_CUSTOMER_BY_IDENTIFIER: `
     SELECT * FROM cached_customers

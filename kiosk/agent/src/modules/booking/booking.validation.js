@@ -2,7 +2,6 @@ import { z } from "zod";
 
 export const bookNextDaySchema = z.object({
   body: z.object({
-    CUSTOMERID: z.coerce.number().positive("Customer ID is required"),
     SERVICEID: z.coerce.number().positive("Service ID is required"),
     SERVICEDATE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Service date must be in YYYY-MM-DD format"),
     ITEMS: z
@@ -23,7 +22,6 @@ export const bookNextDaySchema = z.object({
 export const cancelBookingSchema = z.object({
   body: z.object({
     BOOKINGID: z.string().min(1, "Booking reference is required"),
-    CUSTOMERID: z.coerce.number().positive("Customer ID is required"),
     CANCELREASON: z.string().optional(),
   }),
 });

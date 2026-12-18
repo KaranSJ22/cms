@@ -20,6 +20,13 @@ export const findCustomerByIdentifier = (identifier) => {
   return db.prepare(KIOSK_QUERIES.FIND_CUSTOMER_BY_IDENTIFIER).get(clean, clean) || null;
 };
 
+/** Resolves a customer from a tapped RFID UID only; login IDs are never considered. */
+export const findCustomerByRfidUid = (rfidUid) => {
+  const db = getDb();
+  const clean = String(rfidUid).trim().toUpperCase();
+  return db.prepare(KIOSK_QUERIES.FIND_CUSTOMER_BY_RFID_UID).get(clean) || null;
+};
+
 /**
  * Retrieves cached wallet balance for contract workers or visitors
  */

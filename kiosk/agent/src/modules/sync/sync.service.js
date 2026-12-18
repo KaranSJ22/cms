@@ -167,6 +167,7 @@ export const pullBootstrapPackage = async (force = false) => {
     });
 
     if (res.status === 304) {
+      SyncRepository.setMeta("last_master_sync_verified_at", new Date().toISOString());
       logger.debug("Master data unchanged (HTTP 304). Skipping SQLite writes.");
       return { success: true, notModified: true };
     }
@@ -194,6 +195,7 @@ export const pullBootstrapPackage = async (force = false) => {
       res.headers?.["x-last-modified"] || data.lastModified || data.syncedAt || new Date().toISOString();
     SyncRepository.setMeta("last_master_sync_at", newLastModified);
     SyncRepository.setMeta("last_master_sync_date", today);
+    SyncRepository.setMeta("last_master_sync_verified_at", new Date().toISOString());
 
     logger.info(
       {

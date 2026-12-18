@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { validate } from "../../middlewares/validate.middleware.js";
 import { requireKiosk } from "../../middlewares/kioskDevice.middleware.js";
+import { requireKioskCustomerSession } from "../../middlewares/kioskCustomer.middleware.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import {
   authorizeSystemRoles,
@@ -93,6 +94,13 @@ router.post(
   KioskController.scanSelfServiceController
 );
 
+router.post(
+  "/self-service/password-login",
+  requireSelfServiceKiosk,
+  validate(validation.kioskPasswordLoginSchema),
+  KioskController.passwordLoginSelfServiceController
+);
+
 // Fetch tomorrow's available meal services
 router.get(
   "/self-service/services",
@@ -105,6 +113,7 @@ router.get(
 router.get(
   "/self-service/menu",
   requireSelfServiceKiosk,
+  requireKioskCustomerSession,
   validate(validation.kioskNextDayMenuSchema),
   KioskController.getNextDayMenuController
 );
@@ -113,6 +122,7 @@ router.get(
 router.post(
   "/self-service/book",
   requireSelfServiceKiosk,
+  requireKioskCustomerSession,
   validate(validation.kioskBookSchema),
   KioskController.bookNextDayController
 );
@@ -121,6 +131,7 @@ router.post(
 router.get(
   "/self-service/booking/:bookingId",
   requireSelfServiceKiosk,
+  requireKioskCustomerSession,
   validate(validation.kioskBookingDetailsSchema),
   KioskController.getKioskBookingDetailsController
 );
@@ -129,6 +140,7 @@ router.get(
 router.post(
   "/self-service/update-booking",
   requireSelfServiceKiosk,
+  requireKioskCustomerSession,
   validate(validation.kioskUpdateBookingSchema),
   KioskController.updateKioskBookingController
 );
@@ -137,6 +149,7 @@ router.post(
 router.post(
   "/self-service/cancel",
   requireSelfServiceKiosk,
+  requireKioskCustomerSession,
   validate(validation.kioskCancelSchema),
   KioskController.cancelKioskBookingController
 );
@@ -145,13 +158,6 @@ router.post(
 router.post(
   "/scan-self",
   requireSelfServiceKiosk,
-  (req, res, next) => {
-    // map PLOGINID -> PIDENTIFIER if necessary
-    if (req.body?.PLOGINID && !req.body?.PIDENTIFIER) {
-      req.body.PIDENTIFIER = req.body.PLOGINID;
-    }
-    next();
-  },
   validate(validation.scanSelfServiceSchema),
   KioskController.scanSelfServiceController
 );

@@ -25,11 +25,13 @@ export const kioskApi = {
   // ------------------------------------------------------------
   // 1. Self-Service Employee Operations
   // ------------------------------------------------------------
-  scanSelfService: (data) => client.post("/self-service/scan", data),
+  scanSelfService: (rfidUid) => client.post("/self-service/scan", { RFIDUID: rfidUid }),
+  passwordLoginSelfService: (data) => client.post("/self-service/password-login", data),
+  logoutSelfService: (session) => client.post("/self-service/logout", {}, { headers: { "X-Kiosk-Customer-Session": session } }),
   getNextDayServices: (params) => client.get("/self-service/services", { params }),
-  getNextDayMenu: (params) => client.get("/self-service/menu", { params }),
-  bookNextDay: (data) => client.post("/self-service/book", data),
-  cancelBooking: (data) => client.post("/self-service/cancel", data),
+  getNextDayMenu: (params, session) => client.get("/self-service/menu", { params, headers: { "X-Kiosk-Customer-Session": session } }),
+  bookNextDay: (data, session) => client.post("/self-service/book", data, { headers: { "X-Kiosk-Customer-Session": session } }),
+  cancelBooking: (data, session) => client.post("/self-service/cancel", data, { headers: { "X-Kiosk-Customer-Session": session } }),
 
   // ------------------------------------------------------------
   // 2. Staff Serving Counter Operations (/counter/*)

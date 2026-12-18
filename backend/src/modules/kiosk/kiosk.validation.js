@@ -6,9 +6,14 @@ const serviceDateSchema = calendarDateSchema("Service date must be in YYYY-MM-DD
 
 export const scanSelfServiceSchema = z.object({
   body: z.object({
-    PIDENTIFIER: z.string().min(1, "Identifier (RFID UID or Login ID) is required"),
-    PCANTEENID: z.coerce.number().int().positive().optional(),
-    PSERVICEID: z.coerce.number().int().positive().optional(),
+    RFIDUID: z.string().trim().regex(/^(?:[0-9A-F]{8}|[0-9A-F]{2}(?::[0-9A-F]{2}){3})$/i, "A valid RFID UID is required"),
+  }),
+});
+
+export const kioskPasswordLoginSchema = z.object({
+  body: z.object({
+    LOGINID: z.string().trim().min(3).max(50),
+    PASSWORD: z.string().min(1).max(72),
   }),
 });
 
@@ -27,7 +32,7 @@ export const kioskNextDayMenuSchema = z.object({
 
 export const kioskBookSchema = z.object({
   body: z.object({
-    CUSTOMERID: z.coerce.number().int().positive("Customer ID is required"),
+    CUSTOMERID: z.coerce.number().int().positive().optional(),
     SERVICEID: z.coerce.number().int().positive("Service ID is required"),
     SERVICEDATE: serviceDateSchema,
     ITEMS: z.array(
@@ -51,7 +56,7 @@ export const kioskBookSchema = z.object({
 export const kioskUpdateBookingSchema = z.object({
   body: z.object({
     BOOKINGID: z.coerce.number().int().positive("Booking ID is required"),
-    CUSTOMERID: z.coerce.number().int().positive("Customer ID is required"),
+    CUSTOMERID: z.coerce.number().int().positive().optional(),
     ITEMS: z.array(
       z.object({
         DAYMENUID: z.coerce.number().int().positive().optional(),
@@ -67,7 +72,7 @@ export const kioskUpdateBookingSchema = z.object({
 export const kioskCancelSchema = z.object({
   body: z.object({
     BOOKINGID: z.coerce.number().int().positive("Booking ID is required"),
-    CUSTOMERID: z.coerce.number().int().positive("Customer ID is required"),
+    CUSTOMERID: z.coerce.number().int().positive().optional(),
     CANCELREASON: z.string().max(255).optional().default("Cancelled at Self-Service Kiosk"),
   }),
 });
@@ -77,7 +82,7 @@ export const kioskBookingDetailsSchema = z.object({
     bookingId: z.coerce.number().int().positive("Booking ID is required"),
   }),
   query: z.object({
-    customerId: z.coerce.number().int().positive("Customer ID is required"),
+    customerId: z.coerce.number().int().positive().optional(),
   }),
 });
 

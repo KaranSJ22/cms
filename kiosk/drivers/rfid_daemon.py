@@ -241,9 +241,15 @@ def emit_keystrokes(ui, text):
 
 def _async_notify(uid_str):
     try:
+        token = os.getenv("RFID_EVENT_TOKEN", "").strip()
+        if len(token) < 32:
+            return
         url = "http://127.0.0.1:5000/api/kiosk/system/rfid/tap"
         payload = json.dumps({"rfidUid": uid_str}).encode("utf-8")
-        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(url, data=payload, headers={
+            "Content-Type": "application/json",
+            "X-RFID-Event-Token": token,
+        })
         urllib.request.urlopen(req, timeout=0.5)
     except Exception:
         # Agent might be booting or busy; skip gracefully

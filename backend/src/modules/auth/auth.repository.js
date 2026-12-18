@@ -31,8 +31,7 @@ export const findLoginInfoByLoginId = async (loginId) =>
   });
 
 /**
- * Resolves user login info from an RFID/access key via `CMSVALIDATEACCKEY` and `CMSLOGININFO`,
- * falling back to direct login ID lookup if key validation fails.
+ * Resolves user login info from a validated RFID/access key via `CMSVALIDATEACCKEY` and `CMSLOGININFO`.
  *
  * @param {string} rfidUid - Scanned RFID card UID or badge identifier
  * @returns {Promise<{USER: object|null, USERROLES?: Array<object>, CONSUMERROLES: Array<object>, CANTEENROLES: Array<object>}>} User profile and role assignments, or empty structure if `rfidUid` is blank
@@ -47,16 +46,20 @@ export const findLoginInfoByRfid = async (rfidUid) => {
     };
   }
 
+  let keyIdentity;
   try {
-    const { firstRow: keyIdentity } = await callSP("CMSVALIDATEACCKEY", [trimmed]);
-    if (keyIdentity?.LOGINID) {
-      return findLoginInfoByLoginId(keyIdentity.LOGINID);
+    ({ firstRow: keyIdentity } = await callSP("CMSVALIDATEACCKEY", [trimmed]));
+  } catch (error) {
+    if (error?.sqlState === "45000") {
+      return { USER: null, CONSUMERROLES: [], CANTEENROLES: [] };
     }
-  } catch {
-    // If validation fails or doesn't match, fallback to loginId lookup
+    throw error;
   }
 
-  return findLoginInfoByLoginId(trimmed);
+  if (!keyIdentity?.LOGINID) {
+    return { USER: null, CONSUMERROLES: [], CANTEENROLES: [] };
+  }
+  return findLoginInfoByLoginId(keyIdentity.LOGINID);
 };
 
 /**
@@ -122,15 +125,18 @@ export const changePassword = async (userId, newPwdHash) => {
   return firstRow;
 };
 
+
+
 /**
- * Invokes the client-supplied password reset stored procedure when configured.
- * Parameter names/types are intentionally not assumed until the client SP contract is provided.
+ * TODO: Needs to be done
+ * Invokes the supplied password reset stored procedure when configured.
+ * Parameter names/types are intentionally not assumed until the  SP contract is provided.
  *
  * @param {string} spName - Validated stored procedure name.
  * @param {Array<*>} [params=[]] - Ordered positional arguments forwarded to the client SP.
  * @returns {Promise<Array<object>>} Result rows returned by the client SP.
  */
-export const callClientPasswordResetSP = async (spName, params = []) => {
+export const callPasswordResetSP = async (spName, params = []) => {
   const { firstSet } = await callSP(spName, params);
   return firstSet || [];
 };

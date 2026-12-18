@@ -15,8 +15,9 @@ import { logger } from "../../utils/logger.js";
 /**
  * Creates next-day pre-booking on local kiosk (Online-First with Offline Fallback)
  */
-export const bookNextDay = async (data) => {
-  const customerId = Number(data.CUSTOMERID);
+export const bookNextDay = async (data, kioskSession) => {
+  const customerId = Number(kioskSession?.customer?.customerId);
+  if (!customerId) throw new BadRequestError("Kiosk customer sign-in is required.");
   const serviceId = Number(data.SERVICEID);
   const servDate = data.SERVICEDATE;
 
@@ -32,6 +33,9 @@ export const bookNextDay = async (data) => {
   const customer = KioskRepository.findCustomerByIdentifier(customerId);
   if (!customer) {
     throw new NotFoundError("Customer profile not found in local cache");
+  }
+  if (String(customer.ctype_code).toUpperCase() !== String(kioskSession.customer.ctypeCode).toUpperCase()) {
+    throw new BadRequestError("Cached customer profile does not match the signed-in customer.");
   }
 
   // 3. Duplicate booking prevention (checks local active bookings and pending outbox)
@@ -115,8 +119,10 @@ export const bookNextDay = async (data) => {
   };
 
   try {
+    if (!kioskSession.centralToken) throw Object.assign(new Error("No central session while offline"), { code: "ENETUNREACH" });
     const res = await centralClient.post("/kiosk/self-service/book", centralPayload, {
       timeout: 2000, // 2.0s Intranet Timeout
+      headers: { "X-Kiosk-Customer-Session": kioskSession.centralToken },
     });
 
     const confirmed = res.data?.DATA || res.data;
@@ -193,9 +199,10 @@ export const bookNextDay = async (data) => {
 /**
  * Cancels a pre-booking (handles both offline outbox records and online central bookings)
  */
-export const cancelBooking = async (data) => {
+export const cancelBooking = async (data, kioskSession) => {
   const bookingId = String(data.BOOKINGID || data.bookingId);
-  const customerId = Number(data.CUSTOMERID || data.customerId);
+  const customerId = Number(kioskSession?.customer?.customerId);
+  if (!customerId) throw new BadRequestError("Kiosk customer sign-in is required.");
 
   // 1. First attempt to cancel a locally queued outbox record
   const cancelledLocal = BookingRepository.cancelOfflinePreBooking(bookingId, customerId);
@@ -210,6 +217,7 @@ export const cancelBooking = async (data) => {
 
   // 2. If not found in local outbox, attempt central cancellation for online/synced booking
   try {
+    if (!kioskSession.centralToken) throw Object.assign(new Error("No central session while offline"), { code: "ENETUNREACH" });
     const res = await centralClient.post(
       "/kiosk/self-service/cancel",
       {
@@ -217,7 +225,7 @@ export const cancelBooking = async (data) => {
         CUSTOMERID: customerId,
         CANCELREASON: `Cancelled by Employee at Kiosk [${env.KIOSK_CODE}]`,
       },
-      { timeout: 2500 }
+      { timeout: 2500, headers: { "X-Kiosk-Customer-Session": kioskSession.centralToken } }
     );
 
     // Clean up local cache if present

@@ -196,8 +196,6 @@ export default function App() {
   const {
     sessionActive,
     handleEndSession,
-    identifier,
-    setIdentifier,
     loading,
     error,
     employeeData,
@@ -214,8 +212,8 @@ export default function App() {
     confirmation,
     setConfirmation,
     cancellingId,
-    inputRef,
     handleScan,
+    handlePasswordLogin,
     handleSelectService,
     handleBackToServices,
     handleQuantityChange,
@@ -232,12 +230,10 @@ export default function App() {
   if (!sessionActive || !employeeData) {
     return (
       <KioskScanHero
-        inputRef={inputRef}
-        identifier={identifier}
-        setIdentifier={setIdentifier}
         loading={loading}
         error={error}
         handleScan={handleScan}
+        handlePasswordLogin={handlePasswordLogin}
         onSwitchToStaff={() => setTerminalMode("STAFF_COUNTER")}
       />
     );

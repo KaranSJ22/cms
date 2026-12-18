@@ -1,8 +1,11 @@
 import * as KioskRepository from "./kiosk.repository.js";
 import * as bookingService from "../booking/booking.service.js";
 import * as bookingRepository from "../booking/booking.repository.js";
+import { loginUser } from "../auth/auth.service.js";
+import jwt from "jsonwebtoken";
+import { env } from "../../config/env.js";
 import { WalkinService } from "../walkin/walkin.service.js";
-import { NotFoundError, BadRequestError, ForbiddenError } from "../../common/errors/appError.js";
+import { NotFoundError, BadRequestError, ForbiddenError, UnauthorizedError } from "../../common/errors/appError.js";
 import { getTodayIST, getTomorrowIST, toMySQLDate } from "../../utils/dateTime.js";
 import { STAFF_ROLES, canAccessCanteen } from "../../utils/roles.js";
 import { logger } from "../../utils/logger.js";
@@ -52,56 +55,21 @@ export const getKioskConfig = async (clientIp) => {
   }
 };
 
-/**
- * Scans an RFID or employee identifier at an Employee Self-Service Kiosk.
- * Returns customer profile, sorted bookings, and wallet (only for contract employees or visitors).
- * @param {Object} data - Scan payload containing `PIDENTIFIER`.
- * @param {string} data.PIDENTIFIER - Employee code, login ID, or RFID badge UID.
- * @returns {Promise<{customer: Object, wallet: Object|null, upcomingBookings: Array<Object>}>} Self-service kiosk session payload.
- */
-export const scanSelfService = async (data) => {
-  const loginInfo = await KioskRepository.getLoginInfo(data.PIDENTIFIER);
-  if (!loginInfo || !loginInfo.CUSTOMER) {
-    throw new NotFoundError(`Employee with ID or RFID card "${data.PIDENTIFIER}" was not found or has no active profile.`);
-  }
+const KIOSK_PASSWORD_TYPES = new Set(["CNT", "CONT", "CONTEMP", "CONTRACT", "VIS", "VISITOR"]);
+const KIOSK_WALLET_TYPES = new Set(["CNT", "CONT", "CONTEMP", "VIS", "VISITOR"]);
 
-  const customer = loginInfo.CUSTOMER;
-  const customerId = customer.CUSTOMERID;
-  const user = loginInfo.USER;
+const createSelfServiceSession = async ({ customerId, userId, authMethod, kiosk }) => {
+  const snapshot = await KioskRepository.scanSelfServiceAtomic(
+    String(customerId), kiosk?.canteenId || null, kiosk?.kioskId || null
+  );
+  const customer = snapshot?.customer;
+  if (!customer) throw new UnauthorizedError("Customer profile is not active or eligible for kiosk access");
 
-  // Last 10 bookings for kiosk: Active upcoming bookings nearest to current date first
-  const upcomingBookings =
-    (await KioskRepository.getKioskCustomerBookings(customerId, 10)) || [];
-
-  // Ensure active upcoming bookings are strictly sorted nearest to current date first
-  const todayStr = getTodayIST();
-  upcomingBookings.sort((a, b) => {
-    const aDate = a.SERVICEDATE ? String(a.SERVICEDATE).slice(0, 10) : "";
-    const bDate = b.SERVICEDATE ? String(b.SERVICEDATE).slice(0, 10) : "";
-    const aActive = (a.STATUSCODE === "CRT" || a.STATUSID === 30) && aDate >= todayStr;
-    const bActive = (b.STATUSCODE === "CRT" || b.STATUSID === 30) && bDate >= todayStr;
-
-    // Active upcoming bookings come first
-    if (aActive && !bActive) return -1;
-    if (!aActive && bActive) return 1;
-
-    // If both are active upcoming, nearest date to today comes first (ASC)
-    if (aActive && bActive) {
-      if (aDate !== bDate) return aDate.localeCompare(bDate);
-      return Number(a.BOOKID) - Number(b.BOOKID);
-    }
-
-    // If both are past / inactive, most recent date comes first (DESC)
-    if (aDate !== bDate) return bDate.localeCompare(aDate);
-    return Number(b.BOOKID) - Number(a.BOOKID);
-  });
-
-  // Business Rule: Wallet is displayed ONLY for Contract Employees and Visitors
-  const isContractOrVisitor = ["CONTEMP", "CNT", "VIS", "VISITOR"].includes(customer.CTYPECODE);
-
+  const typeCode = String(customer.CTYPECODE || "").trim().toUpperCase();
+  const walletEligible = KIOSK_WALLET_TYPES.has(typeCode);
   let wallet = null;
-  if (isContractOrVisitor) {
-    const walletRecord = await KioskRepository.getCustomerWallet(customerId);
+  if (walletEligible) {
+    const walletRecord = await KioskRepository.getCustomerWallet(customer.CUSTOMERID);
     wallet = {
       balance: walletRecord ? Number(walletRecord.BALANCE) : 0,
       reserved: walletRecord ? Number(walletRecord.RESERVEDAMT || 0) : 0,
@@ -109,17 +77,68 @@ export const scanSelfService = async (data) => {
     };
   }
 
+  const token = jwt.sign({
+    PURPOSE: "KIOSK_CUSTOMER",
+    CUSTOMERID: Number(customer.CUSTOMERID),
+    USERID: userId ? Number(userId) : null,
+    CTYPECODE: typeCode,
+    KIOSKID: Number(kiosk.kioskId),
+    AUTHMETHOD: authMethod,
+  }, env.JWT_SECRET, { expiresIn: env.KIOSK_CUSTOMER_SESSION_EXPIRES_IN || "5m" });
+
   return {
+    KIOSK_CUSTOMER_SESSION: token,
     customer: {
-      customerId: customer.CUSTOMERID,
+      customerId: Number(customer.CUSTOMERID),
       displayName: customer.DISPNAME,
-      customerTypeCode: customer.CTYPECODE,
-      loginId: customer.LOGINID || user?.LOGINID || "",
-      isWalletEligible: isContractOrVisitor,
+      customerTypeCode: typeCode,
+      loginId: customer.LOGINID || "",
+      isWalletEligible: walletEligible,
     },
     wallet,
-    upcomingBookings,
+    upcomingBookings: snapshot.upcomingBookings || [],
+    declinedBookings: [],
+    isLiveOnline: true,
   };
+};
+
+/** Authenticates a physical RFID access key and creates a kiosk-customer session. */
+export const scanSelfService = async ({ RFIDUID }, kiosk) => {
+  const rfidUid = String(RFIDUID || "").trim();
+  try {
+    const key = await KioskRepository.validateSelfServiceRfid(rfidUid);
+    if (!key?.CUSTOMERID) throw new UnauthorizedError("This RFID card is not linked to an active customer.");
+    return await createSelfServiceSession({
+      customerId: key.CUSTOMERID,
+      userId: key.USERID,
+      authMethod: "RFID",
+      kiosk,
+    });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) throw error;
+    if (error.sqlState === "45000" || Number(error.number) >= 20070 && Number(error.number) <= 20075) {
+      throw new UnauthorizedError("This RFID card is not linked to an active customer.");
+    }
+    throw error;
+  }
+};
+
+/** Authenticates local contract-employee and visitor accounts for kiosk sign-in. */
+export const passwordLoginSelfService = async ({ LOGINID, PASSWORD }, kiosk) => {
+  const auth = await loginUser({ LOGINID, PASSWORD });
+  const user = auth?.USER;
+  const customer = auth?.CUSTOMER;
+  const typeCode = String(customer?.CTYPECODE || "").trim().toUpperCase();
+  if (!user || !customer || user.AUTHPROV !== "LOCAL" || !KIOSK_PASSWORD_TYPES.has(typeCode)) {
+    throw new ForbiddenError("Password sign-in is available only to contract employees and visitors.");
+  }
+
+  return createSelfServiceSession({
+    customerId: customer.CUSTOMERID,
+    userId: user.USERID,
+    authMethod: "PASSWORD",
+    kiosk,
+  });
 };
 
 /**
@@ -224,7 +243,9 @@ export const getNextDayMenu = async (canteenId, serviceId = null) => {
  * @param {Object|null} [kiosk=null] - Resolved kiosk context from device middleware.
  * @returns {Promise<Object>} Created or existing booking summary (`bookId`, `bookNo`, `totalAmount`, `walletBalance`).
  */
-export const bookNextDay = async (data, kiosk = null) => {
+export const bookNextDay = async (data, kiosk = null, kioskCustomer = null) => {
+  const customerId = Number(kioskCustomer?.CUSTOMERID);
+  if (!customerId) throw new UnauthorizedError("Kiosk customer sign-in is required");
   const today = getTodayIST();
   const serviceDate = toMySQLDate(data.SERVICEDATE);
 
@@ -244,7 +265,7 @@ export const bookNextDay = async (data, kiosk = null) => {
     const match = await KioskRepository.checkBookingExists({ remarks: cleanUuid });
 
     if (match) {
-      const walletRow = await KioskRepository.getCustomerWallet(data.CUSTOMERID);
+      const walletRow = await KioskRepository.getCustomerWallet(customerId);
 
       return {
         bookId: match.BOOKID,
@@ -260,7 +281,7 @@ export const bookNextDay = async (data, kiosk = null) => {
 
   // 2. Prevent duplicate bookings: Check if customer already has an active booking for this service & date
   const existing = await KioskRepository.checkBookingExists({
-    customerId: data.CUSTOMERID,
+    customerId,
     serviceId: data.SERVICEID,
     serviceDate,
   });
@@ -278,7 +299,7 @@ export const bookNextDay = async (data, kiosk = null) => {
   }));
 
   // Resolve user id from customer record
-  const customerRow = await getCustomerUser(data.CUSTOMERID);
+  const customerRow = await getCustomerUser(customerId);
   const userId = customerRow?.USERID || data.STAFFUSERID || kiosk?.staffUserId || null;
   if (!userId) {
     throw new BadRequestError("Customer account is not linked to a user for self-service booking");
@@ -293,12 +314,12 @@ export const bookNextDay = async (data, kiosk = null) => {
       PBOOKTYPECODE: "KS", // Kiosk Booking type
       PSERVICEID: data.SERVICEID,
       PSERVICEDATE: serviceDate,
-      PCUSTOMERID: data.CUSTOMERID,
+      PCUSTOMERID: customerId,
       PITEMSJSON: formattedItems,
       PKIOSKID: kiosk?.kioskId || null,
       PREMARKS: remarks,
     },
-    { USERID: userId, CUSTOMERID: data.CUSTOMERID }
+    { USERID: userId, CUSTOMERID: customerId }
   );
 
   const createdRow = bookingResult?.[0]?.[0] || bookingResult?.[0] || bookingResult;
@@ -314,7 +335,7 @@ export const bookNextDay = async (data, kiosk = null) => {
     }
   }
 
-  const walletRow = await KioskRepository.getCustomerWallet(data.CUSTOMERID);
+  const walletRow = await KioskRepository.getCustomerWallet(customerId);
 
   return {
     bookId,
@@ -358,15 +379,16 @@ export const getKioskBookingDetails = async (bookingId, customerId) => {
  * @param {Object|null} [kiosk=null] - Resolved kiosk context.
  * @returns {Promise<*>} Result from booking item update.
  */
-export const updateKioskBooking = async (data, kiosk = null) => {
+export const updateKioskBooking = async (data, kiosk = null, kioskCustomer = null) => {
   const bookingId = Number(data.BOOKINGID);
-  const customerId = Number(data.CUSTOMERID);
+  const customerId = Number(kioskCustomer?.CUSTOMERID);
+  if (!customerId) throw new UnauthorizedError("Kiosk customer sign-in is required");
 
   const booking = await getBookingBasic(bookingId);
   if (!booking) {
     throw new NotFoundError("Booking not found");
   }
-  if (booking.CUSTOMERID !== customerId) {
+  if (Number(booking.CUSTOMERID) !== customerId) {
     throw new ForbiddenError("You do not have permission to modify this booking");
   }
   if (booking.STATUSID !== 30) {
@@ -400,9 +422,10 @@ export const updateKioskBooking = async (data, kiosk = null) => {
  * @param {Object|null} [kiosk=null] - Resolved kiosk context.
  * @returns {Promise<Array<Array<Object>>>} Result sets from `CMSCANCELBOOK`.
  */
-export const cancelKioskBooking = async (data, kiosk = null) => {
+export const cancelKioskBooking = async (data, kiosk = null, kioskCustomer = null) => {
   const bookingId = Number(data.BOOKINGID);
-  const customerId = Number(data.CUSTOMERID);
+  const customerId = Number(kioskCustomer?.CUSTOMERID);
+  if (!customerId) throw new UnauthorizedError("Kiosk customer sign-in is required");
 
   // Verify booking belongs to this customer and is still active
   const booking = await getBookingBasic(bookingId);
@@ -410,7 +433,7 @@ export const cancelKioskBooking = async (data, kiosk = null) => {
   if (!booking) {
     throw new NotFoundError("Booking not found");
   }
-  if (booking.CUSTOMERID !== customerId) {
+  if (Number(booking.CUSTOMERID) !== customerId) {
     throw new ForbiddenError("You do not have permission to cancel this booking");
   }
   if (booking.STATUSID !== 30) {

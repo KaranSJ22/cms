@@ -6,7 +6,6 @@ const WARNING_TIMEOUT_MS = 105000;    // 1m 45s warning prompt (15s before logou
 
 export function useSelfServiceKiosk() {
   const [sessionActive, setSessionActive] = useState(false);
-  const [identifier, setIdentifier] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -32,7 +31,6 @@ export function useSelfServiceKiosk() {
   // Cancellation State
   const [cancellingId, setCancellingId] = useState(null);
 
-  const inputRef = useRef(null);
   const watchdogTimerRef = useRef(null);
   const warningTimerRef = useRef(null);
   const countdownIntervalRef = useRef(null);
@@ -99,38 +97,34 @@ export function useSelfServiceKiosk() {
     if (watchdogTimerRef.current) clearTimeout(watchdogTimerRef.current);
     if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
     if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
+    const localSession = employeeData?.KIOSK_CUSTOMER_SESSION;
+    if (localSession) kioskApi.logoutSelfService(localSession).catch(() => {});
     setShowInactivityWarning(false);
     setSessionActive(false);
     setEmployeeData(null);
-    setIdentifier("");
     setError(null);
     setSelectedItems({});
     setSelectedService(null);
     setServiceMenu(null);
     setConfirmation(null);
-    inputRef.current?.focus();
   };
 
   // Auto-focus input when in idle state
   useEffect(() => {
     if (!sessionActive) {
       handleEndSession();
-      inputRef.current?.focus();
     }
   }, [sessionActive]);
 
-  // Handle Card Tap / Scan
-  const handleScan = async (e, overrideId = null) => {
-    e?.preventDefault?.();
-    const cleanId = (overrideId !== null ? overrideId : identifier).trim();
+  // Handle a trusted RFID tap delivered by the local agent's reader event stream.
+  const handleScan = async (rfidUid) => {
+    const cleanId = String(rfidUid || "").trim().toUpperCase();
     if (!cleanId || loading) return;
 
     // Check if new badge is scanned while another session is open
     const isCurrentCustomer =
       employeeData?.customer &&
-      (cleanId.toUpperCase() === String(employeeData.customer.customerId).toUpperCase() ||
-        cleanId.toUpperCase() === String(employeeData.customer.loginId || "").toUpperCase() ||
-        cleanId.toUpperCase() === String(employeeData.customer.rfidUid || "").toUpperCase());
+      cleanId === String(employeeData.customer.rfidUid || "").toUpperCase();
 
     // If session is active and a different badge is tapped during an in-flight booking, guard against disruption
     if (sessionActive && !isCurrentCustomer && bookingLoading) {
@@ -141,11 +135,12 @@ export function useSelfServiceKiosk() {
     setError(null);
 
     try {
-      const res = await kioskApi.scanSelfService({ PIDENTIFIER: cleanId });
+      const oldSession = employeeData?.KIOSK_CUSTOMER_SESSION;
+      const res = await kioskApi.scanSelfService(cleanId);
       const payload = res.data?.DATA || res.data;
+      if (oldSession) await kioskApi.logoutSelfService(oldSession).catch(() => {});
       setEmployeeData(payload);
       setSessionActive(true);
-      setIdentifier("");
       // Clear in-progress selections if switching to a new employee
       if (!isCurrentCustomer) {
         setSelectedItems({});
@@ -162,8 +157,34 @@ export function useSelfServiceKiosk() {
           err.message ||
           "Card scan failed. Please verify your badge.",
       });
-      setIdentifier("");
       setTimeout(() => setError(null), 4000);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordLogin = async ({ LOGINID, PASSWORD }) => {
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const oldSession = employeeData?.KIOSK_CUSTOMER_SESSION;
+      const res = await kioskApi.passwordLoginSelfService({ LOGINID, PASSWORD });
+      const payload = res.data?.DATA || res.data;
+      if (oldSession) await kioskApi.logoutSelfService(oldSession).catch(() => {});
+      setEmployeeData(payload);
+      setSessionActive(true);
+      setSelectedItems({});
+      setSelectedService(null);
+      setServiceMenu(null);
+      setConfirmation(null);
+      setActiveTab("bookings");
+      loadNextDayServices();
+    } catch (err) {
+      setError({
+        message: err.response?.data?.MESSAGE || err.message || "Password sign-in failed.",
+      });
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -191,9 +212,7 @@ export function useSelfServiceKiosk() {
     try {
       const res = await kioskApi.getNextDayMenu({
         serviceId: service.serviceId,
-        ctypeCode: employeeData?.customer?.customerTypeCode || undefined,
-        customerId: employeeData?.customer?.customerId || undefined,
-      });
+      }, employeeData?.KIOSK_CUSTOMER_SESSION);
       const payload = res.data?.DATA || res.data;
       const found = (payload.services || []).find((s) => s.serviceId === service.serviceId);
       setServiceMenu(found || { items: [] });
@@ -253,11 +272,10 @@ export function useSelfServiceKiosk() {
     setBookingLoading(true);
     try {
       const res = await kioskApi.bookNextDay({
-        CUSTOMERID: employeeData.customer.customerId,
         SERVICEID: selectedService.serviceId,
         SERVICEDATE: targetDate,
         ITEMS: items,
-      });
+      }, employeeData.KIOSK_CUSTOMER_SESSION);
 
       const payload = res.data?.DATA || res.data;
       setConfirmation({
@@ -271,11 +289,27 @@ export function useSelfServiceKiosk() {
           return { name: dish ? dish.itemName : "Meal Item", qty: it.qty };
         }),
       });
+      const newBooking = {
+        bookId: payload.bookingId,
+        bookNo: payload.bookNo,
+        serviceId: selectedService.serviceId,
+        serviceName: selectedService.serviceName,
+        serviceDate: payload.serviceDate || targetDate,
+        totalAmount: payload.totalAmount,
+        syncStatus: payload.isOfflineRecord ? "PENDING" : "CONFIRMED",
+        isLocalOutbox: Boolean(payload.isOfflineRecord),
+      };
+      setEmployeeData((prev) => prev ? {
+        ...prev,
+        upcomingBookings: [newBooking, ...(prev.upcomingBookings || []).filter(
+          (booking) => String(booking.bookId) !== String(newBooking.bookId)
+        )],
+        wallet: prev.wallet && payload.walletBalance != null
+          ? { ...prev.wallet, balance: Number(payload.walletBalance) }
+          : prev.wallet,
+      } : prev);
       setSelectedItems({});
       handleBackToServices();
-
-      // Refresh employee profile
-      handleScan(null, String(employeeData.customer.customerId));
     } catch (err) {
       setError({
         message: err.response?.data?.MESSAGE || err.message || "Failed to confirm booking",
@@ -292,10 +326,10 @@ export function useSelfServiceKiosk() {
 
     setCancellingId(bookId);
     try {
-      await kioskApi.cancelBooking({
+      const response = await kioskApi.cancelBooking({
         BOOKINGID: String(bookId),
-        CUSTOMERID: employeeData.customer.customerId,
-      });
+      }, employeeData.KIOSK_CUSTOMER_SESSION);
+      const payload = response.data?.DATA || response.data;
 
       // Optimistically update React state immediately:
       // Remove the cancelled booking from upcomingBookings so UI updates without flicker
@@ -306,11 +340,11 @@ export function useSelfServiceKiosk() {
           upcomingBookings: (prev.upcomingBookings || []).filter(
             (b) => String(b.bookId) !== String(bookId) && String(b.bookNo) !== String(bookId)
           ),
+          wallet: prev.wallet && payload?.walletBalance != null
+            ? { ...prev.wallet, balance: Number(payload.walletBalance) }
+            : prev.wallet,
         };
       });
-
-      // Refresh profile in background to sync wallet balance and state
-      handleScan(null, String(employeeData.customer.customerId));
     } catch (err) {
       setError({
         message: err.response?.data?.MESSAGE || err.message || "Cancellation failed",
@@ -335,8 +369,6 @@ export function useSelfServiceKiosk() {
   return {
     sessionActive,
     handleEndSession,
-    identifier,
-    setIdentifier,
     loading,
     error,
     setError,
@@ -354,8 +386,8 @@ export function useSelfServiceKiosk() {
     confirmation,
     setConfirmation,
     cancellingId,
-    inputRef,
     handleScan,
+    handlePasswordLogin,
     handleSelectService,
     handleBackToServices,
     handleQuantityChange,

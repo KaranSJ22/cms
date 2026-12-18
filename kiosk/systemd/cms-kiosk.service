@@ -16,6 +16,8 @@ SyslogIdentifier=cms-kiosk
 # Environment variables
 Environment=NODE_ENV=production
 Environment=PORT=5000
+# Must define a shared random RFID_EVENT_TOKEN (at least 32 characters).
+EnvironmentFile=/etc/cms-kiosk/kiosk.env
 
 # Process limits
 LimitNOFILE=65536

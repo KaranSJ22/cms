@@ -2,7 +2,14 @@ import { z } from "zod";
 
 export const scanSelfServiceSchema = z.object({
   body: z.object({
-    PIDENTIFIER: z.string().min(1, "Identifier (RFID UID or Login ID) is required"),
+    RFIDUID: z.string().trim().regex(/^(?:[0-9A-F]{8}|[0-9A-F]{2}(?::[0-9A-F]{2}){3})$/i, "A valid RFID UID is required"),
+  }),
+});
+
+export const passwordLoginSchema = z.object({
+  body: z.object({
+    LOGINID: z.string().trim().min(3).max(50),
+    PASSWORD: z.string().min(1).max(72),
   }),
 });
 

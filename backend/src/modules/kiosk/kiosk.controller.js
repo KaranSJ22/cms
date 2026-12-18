@@ -20,7 +20,17 @@ export const getKioskConfigController = async (req, res, next) => {
 export const scanSelfServiceController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
-    const result = await KioskService.scanSelfService(payload);
+    const result = await KioskService.scanSelfService(payload, req.kiosk);
+    return sendSuccess(res, result, "Employee verified successfully");
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const passwordLoginSelfServiceController = async (req, res, next) => {
+  try {
+    const payload = req.validated?.body || req.body;
+    const result = await KioskService.passwordLoginSelfService(payload, req.kiosk);
     return sendSuccess(res, result, "Employee verified successfully");
   } catch (error) {
     next(error);
@@ -56,7 +66,7 @@ export const getNextDayMenuController = async (req, res, next) => {
 export const bookNextDayController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
-    const result = await KioskService.bookNextDay(payload, req.kiosk);
+    const result = await KioskService.bookNextDay(payload, req.kiosk, req.kioskCustomer);
     return sendSuccess(res, result, "Meal booked successfully for tomorrow", 201);
   } catch (error) {
     next(error);
@@ -67,8 +77,7 @@ export const bookNextDayController = async (req, res, next) => {
 export const getKioskBookingDetailsController = async (req, res, next) => {
   try {
     const bookingId = Number(req.validated?.params?.bookingId ?? req.params.bookingId);
-    const customerId = Number(req.validated?.query?.customerId ?? req.query.customerId);
-    const result = await KioskService.getKioskBookingDetails(bookingId, customerId);
+    const result = await KioskService.getKioskBookingDetails(bookingId, req.kioskCustomer.CUSTOMERID);
     return sendSuccess(res, result, "Booking details retrieved successfully");
   } catch (error) {
     next(error);
@@ -79,7 +88,7 @@ export const getKioskBookingDetailsController = async (req, res, next) => {
 export const updateKioskBookingController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
-    const result = await KioskService.updateKioskBooking(payload, req.kiosk);
+    const result = await KioskService.updateKioskBooking(payload, req.kiosk, req.kioskCustomer);
     return sendSuccess(res, result, "Booking updated successfully");
   } catch (error) {
     next(error);
@@ -90,7 +99,7 @@ export const updateKioskBookingController = async (req, res, next) => {
 export const cancelKioskBookingController = async (req, res, next) => {
   try {
     const payload = req.validated?.body || req.body;
-    const result = await KioskService.cancelKioskBooking(payload, req.kiosk);
+    const result = await KioskService.cancelKioskBooking(payload, req.kiosk, req.kioskCustomer);
     return sendSuccess(res, result, "Booking cancelled successfully");
   } catch (error) {
     next(error);

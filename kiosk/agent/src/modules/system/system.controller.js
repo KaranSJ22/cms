@@ -1,6 +1,9 @@
 import * as SystemService from "./system.service.js";
 import * as SyncService from "../sync/sync.service.js";
 import { sendSuccess } from "../../common/responses/apiResponse.js";
+import { env } from "../../config/env.js";
+import { timingSafeEqual } from "node:crypto";
+import { recordTrustedRfidTap } from "./rfidTapRegistry.js";
 
 export const getHealthController = async (req, res, next) => {
   try {
@@ -53,12 +56,21 @@ export const getRfidStreamController = (req, res) => {
  * Broadcasts an RFID card tap received from the local driver daemon to all connected browser clients
  */
 export const postRfidTapController = (req, res) => {
+  const configuredToken = env.RFID_EVENT_TOKEN;
+  const suppliedToken = req.get("x-rfid-event-token") || "";
+  const configuredBytes = Buffer.from(configuredToken);
+  const suppliedBytes = Buffer.from(suppliedToken);
+  if (!configuredToken || configuredBytes.length !== suppliedBytes.length || !timingSafeEqual(configuredBytes, suppliedBytes)) {
+    return res.status(401).json({ SUCCESS: false, MESSAGE: "RFID event is not authenticated" });
+  }
+
   const { rfidUid } = req.body || {};
-  if (!rfidUid) {
-    return res.status(400).json({ SUCCESS: false, MESSAGE: "Missing rfidUid in body" });
+  if (typeof rfidUid !== "string" || !/^(?:[0-9A-F]{8}|[0-9A-F]{2}(?::[0-9A-F]{2}){3})$/i.test(rfidUid.trim())) {
+    return res.status(400).json({ SUCCESS: false, MESSAGE: "A valid rfidUid is required" });
   }
 
   const cleanUid = String(rfidUid).trim().toUpperCase();
+  recordTrustedRfidTap(cleanUid);
   const payload = JSON.stringify({ rfidUid: cleanUid });
 
   for (const client of sseClients) {

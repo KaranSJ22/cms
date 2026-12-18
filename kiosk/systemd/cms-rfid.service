@@ -8,6 +8,8 @@ User=canteenmitra
 SupplementaryGroups=input spi gpio
 WorkingDirectory=/home/canteenmitra/Project/kiosk/drivers
 ExecStart=/home/canteenmitra/Project/venv/bin/python3 /home/canteenmitra/Project/kiosk/drivers/rfid_daemon.py
+# Must define the same random RFID_EVENT_TOKEN as cms-kiosk.service.
+EnvironmentFile=/etc/cms-kiosk/kiosk.env
 Restart=always
 RestartSec=3
 StandardOutput=journal

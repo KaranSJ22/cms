@@ -1,15 +1,25 @@
 import * as KioskRepository from "./kiosk.repository.js";
 import { centralClient } from "../sync/sync.client.js";
-import { NotFoundError } from "../../common/errors/appError.js";
+import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from "../../common/errors/appError.js";
 import { WALLET_ELIGIBLE_TYPES } from "../../config/constants.js";
 import { getTodayIST, getTomorrowIST } from "../../utils/dateTime.js";
 import { logger } from "../../utils/logger.js";
+import { createCustomerSession } from "./customerSession.js";
+import { env } from "../../config/env.js";
+import * as SyncRepository from "../sync/sync.repository.js";
 
 /**
  * Resolves employee profile from local SQLite cache
  */
 export const getLocalEmployeeProfile = (identifier) => {
-  const customer = KioskRepository.findCustomerByIdentifier(identifier);
+  const verifiedAt = SyncRepository.getMeta("last_master_sync_verified_at");
+  const verifiedTime = verifiedAt ? Date.parse(verifiedAt) : NaN;
+  const maxAgeMs = env.OFFLINE_RFID_MAX_AGE_HOURS * 60 * 60 * 1000;
+  if (!Number.isFinite(verifiedTime) || Date.now() - verifiedTime > maxAgeMs) {
+    throw new UnauthorizedError("Offline sign-in is unavailable because kiosk customer data is out of date. Reconnect to CMS.");
+  }
+
+  const customer = KioskRepository.findCustomerByRfidUid(identifier);
   if (!customer) {
     throw new NotFoundError(
       `Employee or visitor with badge "${identifier}" was not found in the local kiosk cache.`
@@ -103,14 +113,15 @@ export const getLocalEmployeeProfile = (identifier) => {
 /**
  * Scan RFID / Employee ID at local Kiosk (Direct-First with Local Cache Fallback)
  */
-export const scanEmployee = async (identifier) => {
+export const scanEmployee = async (rfidUid) => {
+  const cleanRfidUid = String(rfidUid || "").trim().toUpperCase();
+  if (!/^(?:[0-9A-F]{8}|[0-9A-F]{2}(?::[0-9A-F]{2}){3})$/.test(cleanRfidUid)) {
+    throw new BadRequestError("A valid RFID tap is required.");
+  }
+
   // 1. Direct Central Scan (1.5s Intranet Timeout)
   try {
-    const res = await centralClient.post(
-      "/kiosk/self-service/scan",
-      { PIDENTIFIER: identifier },
-      { timeout: 1500 }
-    );
+    const res = await centralClient.post("/kiosk/self-service/scan", { RFIDUID: cleanRfidUid }, { timeout: 1500 });
     const liveData = res.data?.DATA || res.data;
 
     if (liveData && liveData.customer) {
@@ -163,26 +174,56 @@ export const scanEmployee = async (identifier) => {
           })),
       ];
 
-      return {
-        customer: liveData.customer,
+      const result = {
+        customer: { ...liveData.customer, rfidUid: cleanRfidUid },
         wallet: liveData.wallet,
         upcomingBookings: combinedBookings,
         declinedBookings: liveData.declinedBookings || [],
         isLiveOnline: true,
       };
+      return createCustomerSession(result, liveData.KIOSK_CUSTOMER_SESSION);
     }
   } catch (netErr) {
-    // If the central server responded with a 404 (user not found), propagate it
-    if (netErr.response?.status === 404) {
-      throw new NotFoundError(
-        netErr.response?.data?.MESSAGE || `Employee with badge "${identifier}" was not found.`
-      );
+    const status = netErr.response?.status;
+    if (status && ![502, 503, 504].includes(status)) {
+      const message = netErr.response?.data?.MESSAGE || netErr.response?.data?.message || "RFID sign-in was rejected by CMS.";
+      if (status === 404) throw new NotFoundError(message);
+      if (status === 401) throw new UnauthorizedError(message);
+      if (status === 403) throw new ForbiddenError(message);
+      throw new BadRequestError(message);
     }
     logger.warn({ err: netErr.message }, "Central scan timed out or offline; reading SQLite cache");
   }
 
   // 2. Offline Fallback: Read from local SQLite cache
-  return getLocalEmployeeProfile(identifier);
+  const localProfile = getLocalEmployeeProfile(cleanRfidUid);
+  return createCustomerSession({ ...localProfile, customer: { ...localProfile.customer, rfidUid: cleanRfidUid } });
+};
+
+const PASSWORD_LOGIN_TYPES = new Set(["CNT", "CONT", "CONTEMP", "CONTRACT", "VIS", "VISITOR"]);
+
+/** Password sign-in is online-only and permitted only for local contractor/visitor accounts. */
+export const passwordLogin = async ({ LOGINID, PASSWORD }) => {
+  let authResponse;
+  try {
+    authResponse = await centralClient.post("/kiosk/self-service/password-login", { LOGINID, PASSWORD });
+  } catch (error) {
+    if (!error.response) {
+      throw new BadRequestError("Password sign-in requires a connection to CMS. Use your RFID card while offline.");
+    }
+    if ([502, 503, 504].includes(error.response.status)) {
+      throw new BadRequestError("Password sign-in requires a connection to CMS. Use your RFID card while offline.");
+    }
+    if (error.response.status === 403) throw new ForbiddenError(error.response.data?.MESSAGE || "Password sign-in is not available for this account type.");
+    throw new UnauthorizedError(error.response.data?.MESSAGE || "Invalid login ID or password.");
+  }
+
+  const profile = authResponse.data?.DATA || authResponse.data;
+  const typeCode = String(profile?.customer?.customerTypeCode || "").trim().toUpperCase();
+  if (!profile?.customer?.customerId || !PASSWORD_LOGIN_TYPES.has(typeCode) || !profile.KIOSK_CUSTOMER_SESSION) {
+    throw new ForbiddenError("Password sign-in is available only to contract employees and visitors.");
+  }
+  return createCustomerSession({ ...profile, isLiveOnline: true }, profile.KIOSK_CUSTOMER_SESSION);
 };
 
 let servicesCache = null;

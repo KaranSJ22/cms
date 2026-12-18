@@ -1,7 +1,7 @@
 /* ============================================================
    FILE    : SEED_DATA.sql
    ENGINE  : SAP Sybase ASE 16
-   SCOPE   : DEVELOPMENT / DEMO ONLY — DO NOT RUN IN PRODUCTION.
+   SCOPE   : DEVELOPMENT / DEMO ONLY
              For production, run SEED_STATIC_PROD.sql instead.
    PURPOSE : Seeds static lookups plus sample dev/demo users,
              centers, canteens, role mappings, customers, employee/

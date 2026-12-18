@@ -269,6 +269,12 @@ export const scanSelfServiceAtomic = async (identifier, canteenId = null, kioskI
   });
 };
 
+/** Validates an RFID access key and returns its active customer context via `CMSVALIDATEACCKEY`. */
+export const validateSelfServiceRfid = async (rfidUid) => {
+  const { firstRow } = await callSP("CMSVALIDATEACCKEY", [String(rfidUid || "").trim()]);
+  return firstRow || null;
+};
+
 /**
  * Identifies a registered kiosk hardware device by client IP address using stored procedure `CMSIDENTIFYKIOSK`.
  * @param {string} ip - Normalized client IPv4 address.
