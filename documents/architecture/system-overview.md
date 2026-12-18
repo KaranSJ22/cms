@@ -55,7 +55,7 @@ Traditional institutional catering faces significant organizational challenges:
 ### 2.2 Central Database (`database_sybase/`)
 - Database Management System: SAP Sybase ASE 16.0 (`cowaa` database in production) with `LOCK DATAROWS` row-level locking on transactional tables.
 - Schema Structure: 22 schema files in `database_sybase/schema/` (consolidated into `RUN_ALL_SCHEMA.sql`) defining **47 tables** (`CMS_*` prefix) plus the `dbo.CMS_VEMP` HR view over `cowaa.VIAD_EMPLOYEE` and `cowaa.TBAD_EMPPHONENUMBER`. Most table names adhere to the `CMS_` prefix followed by 10 characters or fewer without underscores (e.g., `CMS_USERROLE`, `CMS_ITMPRICDT`, `CMS_BOOKITMHST`).
-- Stored Procedures: **275 stored procedures** across **25 modular files** in `database_sybase/procedures/` (consolidated into `RUN_ALL_PROCEDURES.sql`), partitioned into `read/`, `write/`, `charts/read/`, and `kiosk/` directories per domain (including 12 analytical chart procedures under `charts/read/`).
+- Stored Procedures: **272 stored procedures** across **25 modular files** in `database_sybase/procedures/` (consolidated into `RUN_ALL_PROCEDURES.sql`), partitioned into `read/`, `write/`, `charts/read/`, and `kiosk/` directories per domain (including 12 analytical chart procedures under `charts/read/`).
 - Automated Maintenance: Application-level end-of-day no-show sweep scheduler (`backend/src/jobs/noShowSweep.job.js`, running daily at `NOSHOW_SWEEP_TIME_IST`, default `00:15` IST, plus startup catch-up) invoking Sybase stored procedures via `runEndOfDayNoShowSweep` to transition uncollected `CRT` bookings into `NOS` (No-Show) status.
 
 ### 2.3 Main Frontend (`frontend/cms-frontend/`)
@@ -154,7 +154,7 @@ The system functionality is organized across 18 backend modules and 19 frontend 
 | Module Name | Primary Responsibility | Key Entities / Stored Procedures | Downstream Dependencies |
 | :--- | :--- | :--- | :--- |
 | **Auth Module** | User authentication, password verification, SSO callback integration, and JWT token issuance. | `CMS_USER`, `CMSLOGININFO` | Identity Module, Database Pool |
-| **Identity & Access** | Customer identity records, customer types (`PRM`, `CNT`, `VIS`, `OCE`), profile schemas, user-role mapping, and RFID badge credentials (`CMS_ACCKEY`). | `CMS_CUSTOMER`, `CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_VISITOR`, `CMS_USERROLE`, `CMS_CANTEENROLE` | Auth Module, Common Module |
+| **Identity & Access** | Customer identity records, customer types (`PRM`, `CNT`, `VIS`, `OCE`), profile schemas, user-role mapping, and RFID badge credentials (`CMS_ACCKEY`). | `CMS_CUSTOMER`, `CMS_PERMEMP`, `CMS_VISITOR`, `CMS_USERROLE`, `CMS_CANTEENROLE` | Auth Module, Common Module |
 | **Facility Management** | Administrative hierarchy representing physical organizational centers and individual canteen facilities. | `CMS_CENTER`, `CMS_CANTEEN`, `CMSLISTCANTEEN` | Identity Module |
 | **Services Catalog** | Definitions of meal service categories (Breakfast, Lunch, Snacks, Dinner). | `CMS_SERVICE`, `CMS_SERVHIST` | Canteen Management |
 | **Menu Items Catalog** | Master food dish definitions, dietary markers, base meal flags, and descriptions. | `CMS_MENUITEM`, `CMS_MENUHIST` | Services Catalog |
@@ -226,7 +226,7 @@ The relational database is architected around strict normalization, explicit int
 
 ### 7.2 Core Relational Entity Relationships
 - **Facilities & Operations:** `CMS_CENTER` -> 1:N `CMS_CANTEEN` -> 1:N `CMS_DAYSLOT`, `CMS_KIOSK`, `CMS_CANTEENROLE`.
-- **Identity & Access:** `CMS_USER` <-> M:N `CMS_ROLE` (via `CMS_USERROLE` / `CMS_CANTEENROLE`); `CMS_USER` -> 0..1 `CMS_CUSTOMER` (nullable `USERID` allows kiosk-only visitors without portal accounts); `CMS_CUSTOMER` -> 0..1 subtype extension (`CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_VISITOR`, `CMS_OCEEMP`), 0:N `CMS_ACCKEY`, and 0..1 `CMS_WALLET`.
+- **Identity & Access:** `CMS_USER` <-> M:N `CMS_ROLE` (via `CMS_USERROLE` / `CMS_CANTEENROLE`); `CMS_USER` -> 0..1 `CMS_CUSTOMER` (nullable `USERID` allows kiosk-only visitors without portal accounts); `CMS_CUSTOMER` -> 0..1 subtype extension (`CMS_PERMEMP`, `CMS_VISITOR`, `CMS_OCEEMP`), 0:N `CMS_ACCKEY`, and 0..1 `CMS_WALLET`. Contract users use `CMS_USER.LOGINID`; their default canteen and validity dates live in `CMS_CUSTOMER`.
 - **Catalog & Pricing:** `CMS_SERVICE` -> 1:N `CMS_DAYSLOT` -> 1:N `CMS_DAYMENU` <- N:1 `CMS_MENUITEM` -> 1:N `CMS_ITEMPRICE` -> 1:N `CMS_ITMPRICDT`.
 - **Bookings & Ledger:** `CMS_CUSTOMER` & `CMS_DAYSLOT` -> 1:N `CMS_BOOKING` -> 1:N `CMS_BOOKITEM` / `CMS_BOOKHIST`, locked for active slot uniqueness in `CMS_PBACTIVE`; `CMS_WALLET` -> 1:N `CMS_WALLETTRAN` & `CMS_WALLETWD`.
 - **Official Catering:** `CMS_OFFSERV` -> 1:N `CMS_OFFCOMBO` -> 1:N `CMS_OFFCOMBDT`; `CMS_CUSTOMER` -> 1:N `CMS_OFFBOOK` -> 1:N `CMS_OFFAPPR` & `CMS_OFFPREP`.
@@ -238,7 +238,7 @@ The relational database is architected around strict normalization, explicit int
    - `CMS_ROLE` & `CMS_USERROLE`: System-level roles (`SYSADM`, etc.).
    - `CMS_CANTEENROLE`: Facility-scoped operational roles (`CNTMGR`, `CNTAST`, `CNTSTF`) binding users to specific canteens.
    - `CMS_CUSTOMER`: Base customer record linked to `CMS_USER`.
-   - `CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_VISITOR`, `CMS_OCEEMP`: Role-specific profile extensions.
+   - `CMS_PERMEMP`, `CMS_VISITOR`, `CMS_OCEEMP`: Role-specific profile extensions. Contract validity and default canteen are stored directly on `CMS_CUSTOMER`.
    - `CMS_ACCKEY`: Hardware authentication identifiers (RFID card UIDs, QR codes).
 2. Facility & Time Configuration:
    - `CMS_CENTER`: Institutional research centers.
@@ -374,7 +374,7 @@ All core business rules (cutoff checks, duplicate booking guards, Type-2 pricing
 | :--- | :--- | :--- |
 | **REST API Reference** | `documents/api/api-reference.md` | Endpoint catalog, RBAC guards, headers, and response envelopes. |
 | **Database Architecture** | `documents/DATABASE_ARCHITECTURE.md` | Normalized table schemas, stored procedure domains, and execution order. |
-| **Sybase Master Schemas & SPs** | `database_sybase/schema/RUN_ALL_SCHEMA.sql`, `database_sybase/procedures/RUN_ALL_PROCEDURES.sql` | Consolidated Sybase ASE 16 schema (`cowaa`) and 275 stored procedures. |
+| **Sybase Master Schemas & SPs** | `database_sybase/schema/RUN_ALL_SCHEMA.sql`, `database_sybase/procedures/RUN_ALL_PROCEDURES.sql` | Consolidated Sybase ASE 16 schema (`cowaa`) and 272 stored procedures. |
 | **Production Deployment Runbook** | `documents/Deployment_RUNBOOK.md` | 3-phase Rocky Linux 9 intranet setup (Sybase ASE 16, PM2 backend, Nginx frontend). |
 | **Backend Architecture** | `documents/architecture/backend-architecture.md` | Layered N-tier backend architecture, middleware stack, and module summaries. |
 | **Frontend Architecture** | `documents/architecture/frontend-architecture.md` | Feature-driven React architecture, route configurations, and state handling. |

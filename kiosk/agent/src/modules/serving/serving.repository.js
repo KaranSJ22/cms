@@ -113,6 +113,11 @@ export const findWalkinCustomerProfile = (identifier) => {
   return db.prepare(SERVING_QUERIES.FIND_WALKIN_CUSTOMER_WALLET).get(upper, upper, numericId) || null;
 };
 
+export const findCachedEligibility = (customerId) => {
+  const db = getDb();
+  return db.prepare("SELECT valid_from, valid_until FROM cached_eligibility WHERE customer_id = ?").get(customerId) || null;
+};
+
 /**
  * Retrieves today's available meal slot menu items from local cache
  */

@@ -261,7 +261,7 @@ if (-not $SkipVerify) {
     $procCheckSql = @"
 USE cowaa
 GO
-PRINT '=== STORED PROCEDURES (EXPECTED: 275) ==='
+PRINT '=== STORED PROCEDURES (EXPECTED: 272) ==='
 SELECT COUNT(*) AS proc_count
 FROM sysobjects
 WHERE type = 'P'

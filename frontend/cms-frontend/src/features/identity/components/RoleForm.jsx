@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
 import { LightInput, FieldLabel, ErrMsg } from '../../../components/ui/FormComponents';
+import { identityService } from '../api/identityService';
 
 const CANTEEN_SCOPED_ROLES = ['CNTMGR', 'CNTAST', 'CNTSTF'];
 
@@ -23,9 +24,15 @@ export function RoleForm({
     VALIDUNTIL: '',
   });
 
+  const [lookupSource, setLookupSource] = useState(initialUser ? 'users' : 'vemp');
   const [userSearch, setUserSearch] = useState(
     initialUser ? `${initialUser.FULLNAME} (${initialUser.LOGINID}) — #${initialUser.USERID}` : ''
   );
+  const [vempResults, setVempResults] = useState([]);
+  const [vempLoading, setVempLoading] = useState(false);
+  const [vempError, setVempError] = useState('');
+  const [pendingEmp, setPendingEmp] = useState(null);
+  const [preRegCanteenId, setPreRegCanteenId] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [errors, setErrors] = useState({});
   const dropdownRef = useRef(null);
@@ -39,6 +46,30 @@ export function RoleForm({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (lookupSource !== 'vemp' || !dropdownOpen) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setVempLoading(true);
+      setVempError('');
+      try {
+        const rows = await identityService.searchEmployees(userSearch.trim() || undefined);
+        if (active) setVempResults(Array.isArray(rows) ? rows : []);
+      } catch (err) {
+        if (active) {
+          setVempResults([]);
+          setVempError(err.response?.data?.MESSAGE || 'Failed to search HR employee master');
+        }
+      } finally {
+        if (active) setVempLoading(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [lookupSource, dropdownOpen, userSearch]);
 
   const activeUsers = useMemo(
     () => (users || []).filter((u) => u.ISACTIVE === undefined || Number(u.ISACTIVE) === 1),
@@ -86,10 +117,44 @@ export function RoleForm({
   );
 
   const handleSelectUser = (user) => {
+    setPendingEmp(null);
+    setPreRegCanteenId('');
     setFormData((prev) => ({ ...prev, USERID: String(user.USERID) }));
     setUserSearch(`${user.FULLNAME} (${user.LOGINID}) — #${user.USERID}`);
     setDropdownOpen(false);
-    if (errors.USERID) setErrors((prev) => ({ ...prev, USERID: null }));
+    if (errors.USERID || errors.PRE_REG_CANTEEN) {
+      setErrors((prev) => ({ ...prev, USERID: null, PRE_REG_CANTEEN: null }));
+    }
+  };
+
+  const handleSelectVemp = (emp) => {
+    const registered = Number(emp.ISREGISTERED) === 1 && emp.USERID;
+    if (registered) {
+      setPendingEmp(null);
+      setPreRegCanteenId('');
+      setFormData((prev) => ({ ...prev, USERID: String(emp.USERID) }));
+      setUserSearch(`${emp.EMPLOYEENAME} (${emp.EMPLOYEECODE}) — #${emp.USERID}`);
+    } else {
+      setPendingEmp(emp);
+      setFormData((prev) => ({ ...prev, USERID: '' }));
+      setPreRegCanteenId((prev) => prev || formData.DEFAULTCANTEENID || (formData.CANTEENIDS[0] ? String(formData.CANTEENIDS[0]) : ''));
+      setUserSearch(`${emp.EMPLOYEENAME} (${emp.EMPLOYEECODE}) — Unregistered`);
+    }
+    setDropdownOpen(false);
+    if (errors.USERID || errors.PRE_REG_CANTEEN) {
+      setErrors((prev) => ({ ...prev, USERID: null, PRE_REG_CANTEEN: null }));
+    }
+  };
+
+  const handleSwitchLookupSource = (nextSource) => {
+    if (nextSource === lookupSource) return;
+    setLookupSource(nextSource);
+    setPendingEmp(null);
+    setPreRegCanteenId('');
+    setFormData((prev) => ({ ...prev, USERID: '' }));
+    setUserSearch('');
+    setDropdownOpen(true);
+    setErrors((prev) => ({ ...prev, USERID: null, PRE_REG_CANTEEN: null }));
   };
 
   const handleToggleCanteen = (canteenId) => {
@@ -112,11 +177,21 @@ export function RoleForm({
     if (errors.CANTEENIDS) setErrors((prev) => ({ ...prev, CANTEENIDS: null }));
   };
 
+  const effectivePreRegCanteenId =
+    preRegCanteenId ||
+    formData.DEFAULTCANTEENID ||
+    (formData.CANTEENIDS[0] ? String(formData.CANTEENIDS[0]) : '');
+
   const validate = () => {
     const newErrors = {};
 
-    if (!formData.USERID || isNaN(parseInt(formData.USERID, 10)) || parseInt(formData.USERID, 10) <= 0) {
-      newErrors.USERID = 'Please search and select a valid user';
+    const hasValidUserId = formData.USERID && !isNaN(parseInt(formData.USERID, 10)) && parseInt(formData.USERID, 10) > 0;
+    if (!hasValidUserId && !pendingEmp) {
+      newErrors.USERID = 'Please search and select a valid employee or user';
+    }
+
+    if (pendingEmp && !effectivePreRegCanteenId) {
+      newErrors.PRE_REG_CANTEEN = 'Select a default canteen to pre-register this permanent employee';
     }
 
     if (!formData.ROLEID || isNaN(parseInt(formData.ROLEID, 10)) || parseInt(formData.ROLEID, 10) <= 0) {
@@ -148,9 +223,16 @@ export function RoleForm({
 
     const payload = {
       isCanteenRole,
-      USERID: parseInt(formData.USERID, 10),
+      USERID: formData.USERID ? parseInt(formData.USERID, 10) : null,
       ROLEID: parseInt(formData.ROLEID, 10),
     };
+
+    if (pendingEmp) {
+      payload.PRE_REGISTER = {
+        EMPCODE: pendingEmp.EMPLOYEECODE,
+        DEFAULTCANTEENID: parseInt(effectivePreRegCanteenId, 10),
+      };
+    }
 
     if (isCanteenRole) {
       payload.CANTEENIDS = formData.CANTEENIDS;
@@ -173,9 +255,33 @@ export function RoleForm({
         </div>
       )}
 
-      {/* User Autocomplete */}
+      {/* User / Employee Autocomplete */}
       <div className="flex flex-col gap-1.5 relative" ref={dropdownRef}>
-        <FieldLabel required>User (ID or Name)</FieldLabel>
+        <div className="flex items-center justify-between gap-2">
+          <FieldLabel required>
+            {lookupSource === 'vemp' ? 'Permanent Employee (CMS_VEMP)' : 'CMS User (Contract / Local)'}
+          </FieldLabel>
+        </div>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => handleSwitchLookupSource('vemp')}
+            className={`px-2 py-1.5 rounded-md transition-colors cursor-pointer ${
+              lookupSource === 'vemp' ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Permanent (CMS_VEMP)
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchLookupSource('users')}
+            className={`px-2 py-1.5 rounded-md transition-colors cursor-pointer ${
+              lookupSource === 'users' ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Contract / CMS Users
+          </button>
+        </div>
         <div className="relative">
           <input
             type="text"
@@ -185,23 +291,31 @@ export function RoleForm({
               const val = e.target.value;
               setUserSearch(val);
               setDropdownOpen(true);
-              if (formData.USERID) {
+              if (formData.USERID || pendingEmp) {
+                setPendingEmp(null);
+                setPreRegCanteenId('');
                 setFormData((prev) => ({ ...prev, USERID: '' }));
               }
             }}
-            placeholder="Search by User ID, Login ID, or Full Name..."
+            placeholder={
+              lookupSource === 'vemp'
+                ? 'Search HR master by Emp Code, Name, or Email...'
+                : 'Search CMS users by User ID, Login ID, or Full Name...'
+            }
             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
           />
-          {formData.USERID && (
+          {(formData.USERID || pendingEmp) && (
             <button
               type="button"
               onClick={() => {
+                setPendingEmp(null);
+                setPreRegCanteenId('');
                 setFormData((prev) => ({ ...prev, USERID: '' }));
                 setUserSearch('');
                 setDropdownOpen(true);
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
-              title="Clear selected user"
+              title="Clear selected person"
             >
               ✕
             </button>
@@ -214,9 +328,74 @@ export function RoleForm({
           </p>
         )}
 
+        {pendingEmp && (
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-2">
+            <p className="text-[0.72rem] text-amber-900 font-medium">
+              <strong>{pendingEmp.EMPLOYEENAME}</strong> ({pendingEmp.EMPLOYEECODE}) is not yet registered in CMS. Submitting will pre-register them first.
+            </p>
+            <div>
+              <label className="block text-[0.70rem] font-bold text-slate-700 mb-1">
+                Default Canteen for Pre-registration *
+              </label>
+              <select
+                value={effectivePreRegCanteenId}
+                onChange={(e) => {
+                  setPreRegCanteenId(e.target.value);
+                  if (errors.PRE_REG_CANTEEN) setErrors((prev) => ({ ...prev, PRE_REG_CANTEEN: null }));
+                }}
+                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-800"
+              >
+                <option value="">-- Select Default Canteen --</option>
+                {activeCanteens.map((c) => (
+                  <option key={c.CANTEENID} value={c.CANTEENID}>
+                    {c.CANTEENNAME} ({c.CANTEENCODE})
+                  </option>
+                ))}
+              </select>
+              {errors.PRE_REG_CANTEEN && <ErrMsg>{errors.PRE_REG_CANTEEN}</ErrMsg>}
+            </div>
+          </div>
+        )}
+
         {dropdownOpen && (
           <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-y-auto z-50 divide-y divide-slate-100">
-            {filteredUsers.length === 0 ? (
+            {lookupSource === 'vemp' ? (
+              vempLoading ? (
+                <div className="px-3 py-2.5 text-xs text-slate-500">Searching HR employee master...</div>
+              ) : vempError ? (
+                <div className="px-3 py-2.5 text-xs text-rose-600">{vempError}</div>
+              ) : vempResults.length === 0 ? (
+                <div className="px-3 py-2.5 text-xs text-slate-500">No matching HR employees found</div>
+              ) : (
+                vempResults.map((emp) => {
+                  const isReg = Number(emp.ISREGISTERED) === 1 && emp.USERID;
+                  return (
+                    <button
+                      key={emp.EMPLOYEECODE}
+                      type="button"
+                      onClick={() => handleSelectVemp(emp)}
+                      className="w-full text-left px-3 py-2 text-xs hover:bg-orange-50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-slate-900 font-semibold truncate">{emp.EMPLOYEENAME}</div>
+                        <div className="text-[0.68rem] text-slate-500 truncate">
+                          {emp.EMPLOYEECODE}
+                          {emp.DIVNFULLNAME ? ` · ${emp.DIVNFULLNAME}` : ''}
+                          {emp.EMAILIDOFFC ? ` · ${emp.EMAILIDOFFC}` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[0.65rem] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
+                          isReg ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {isReg ? `#${emp.USERID}` : 'Unregistered'}
+                      </span>
+                    </button>
+                  );
+                })
+              )
+            ) : filteredUsers.length === 0 ? (
               <div className="px-3 py-2.5 text-xs text-slate-500">No matching users found</div>
             ) : (
               filteredUsers.map((u) => (

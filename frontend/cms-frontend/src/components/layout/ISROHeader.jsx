@@ -126,7 +126,11 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
           </div>
 
           {/* User Profile Summary */}
-          <div className="hidden md:flex flex-col items-end leading-tight text-right">
+          <Link
+            to="/profile"
+            title="View Profile & Default Canteen"
+            className="hidden md:flex flex-col items-end leading-tight text-right hover:opacity-85 transition-opacity"
+          >
             <div className="text-[0.75rem] font-semibold text-white truncate max-w-[140px] lg:max-w-[180px]">
               {user?.FULLNAME || 'Authenticated User'}
             </div>
@@ -134,7 +138,7 @@ export default function ISROHeader({ onToggleMobileSidebar, isMobileSidebarOpen 
               <span className="text-orange-400 font-semibold">{roleLabel}</span>
               {displayId && <span className="text-slate-400"> · ID: {displayId}</span>}
             </div>
-          </div>
+          </Link>
 
           {user?.AUTHPROV === 'LOCAL' && (
             <Link to="/change-password" state={{ from: location }} className="text-xs font-semibold text-orange-300 hover:text-orange-200">

@@ -157,6 +157,29 @@ test("BUG-03 live wallet cache upsert preserves unsettled outbox deductions on l
   await sync.pushOutboxBatch();
   assert.equal(balance(),100);
 });
+test("walkin lookup surfaces unregistered permanent and expired contract errors", async () => {
+  for (const message of ["Not registered, log in to the portal once", "Contract expired"]) {
+    reply = (url) =>
+      url.startsWith("/walkin/employee-lookup")
+        ? { status: 400, data: { MESSAGE: message } }
+        : { data: { DATA: [] } };
+    await assert.rejects(serving.lookupWalkinCustomer("TEST001", "staff"), {
+      statusCode: 400,
+      message,
+    });
+  }
+
+  reply = () => null;
+  repository.upsertDownlinkSnapshot({
+    ...snapshot,
+    customers: [{ ELIGIBILITYKNOWN: 1, CUSTOMERID: 2, LOGINID: "C000001", DISPNAME: "Expired Contractor", CTYPECODE: "CNT", UNTILDAY: "20261215" }],
+    wallets: [{ CUSTOMERID: 2, BALANCE: 50 }],
+  });
+  await assert.rejects(serving.lookupWalkinCustomer("C000001", "staff"), {
+    statusCode: 400,
+    message: "Contract expired",
+  });
+});
 test("BUG-03 deleted wallet cache with pending booking does not wipe balance to zero on snapshot",async()=>{
   await booking.bookNextDay(order);
   assert.equal(balance(),75);
@@ -170,4 +193,27 @@ test("BUG-03 deleted wallet cache with pending booking does not wipe balance to 
   db.prepare("update outbox_bookings set next_attempt_at=0").run();
   await sync.pushOutboxBatch();
   assert.equal(balance(),100);
+});
+test("walkin lookup surfaces unregistered permanent and expired contract errors", async () => {
+  for (const message of ["Not registered, log in to the portal once", "Contract expired"]) {
+    reply = (url) =>
+      url.startsWith("/walkin/employee-lookup")
+        ? { status: 400, data: { MESSAGE: message } }
+        : { data: { DATA: [] } };
+    await assert.rejects(serving.lookupWalkinCustomer("TEST001", "staff"), {
+      statusCode: 400,
+      message,
+    });
+  }
+
+  reply = () => null;
+  repository.upsertDownlinkSnapshot({
+    ...snapshot,
+    customers: [{ ELIGIBILITYKNOWN: 1, CUSTOMERID: 2, LOGINID: "C000001", DISPNAME: "Expired Contractor", CTYPECODE: "CNT", UNTILDAY: "20261215" }],
+    wallets: [{ CUSTOMERID: 2, BALANCE: 50 }],
+  });
+  await assert.rejects(serving.lookupWalkinCustomer("C000001", "staff"), {
+    statusCode: 400,
+    message: "Contract expired",
+  });
 });

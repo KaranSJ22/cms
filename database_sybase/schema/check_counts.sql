@@ -14,7 +14,7 @@ GROUP BY type
 ORDER BY type
 GO
 
-PRINT '=== CMS USER TABLES (EXPECTED: 47 dbo CMS_* tables) ==='
+PRINT '=== CMS USER TABLES (EXPECTED: 46 dbo CMS_* tables) ==='
 SELECT USER_NAME(uid) AS owner_name, name
 FROM sysobjects
 WHERE type = 'U'
@@ -31,7 +31,7 @@ WHERE type = 'V'
 ORDER BY owner_name, name
 GO
 
-PRINT '=== CMS TRIGGERS (EXPECTED: 35 TR_CMS_*) ==='
+PRINT '=== CMS TRIGGERS (EXPECTED: 34 TR_CMS_*) ==='
 SELECT name
 FROM sysobjects
 WHERE type = 'TR'

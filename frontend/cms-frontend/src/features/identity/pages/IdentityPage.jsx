@@ -65,15 +65,33 @@ export default function IdentityPage() {
     if (selectedUserId) loadUserRoles(selectedUserId);
   };
 
-  const handleAssignRole = async ({ isCanteenRole, ...payload }) => {
+  const handleAssignRole = async ({ isCanteenRole, PRE_REGISTER, ...payload }) => {
     setSuccessMsg(null);
     const fn = isCanteenRole ? identityService.assignCanteenRole : identityService.assignUserRole;
-    const { success } = await executeRequest(fn, payload);
+    const { success, data: result } = await executeRequest(async () => {
+      let targetUserId = payload.USERID;
+      let preRegistered = false;
+      if (PRE_REGISTER) {
+        const reg = await identityService.preRegister(PRE_REGISTER);
+        targetUserId = reg?.USERID;
+        if (!targetUserId) {
+          throw new Error('Failed to pre-register permanent employee');
+        }
+        preRegistered = true;
+      }
+      await fn({ ...payload, USERID: targetUserId });
+      return { targetUserId, preRegistered };
+    });
     if (success) {
       setShowModal(false);
-      setSuccessMsg('Role assignment saved successfully.');
-      setSelectedUserId(String(payload.USERID));
-      await loadUserRoles(payload.USERID);
+      setSuccessMsg(
+        result.preRegistered
+          ? `Permanent employee ${PRE_REGISTER.EMPCODE} pre-registered and role assigned successfully.`
+          : 'Role assignment saved successfully.'
+      );
+      if (result.preRegistered) refetchUsers();
+      setSelectedUserId(String(result.targetUserId));
+      await loadUserRoles(result.targetUserId);
     }
   };
 

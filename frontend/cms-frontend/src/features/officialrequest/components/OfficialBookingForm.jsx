@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import api from "../../../config/axios";
+import { useAuth } from "../../../hooks/useAuth";
 import {
   getOfficialServices,
   getEligibleApprovers,
@@ -20,9 +21,11 @@ import { formatDateTime } from "../../../utils/date";
 import { DateTimeInput } from "../../../components/ui/DateInput";
 
 export default function OfficialBookingForm({ onSuccess, initialData = null }) {
+  const { user, customer, activeCanteenId } = useAuth();
   const [canteens, setCanteens] = useState([]);
   const [services, setServices] = useState([]);
   const [selectedCanteenId, setSelectedCanteenId] = useState(initialData?.CANTEENID || "");
+  const [syncedPreferredId, setSyncedPreferredId] = useState(null);
   const [selectedServiceId, setSelectedServiceId] = useState(initialData?.OFFSERVID || "");
   const [selectedComboId, setSelectedComboId] = useState(initialData?.OFFCOMBOID || "");
 
@@ -44,19 +47,29 @@ export default function OfficialBookingForm({ onSuccess, initialData = null }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // 1. Fetch Canteens
+  // 1. Fetch Canteens and pre-select personal default canteen (while allowing manual switching)
   useEffect(() => {
     api
       .get("/canteens")
       .then((res) => {
-        const list = res.data.DATA || [];
+        const list = (res.data.DATA || []).filter(
+          (c) => Number(c.STATUSID) === 10 || c.STATUSCODE === "ACT"
+        );
         setCanteens(list);
-        if (list.length > 0 && !selectedCanteenId) {
-          setSelectedCanteenId(list[0].CANTEENID);
+        if (list.length > 0 && !initialData?.CANTEENID) {
+          const preferredId = user?.DEFAULTCANTEENID || customer?.DEFAULTCANTEENID || activeCanteenId;
+          const matched = preferredId
+            ? list.find((c) => Number(c.CANTEENID) === Number(preferredId))
+            : null;
+          if (!selectedCanteenId || (preferredId && Number(preferredId) !== Number(syncedPreferredId))) {
+            setSelectedCanteenId(matched ? matched.CANTEENID : list[0].CANTEENID);
+            if (preferredId) setSyncedPreferredId(Number(preferredId));
+          }
         }
       })
       .catch((err) => console.error("Failed to load canteens", err));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCanteenId, customer?.DEFAULTCANTEENID, user?.DEFAULTCANTEENID]);
 
   // 2. Fetch Services when canteen changes
   useEffect(() => {

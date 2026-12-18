@@ -248,7 +248,7 @@ export const listContractEmployees = async ({ status = null, canteenId = null } 
 };
 
 /**
- * Registers a contract employee (`CONTCODE` = `LOGINID`, 7 chars) with a default initial password and `MUSTCHANGEPWD = 1`.
+ * Registers a contract employee (`LOGINID`, 7 chars) with a default initial password and `MUSTCHANGEPWD = 1`.
  * @param {Object} data - Contract employee payload.
  * @param {number|string} createdBy - Acting SYSADM user ID.
  * @returns {Promise<Object>} Newly created contractor profile with account metadata.
@@ -256,14 +256,13 @@ export const listContractEmployees = async ({ status = null, canteenId = null } 
 export const createContractEmployee = async (data, createdBy) => {
   const pwdHash = await hashInitialPassword(data.PASSWORD);
   const created = await registerContractEmployeeUsingProcedure({
-    CONTCODE: data.CONTCODE,
+    LOGINID: data.LOGINID,
     PWDHASH: pwdHash,
     FULLNAME: data.FULLNAME,
     EMAIL: data.EMAIL || null,
     MOBILENO: data.MOBILENO || null,
-    VENDORNAME: data.VENDORNAME || null,
-    CONTSTART: normalizeOptionalDateTime(data.CONTSTART, "CONTSTART"),
-    CONTEND: normalizeOptionalDateTime(data.CONTEND, "CONTEND"),
+    VALIDFROM: normalizeOptionalDateTime(data.VALIDFROM, "VALIDFROM"),
+    VALIDUNTIL: normalizeOptionalDateTime(data.VALIDUNTIL, "VALIDUNTIL"),
     DEFAULTCANTEENID: data.DEFAULTCANTEENID || null,
     DISPNAME: data.DISPNAME || null,
     KEYTYPE: data.KEYTYPE || null,
@@ -296,9 +295,8 @@ export const updateContractEmployee = async (customerId, data) => {
     clearFields: Object.keys(data).filter(key => data[key] === null),
     STATUSCODE: data.STATUSCODE,
     CUSTOMERID: customerId,
-    VENDORNAME: data.VENDORNAME ?? null,
-    CONTSTART: normalizeOptionalDateTime(data.CONTSTART, "CONTSTART"),
-    CONTEND: normalizeOptionalDateTime(data.CONTEND, "CONTEND"),
+    VALIDFROM: normalizeOptionalDateTime(data.VALIDFROM, "VALIDFROM"),
+    VALIDUNTIL: normalizeOptionalDateTime(data.VALIDUNTIL, "VALIDUNTIL"),
     DEFAULTCANTEENID: data.DEFAULTCANTEENID ?? null,
   });
 
@@ -486,7 +484,7 @@ export const fetchUserRolesSummary = async (userId) => {
 };
 
 /**
- * Looks up a customer profile by Employee ID (`CONTCODE` / `EMPCODE`), Login ID (`LOGINID`), RFID key, or Customer ID.
+ * Looks up a customer profile by employee code (`EMPCODE`), Login ID (`LOGINID`), RFID key, or Customer ID.
  * @param {string|number} identifier - Customer lookup identifier.
  * @returns {Promise<Object|null>} Matching customer record or `null` when identifier is empty.
  */

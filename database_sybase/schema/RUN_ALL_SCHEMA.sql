@@ -8,10 +8,10 @@
      (Update the 'cowaa.' prefix on CMS_VEMP if your HR tables live elsewhere.)
    ============================================================ */
 
-USE cowaa
+USE CMS_DB
 GO
-IF OBJECT_ID('cowaa.CMS_VEMP') IS NOT NULL
-    DROP VIEW cowaa.CMS_VEMP
+IF OBJECT_ID('CMS_DB.CMS_VEMP') IS NOT NULL
+    DROP VIEW CMS_DB.CMS_VEMP
 GO
 
 CREATE VIEW cowaa.CMS_VEMP
@@ -670,6 +670,7 @@ GO
    - USERID is NULLable (walk-in visitors have no CMS_USER login); uniqueness
      of non-NULL USERID enforced in stored procedures (CMSADDCUST/CMSUPDCUST).
    - DEFCANTEENID stores each customer's default canteen preference.
+   - VALIDFROM / VALIDUNTIL store contract customer validity dates.
    ============================================================ */
 
 IF OBJECT_ID('dbo.CMS_CUSTOMER') IS NOT NULL DROP TABLE dbo.CMS_CUSTOMER
@@ -823,13 +824,11 @@ GO
    FILE    : EMPLOYEES_VISITOR_SCHEMA.sql
    ENGINE  : SAP Sybase ASE 16.0 SP04+
    MODULE  : Customer Sub-Type Profile Tables
-   TABLES  : CMS_PERMEMP, CMS_CONTEMP, CMS_OCEEMP, CMS_VISITOR
+   TABLES  : CMS_PERMEMP, CMS_OCEEMP, CMS_VISITOR
    ORDER   : Execute TENTH (after CUSTOMER_SCHEMA.sql and CANTEEN_SCHEMA.sql)
    NOTES   :
    - CMS_PERMEMP: permanent ISRO employees. EMPCODE maps to
      cowaa.COMMON_MIS_LOGIN_TB.USER_ID via CMS_SYNC_COWAA_USERS.
-   - CMS_CONTEMP: contractors. CONTSTART/CONTEND: DATETIME
-     normalised to midnight via CHECK constraints.
    - CMS_OCEEMP: OCE (other-centre) employees visiting another
      ISRO centre's canteen. Composite unique on (EMPCODE, CENTERNAME).
    - CMS_VISITOR: external visitors (VISDATE DATETIME at midnight).
@@ -900,67 +899,6 @@ BEGIN
         SET UPDATEDAT = GETDATE()
         FROM dbo.CMS_PERMEMP, inserted
         WHERE dbo.CMS_PERMEMP.PERMEMPID = inserted.PERMEMPID
-    END
-END
-GO
-
--- ============================================================
--- CMS_CONTEMP
--- Contractor employee profile. Has a contract validity window.
--- ============================================================
-CREATE TABLE dbo.CMS_CONTEMP (
-    CONTEMPID        INT          IDENTITY,
-    CUSTOMERID       INT          NOT NULL,
-    CONTCODE         VARCHAR(7)   NOT NULL,
-    VENDORNAME       VARCHAR(150) NULL,
-    DEFAULTCANTEENID INT          NULL,
-    CONTSTART        DATETIME     NULL,
-    CONTEND          DATETIME     NULL,
-    CREATEDAT        DATETIME     DEFAULT GETDATE() NOT NULL,
-    UPDATEDAT        DATETIME     NULL,
-    PRIMARY KEY (CONTEMPID),
-    CONSTRAINT CK_CE_CONTCODE_LEN CHECK (CHAR_LENGTH(LTRIM(RTRIM(CONTCODE))) = 7),
-    CONSTRAINT CK_CONT_DATES CHECK (CONTEND IS NULL OR CONTSTART IS NULL OR CONTEND >= CONTSTART),
-    CONSTRAINT CK_CE_CONTSTART CHECK (CONTSTART IS NULL OR (DATEPART(HOUR, CONTSTART) = 0 AND DATEPART(MINUTE, CONTSTART) = 0 AND DATEPART(SECOND, CONTSTART) = 0 AND DATEPART(MILLISECOND, CONTSTART) = 0)),
-    CONSTRAINT CK_CE_CONTEND CHECK (CONTEND IS NULL OR (DATEPART(HOUR, CONTEND) = 0 AND DATEPART(MINUTE, CONTEND) = 0 AND DATEPART(SECOND, CONTEND) = 0 AND DATEPART(MILLISECOND, CONTEND) = 0))
-)
-LOCK DATAROWS
-GO
-
-CREATE UNIQUE INDEX UQ_CONTEMP_CUSTID
-    ON dbo.CMS_CONTEMP (CUSTOMERID)
-GO
-
-CREATE UNIQUE INDEX UQ_CONTEMP_CONTCODE
-    ON dbo.CMS_CONTEMP (CONTCODE)
-GO
-
-CREATE INDEX IX_CE_CANTEEN
-    ON dbo.CMS_CONTEMP (DEFAULTCANTEENID)
-GO
-
-ALTER TABLE dbo.CMS_CONTEMP
-    ADD CONSTRAINT FK_CE_CUST
-    FOREIGN KEY (CUSTOMERID) REFERENCES dbo.CMS_CUSTOMER(CUSTOMERID)
-GO
-
-ALTER TABLE dbo.CMS_CONTEMP
-    ADD CONSTRAINT FK_CE_CANTEEN
-    FOREIGN KEY (DEFAULTCANTEENID) REFERENCES dbo.CMS_CANTEEN(CANTEENID)
-GO
-
-CREATE TRIGGER dbo.TR_CMS_CONTEMP_UPD
-ON dbo.CMS_CONTEMP
-FOR UPDATE
-AS
-BEGIN
-    IF @@ROWCOUNT = 0 RETURN
-    IF NOT UPDATE(UPDATEDAT)
-    BEGIN
-        UPDATE dbo.CMS_CONTEMP
-        SET UPDATEDAT = GETDATE()
-        FROM dbo.CMS_CONTEMP, inserted
-        WHERE dbo.CMS_CONTEMP.CONTEMPID = inserted.CONTEMPID
     END
 END
 GO

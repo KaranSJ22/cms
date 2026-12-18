@@ -22,7 +22,7 @@ import {
 export class WalletService {
   /**
    * Look up a customer profile and check their wallet eligibility & activation status.
-   * Supports lookup by Employee ID (CONTCODE / EMPCODE), Login ID (LOGINID), or Customer ID.
+   * Supports lookup by Employee ID (EMPCODE), Login ID (LOGINID), or Customer ID.
    * @param {string|number} identifier - Employee code, login ID, or customer ID.
    * @returns {Promise<{customer: Object, isEligible: boolean, isPermanent: boolean, hasWallet: boolean, wallet: Object|null}>} Customer profile, eligibility flags, and wallet record.
    */
@@ -49,12 +49,9 @@ export class WalletService {
         STATUSCODE: customer.STATUSCODE,
         EMPLOYEE_CODE:
           customer.EMPLOYEE_CODE ||
-          customer.CONTCODE ||
           customer.EMPCODE ||
           customer.LOGINID,
-        CONTCODE: customer.CONTCODE || null,
         EMPCODE: customer.EMPCODE || null,
-        VENDORNAME: customer.VENDORNAME || null,
         DEPT: customer.DEPT || null,
         DESIG: customer.DESIG || null,
       },

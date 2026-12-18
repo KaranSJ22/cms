@@ -130,17 +130,16 @@ export const searchEmployeesSchema = z.object({
 export const createContractEmployeeSchema = z.object({
   body: z
     .object({
-      CONTCODE: z
+      LOGINID: z
         .string()
         .trim()
-        .length(7, "Contract code must be strictly 7 characters")
-        .regex(/^[A-Za-z0-9_-]{7}$/, "CONTCODE contains invalid characters"),
+        .length(7, "Login ID must be strictly 7 characters")
+        .regex(/^[A-Za-z0-9_-]{7}$/, "LOGINID contains invalid characters"),
       FULLNAME: z.string().trim().min(2).max(120),
       EMAIL: z.string().trim().email().max(120).nullable().optional(),
       MOBILENO: mobileSchema,
-      VENDORNAME: z.string().trim().max(150).nullable().optional(),
-      CONTSTART: dateOrDateTimeSchema.nullable().optional(),
-      CONTEND: dateOrDateTimeSchema.nullable().optional(),
+      VALIDFROM: dateOrDateTimeSchema.nullable().optional(),
+      VALIDUNTIL: dateOrDateTimeSchema.nullable().optional(),
       DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
       DISPNAME: z.string().trim().min(2).max(120).nullable().optional(),
       PASSWORD: z.string().min(6).max(72).optional(),
@@ -150,12 +149,12 @@ export const createContractEmployeeSchema = z.object({
     })
     .refine(
       (data) =>
-        !data.CONTSTART ||
-        !data.CONTEND ||
-        data.CONTEND.slice(0, 10) >= data.CONTSTART.slice(0, 10),
+        !data.VALIDFROM ||
+        !data.VALIDUNTIL ||
+        data.VALIDUNTIL.slice(0, 10) >= data.VALIDFROM.slice(0, 10),
       {
-        message: "CONTEND cannot be before CONTSTART",
-        path: ["CONTEND"],
+        message: "VALIDUNTIL cannot be before VALIDFROM",
+        path: ["VALIDUNTIL"],
       }
     ),
 });
@@ -167,19 +166,18 @@ export const updateContractEmployeeSchema = z.object({
   body: z
     .object({
       STATUSCODE: z.enum(["ACT", "INACT"]).optional(),
-      VENDORNAME: z.string().trim().max(150).nullable().optional(),
-      CONTSTART: dateOrDateTimeSchema.nullable().optional(),
-      CONTEND: dateOrDateTimeSchema.nullable().optional(),
+      VALIDFROM: dateOrDateTimeSchema.nullable().optional(),
+      VALIDUNTIL: dateOrDateTimeSchema.nullable().optional(),
       DEFAULTCANTEENID: z.coerce.number().int().positive().nullable().optional(),
     })
     .refine(
       (data) =>
-        !data.CONTSTART ||
-        !data.CONTEND ||
-        data.CONTEND.slice(0, 10) >= data.CONTSTART.slice(0, 10),
+        !data.VALIDFROM ||
+        !data.VALIDUNTIL ||
+        data.VALIDUNTIL.slice(0, 10) >= data.VALIDFROM.slice(0, 10),
       {
-        message: "CONTEND cannot be before CONTSTART",
-        path: ["CONTEND"],
+        message: "VALIDUNTIL cannot be before VALIDFROM",
+        path: ["VALIDUNTIL"],
       }
     ),
 });

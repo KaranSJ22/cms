@@ -147,6 +147,7 @@ export function getNavTabs(perms, user, customer, badges = {}) {
   }
 
   base.push({ key: 'analytics', label: 'Analytics & Charts', category: 'analytics', icon: 'ChartBarSquareIcon' })
+  base.push({ key: 'profile', label: T.profile || 'My Profile', category: 'general', icon: 'UserCircleIcon' })
 
   return base.map(tab => ({
     ...tab,

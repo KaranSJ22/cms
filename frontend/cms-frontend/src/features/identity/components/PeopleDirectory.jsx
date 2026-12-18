@@ -33,7 +33,7 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
   const { data, loading, error, refetch } = useFetchData(load)
   const term = search.trim().toLowerCase()
   const rows = permanent ? data : data.filter(row =>
-    [row.CUSTOMERID, row.FULLNAME, row.LOGINID, row.VISNAME, row.VISORG, row.VENDORNAME, row.CONTCODE,
+    [row.CUSTOMERID, row.FULLNAME, row.LOGINID, row.VISNAME, row.VISORG,
       row.EMAIL, row.VISMOBILE, row.MOBILENO].some(v => v && String(v).toLowerCase().includes(term))
   )
 
@@ -93,7 +93,7 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
               </caption>
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
-                  {['Name and ID', permanent ? 'HR details' : contractor ? 'Vendor and contract' : 'Visit details',
+                  {['Name and ID', permanent ? 'HR details' : contractor ? 'Contract validity' : 'Visit details',
                     'Default canteen', 'Status', ...(!permanent ? ['Wallet'] : []), 'Actions'].map(label =>
                     <th key={label} scope="col" className="px-4 py-3 whitespace-nowrap">{label}</th>)}
                 </tr>
@@ -107,15 +107,15 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
                     <tr key={row.EMPLOYEECODE || row.CUSTOMERID} className="hover:bg-slate-50 [&>td]:p-4">
                       <td>
                         <strong>{row.EMPLOYEENAME || row.FULLNAME || row.VISNAME}</strong>
-                        <div className="text-xs text-slate-500">{row.EMPLOYEECODE || row.CONTCODE || row.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')}</div>
+                        <div className="text-xs text-slate-500">{row.EMPLOYEECODE || row.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')}</div>
                         <div className="text-xs text-slate-500">{row.EMAILIDOFFC || row.EMAIL}</div>
                         <div className="text-xs text-slate-500">{row.MOBILENO || row.VISMOBILE}</div>
                       </td>
                       <td>
-                        {row.DIVNFULLNAME || row.VENDORNAME || row.VISORG || '—'}
+                        {row.DIVNFULLNAME || row.VISORG || '-'}
                         <div className="text-xs text-slate-500">{permanent
                           ? [row.DESGFULLNAME, row.GRADECODE].filter(Boolean).join(' · ')
-                          : contractor ? date(row.CONTSTART) + ' – ' + date(row.CONTEND)
+                          : contractor ? date(row.VALIDFROM) + ' - ' + date(row.VALIDUNTIL)
                             : date(row.VISDATE) + ' – ' + date(row.VALIDUNTIL)}</div>
                         {!permanent && !contractor && <div className="text-xs break-words max-w-56">{row.VISPURPOSE}</div>}
                       </td>

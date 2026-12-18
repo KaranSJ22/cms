@@ -114,11 +114,36 @@ export default function SsoCallbackPage() {
           <form className="space-y-5 text-left" onSubmit={register}>
             <div>
               <h1 className="text-xl font-bold text-white">Choose your default canteen</h1>
-              <p className="mt-2 text-sm text-slate-300">
-                {registration.EMPLOYEE.EMPLOYEENAME} · {registration.EMPLOYEE.EMPCODE}
+              <p className="mt-1 text-xs text-slate-400">
+                Verify your HR profile details below and select your primary canteen to finish setup.
               </p>
-              <p className="text-xs text-slate-400">{registration.EMPLOYEE.DIVNFULLNAME}</p>
             </div>
+            <dl className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs">
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-400">Name</dt>
+                <dd className="text-right font-semibold text-white">
+                  {registration.EMPLOYEE.EMPLOYEENAME} ({registration.EMPLOYEE.EMPCODE})
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-400">Designation</dt>
+                <dd className="text-right text-slate-200">
+                  {registration.EMPLOYEE.DESGFULLNAME || '—'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-400">Division</dt>
+                <dd className="text-right text-slate-200">
+                  {registration.EMPLOYEE.DIVNFULLNAME || '—'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-400">Email</dt>
+                <dd className="text-right text-slate-200 break-all">
+                  {registration.EMPLOYEE.EMAILIDOFFC || 'Not provided'}
+                </dd>
+              </div>
+            </dl>
             {canteens.length ? (
               <div>
                 <label htmlFor="defaultCanteen" className="block text-sm font-semibold mb-2">Default canteen</label>

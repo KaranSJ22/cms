@@ -30,6 +30,7 @@ import {
   CheckBadgeIcon,
   FireIcon,
   ChartBarSquareIcon,
+  UserCircleIcon,
 } from '@heroicons/react/24/outline'
 
 // Icon mapping dictionary
@@ -60,6 +61,7 @@ const ICON_MAP = {
   CheckBadgeIcon,
   FireIcon,
   ChartBarSquareIcon,
+  UserCircleIcon,
 }
 
 export default function AppSidebar({

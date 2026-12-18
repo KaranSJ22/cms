@@ -95,8 +95,7 @@ Complete project documentation is available in the repository:
 - [Backend Architecture Specification](documents/architecture/backend-architecture.md) - Deep dive into backend layers, middleware pipeline, modules, and database gateway.
 - [Frontend Architecture Specification](documents/architecture/frontend-architecture.md) - Feature-driven React architecture, route configurations, and state handling.
 - [Database Architecture](documents/DATABASE_ARCHITECTURE.md) - Database schema organization, 25 normalized tables, views, and execution order.
-- [ISRO CMS Project Specification](documents/ISRO_CMS_Project_Specification.md) - Authoritative organizational business rules, customer types, and requirements.
-- [Docker Deployment Guide](DOCKER.md) - Detailed container instructions, production PM2 setup, and troubleshooting.
+
 - [Offline Kiosk Architecture Plan](kiosk/offline_kiosk_architecture_plan.md) - Edge kiosk hardware driver, local SQLite cache, and outbox sync engine.
 
 ---

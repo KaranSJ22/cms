@@ -82,11 +82,6 @@ export default function CustomerLookupCard({
                   <span>({lookupResult.customer.LOGINID})</span>
                 )}
               </div>
-              {lookupResult.customer.VENDORNAME && (
-                <p className="text-[0.7rem] text-slate-400 mt-1">
-                  Vendor: {lookupResult.customer.VENDORNAME}
-                </p>
-              )}
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[0.65rem] font-bold border ${

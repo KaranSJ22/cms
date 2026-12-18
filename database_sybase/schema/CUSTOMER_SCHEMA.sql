@@ -8,6 +8,7 @@
    - USERID is NULLable (walk-in visitors have no CMS_USER login); uniqueness
      of non-NULL USERID enforced in stored procedures (CMSADDCUST/CMSUPDCUST).
    - DEFCANTEENID stores each customer's default canteen preference.
+   - VALIDFROM / VALIDUNTIL store contract customer validity dates.
    ============================================================ */
 USE cowaa
 GO

@@ -358,29 +358,30 @@ export const listContractEmployeesFromDb = async ({ statusCode = null, canteenId
 };
 
 /**
- * Retrieves a contractor profile by customer ID using stored procedure `CMSGETCONT`.
+ * Retrieves a contractor customer by ID using `CMSGETCUST`.
  * @param {number|string} customerId - Customer ID.
  * @returns {Promise<Object|null>} Contractor profile (`firstRow`).
  */
 export const findContractorByCustomerId = async (customerId) => {
-  const { firstRow } = await callSP("CMSGETCONT", [Number(customerId)]);
-  return firstRow;
+  const { firstRow } = await callSP("CMSGETCUST", [Number(customerId)]);
+  return firstRow && ["CNT", "CONT", "CONTEMP", "CONTRACT"].includes(firstRow.CTYPECODE)
+    ? firstRow
+    : null;
 };
 
 /**
- * Registers a contract employee (`CONTCODE` = `LOGINID`, 7 chars) with a hashed initial password via `CMSREGCONT`.
+ * Registers a contract employee using `LOGINID` and customer validity fields via `CMSREGCONT`.
  * @param {Object} params - Contractor registration payload aligned with `CMSREGCONT`.
- * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, CONTEMPID, WALLETID, ACCKEYID }`.
+ * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, WALLETID, ACCKEYID }`.
  */
 export const registerContractEmployeeUsingProcedure = async ({
-  CONTCODE,
+  LOGINID,
   PWDHASH,
   FULLNAME = null,
   EMAIL = null,
   MOBILENO = null,
-  VENDORNAME = null,
-  CONTSTART = null,
-  CONTEND = null,
+  VALIDFROM = null,
+  VALIDUNTIL = null,
   DEFAULTCANTEENID = null,
   DISPNAME = null,
   KEYTYPE = null,
@@ -390,14 +391,13 @@ export const registerContractEmployeeUsingProcedure = async ({
   MUSTCHANGEPWD = 1,
 }) => {
   const { firstRow } = await callSP("CMSREGCONT", [
-    CONTCODE,
+    LOGINID,
     PWDHASH,
     FULLNAME,
     EMAIL,
     MOBILENO,
-    VENDORNAME,
-    CONTSTART,
-    CONTEND,
+    VALIDFROM,
+    VALIDUNTIL,
     DEFAULTCANTEENID ? Number(DEFAULTCANTEENID) : null,
     DISPNAME,
     KEYTYPE,
@@ -415,20 +415,22 @@ export const registerContractEmployeeUsingProcedure = async ({
  * @returns {Promise<Object|null>} Updated contractor, or null if not found.
  */
 export const updateContractEmployeeUsingProcedure = async ({
-  CUSTOMERID, VENDORNAME, CONTSTART, CONTEND, DEFAULTCANTEENID, STATUSCODE, clearFields = [],
+  CUSTOMERID, VALIDFROM, VALIDUNTIL, DEFAULTCANTEENID, STATUSCODE, clearFields = [],
 }) => withTransaction(async (conn) => {
   const id = Number(CUSTOMERID);
-  // Check the subtype before calling the general customer status procedures.
-  const existing = await conn.callSP("CMSGETCONT", [id]);
-  if (!existing.firstRow) return null;
+  const existing = await conn.callSP("CMSGETCUST", [id]);
+  if (!existing.firstRow || !["CNT", "CONT", "CONTEMP", "CONTRACT"].includes(existing.firstRow.CTYPECODE)) return null;
 
-  if (clearFields.length || [VENDORNAME, CONTSTART, CONTEND, DEFAULTCANTEENID].some((value) => value != null)) {
-    await conn.callSP("CMSUPDCONT", [id, VENDORNAME, CONTSTART, CONTEND, DEFAULTCANTEENID, ...(clearFields.length ? [","+clearFields.join(",")+","] : [])]);
-  }
-  if (STATUSCODE) {
-    await conn.callSP(STATUSCODE === "ACT" ? "CMSACTCUST" : "CMSDEACTCUST", [id]);
-  }
-  return (await conn.callSP("CMSGETCONT", [id])).firstRow;
+  await conn.callSP("CMSUPDCUST", [
+    id,
+    null,
+    STATUSCODE || null,
+    VALIDFROM,
+    VALIDUNTIL,
+    DEFAULTCANTEENID == null ? null : Number(DEFAULTCANTEENID),
+    clearFields.length ? `,${clearFields.join(",")},` : null,
+  ]);
+  return (await conn.callSP("CMSGETCUST", [id])).firstRow;
 });
 
 /**

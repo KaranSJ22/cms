@@ -10,7 +10,7 @@ Complete end-to-end operational workflow reference for **System Administrators (
 - **Canteen-Scoped Roles (`CNTMGR`, `CNTAST`, `CNTSTF`):** Every operational query and mutation is scoped to the user's assigned canteen(s) in `CMS_CANTEENROLE` and validated on the backend via `authorizeCanteenRoles` / `getResourceCanteenId`.
 - **Customer Types (`CMS_CUSTTYPE`):**
   - `PRM` (Permanent Employee): Authenticated via organizational SSO; billed via monthly payroll recovery (no wallet debit required); eligible to submit/approve Official Catering Requests.
-  - `CNT` (Contract Employee) & `VIS` (Visitor): Local login (`MUSTCHANGEPWD = 1` on first login); requires funded prepaid `CMS_WALLET`; subject to contract/visit validity windows (`VALIDFROM` / `VALIDUNTIL` / `CONTEND`) and synced `CMS_ACCKEY` expiry.
+  - `CNT` (Contract Employee) & `VIS` (Visitor): Local login (`MUSTCHANGEPWD = 1` on first login); requires funded prepaid `CMS_WALLET`; subject to contract/visit validity windows (`CMS_CUSTOMER.VALIDFROM` / `VALIDUNTIL`) and synced `CMS_ACCKEY` expiry.
   - `OCE` (Other Centre Employee): Guest tariff tier (`OCE`) for inter-centre dining.
 
 ---
@@ -46,8 +46,8 @@ Complete end-to-end operational workflow reference for **System Administrators (
    - `SYSADM` can also search `CMS_VEMP` (`GET /api/identity/employees/search`) and pre-register permanent employees (`POST /api/identity/permanent-employees/pre-register`).
 2. **Contract Employees (`CNT`) & Portal Visitors (`VIS`):**
    - Created by `SYSADM` via `POST /api/identity/contract-employees` (`CMSREGCONT`) or `POST /api/identity/visitors` (`CMSREGVIS`).
-   - Both procedures atomically create `CMS_USER` (`MUSTCHANGEPWD = 1`), `CMS_CUSTOMER`, `CMS_CONTEMP`/`CMS_VISITOR`, a `0.00` balance `CMS_WALLET`, and optional RFID/QR `CMS_ACCKEY` (clamped to `CONTEND` / `VALIDUNTIL` at `23:59:59`).
-   - Updating `CONTEND` via `CMSUPDCONT` automatically synchronizes active access-key `EXPIRESAT` so expired contractors cannot transact at kiosks or portals.
+   - Registration procedures atomically create `CMS_USER` (`MUSTCHANGEPWD = 1`), `CMS_CUSTOMER` (contract dates/default canteen stored here), `CMS_VISITOR` where applicable, a `0.00` balance `CMS_WALLET`, and optional RFID/QR `CMS_ACCKEY` (clamped to `VALIDUNTIL` at `23:59:59`).
+   - Updating `VALIDUNTIL` via `CMSUPDCUST` synchronizes active access-key `EXPIRESAT` so expired contractors cannot transact at kiosks or portals.
 3. **Role Assignment & Revocation (`SYSADM` only):**
    - **System Roles (`CMS_USERROLE`):** `POST/DELETE /api/identity/user-roles` (`CMSASSIGNCONSROL` / `CMSREMOVECONSROL`).
    - **Canteen-Scoped Roles (`CMS_CANTEENROLE`):** `POST/DELETE /api/identity/canteen-roles` assigns `CNTMGR`, `CNTAST`, or `CNTSTF` scoped to specific `CANTEENID`s with an `ISDEFAULT` canteen flag.
@@ -113,7 +113,7 @@ Complete end-to-end operational workflow reference for **System Administrators (
      - Creates booking in `30 CRT` (*Created*) and writes `CMS_BOOKHIST` / `CMS_BOOKITMHST`.
    - **Modify / Cancel Before Cutoff:** Consumers can modify items (`PUT /api/bookings/:id/items`, `POST/PATCH/DELETE /api/bookings/:id/items...`) or cancel (`POST /api/bookings/:id/cancel` → `33 CAN`), releasing `CMS_PBACTIVE`, restoring item capacity, and refunding wallet (`43 REL` / credit) for `CNT`/`VIS`.
 2. **Serving Counter Operations (`CNTMGR`, `CNTAST`, `CNTSTF`):**
-   - At `/kiosk/serving-terminal` (or counter terminal), staff scan an RFID card or look up `EMPCODE` / `CONTCODE` / `LOGINID` / `BOOKNO` (`GET /api/bookings/resolve` or `POST /api/bookings/scan-rfid`).
+   - At `/kiosk/serving-terminal` (or counter terminal), staff scan an RFID card or look up `EMPCODE` / `LOGINID` / `BOOKNO` (`GET /api/bookings/resolve` or `POST /api/bookings/scan-rfid`).
    - Staff mark the full order served (`POST /api/bookings/:id/serve`) or serve individual line items (`POST /api/bookings/:id/items/:itemId/serve`). When all items are dispensed, status moves `30 CRT → 32 SRV` and clears `CMS_PBACTIVE`.
    - **Walk-In Surplus POS (`/api/walkin`):** If no advance booking exists and surplus food remains, counter staff dispense spot meals (`BOOKTYPE = WI`), deducting `CNT`/`VIS` wallets immediately or recording `PRM` payroll charges.
 3. **End-of-Day No-Show Sweep (`CMSNOSHOWBOOK`):**

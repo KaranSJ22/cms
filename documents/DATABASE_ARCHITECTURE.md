@@ -38,7 +38,7 @@ The schema is organized into **20 SQL files** in `database/schema/` defining **4
 | 13 | `ROLE_SCHEMA.sql` | Role master | `CMS_ROLE` |
 | 14 | `CANTEENROLE_SCHEMA.sql` | Canteen-scoped role assignments | `CMS_CANTEENROLE` |
 | 15 | `USERROLE_SCHEMA.sql` | System-wide user role assignments | `CMS_USERROLE` |
-| 16 | `EMPLOYEES_VISITOR_SCHEMA.sql` | Profiles (Perm, Cont, OCE, Visitor) | `CMS_PERMEMP`, `CMS_CONTEMP`, `CMS_OCEEMP`, `CMS_VISITOR` |
+| 16 | `EMPLOYEES_VISITOR_SCHEMA.sql` | Profiles (Perm, OCE, Visitor) | `CMS_PERMEMP`, `CMS_OCEEMP`, `CMS_VISITOR` |
 | 17 | `HOLIDAY_SCHEMA.sql` | Facility holiday calendar | `CMS_HOLIDAY` |
 | 18 | `MENUTEMPLATE_SCHEMA.sql` | Recurring menu templates | `CMS_MENUTPL`, `CMS_MENUTPLDT` |
 | 19 | `WALLET_SCHEMA.sql` | Customer wallet & transaction ledger | `CMS_WALLET`, `CMS_WALLETTRAN`, `CMS_WALLETWD` |
@@ -63,7 +63,7 @@ The schema is organized into **20 SQL files** in `database/schema/` defining **4
 - **`CMS_CANTEENROLE`**: Canteen-scoped operational role assignments.
 - **`CMS_CUSTOMER`**: Canteen customer identity linked to `CMS_USER`.
 - **`CMS_PERMEMP`**: Permanent employee profile (`EMPLEVEL` `VARCHAR(4)` e.g. `SB01`/`SC`–`SG`, `DEPT`, `DESIG`).
-- **`CMS_CONTEMP`**: Contract worker profile with vendor, default canteen, and validity dates.
+- Contractor identity is stored in `CMS_USER.LOGINID`; default canteen and contract validity are stored in `CMS_CUSTOMER.DEFCANTEENID`, `VALIDFROM`, and `VALIDUNTIL`.
 - **`CMS_OCEEMP`**: Other centre employee profile.
 - **`CMS_VISITOR`**: Visitor profile (`MOBILENO`, `VISORG`, `VISPURPOSE`).
 - **`CMS_ACCKEY`**: Hardware credentials (RFID UID, QR tokens, `EMPCARD`, `VISPASS`, `TEMPTOKEN`).

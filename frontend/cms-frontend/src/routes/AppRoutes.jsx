@@ -14,6 +14,7 @@ import { ROLES, STAFF_ROLES } from '../utils/roles'
 const ChangePasswordPage = lazy(() => import('../features/auth/pages/ChangePasswordPage'))
 const LoginPage         = lazy(() => import('../features/auth/pages/LoginPage'))
 const SsoCallbackPage   = lazy(() => import('../features/auth/pages/SsoCallbackPage'))
+const ProfilePage       = lazy(() => import('../features/auth/pages/ProfilePage'))
 
 // Canteen pages
 const CanteenDashPage   = lazy(() => import('../features/dashboard/CanteenDashboardPage'))
@@ -184,6 +185,7 @@ export default function AppRoutes() {
         <Route path="/official-approvals" element={<PageSuspense><AssignedApprovalsPage /></PageSuspense>} />
         <Route path="/my-wallet"  element={<PageSuspense><EmpWalletPage /></PageSuspense>} />
         <Route path="/wallet/me"  element={<Navigate to="/my-wallet" replace />} />
+        <Route path="/profile"    element={<PageSuspense><ProfilePage /></PageSuspense>} />
         <Route path="/analytics"  element={<PageSuspense><AnalyticsPage /></PageSuspense>} />
 
         {/* Default redirect based on role */}

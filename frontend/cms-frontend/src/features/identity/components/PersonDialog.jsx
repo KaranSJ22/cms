@@ -56,14 +56,14 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
         continue
       }
       // Leave untouched dates alone so editing metadata preserves timestamp precision.
-      if (action === 'edit' && ['CONTSTART', 'CONTEND', 'VALIDUNTIL'].includes(key) &&
+      if (action === 'edit' && ['VALIDFROM', 'VALIDUNTIL'].includes(key) &&
           trimmed === localDate(row[key], key === 'VALIDUNTIL')) continue
       payload[key] = key === 'DEFAULTCANTEENID' ? Number(trimmed) : trimmed
     }
     if (permanent) payload.EMPCODE = row.EMPLOYEECODE
     if (statusOnly) payload.STATUSCODE = action === 'deactivate' ? 'INACT' : 'ACT'
-    const start = Object.hasOwn(payload,'CONTSTART') ? payload.CONTSTART : localDate(row.CONTSTART)
-    const end = Object.hasOwn(payload,'CONTEND') ? payload.CONTEND : localDate(row.CONTEND)
+    const start = Object.hasOwn(payload,'VALIDFROM') ? payload.VALIDFROM : localDate(row.VALIDFROM)
+    const end = Object.hasOwn(payload,'VALIDUNTIL') ? payload.VALIDUNTIL : localDate(row.VALIDUNTIL)
     const visit = payload.VISDATE || localDate(row.VISDATE)
     if (!statusOnly && start && end && end < start) return setError('Contract end must be on or after the start date.')
     if (payload.VALIDUNTIL && payload.VALIDUNTIL.slice(0, 10) < visit) return setError('Validity cannot end before the visit date.')
@@ -80,7 +80,7 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
         const custId = savedRecord?.CUSTOMERID
         onSaved(`${payload.VISNAME} created${custId != null ? ` (Customer ID: ${custId})` : ''} for kiosk and RFID use.`)
       } else {
-        const id = row.EMPLOYEECODE || row.CONTCODE || row.LOGINID || payload.CONTCODE || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')
+        const id = row.EMPLOYEECODE || row.LOGINID || payload.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')
         onSaved(id + (creating ? ' created. A password change is required at first login.'
           : permanent ? ' registered for SSO.' : statusOnly ? ' ' + action + 'd.' : ' updated.'))
       }
@@ -98,7 +98,7 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
         <header className="bg-slate-900 px-6 py-5 text-white">
           <h2 className="font-bold text-xl" id="person-title">{title}</h2>
           {!creating && <p className="mt-1 text-sm text-slate-300">
-            {row.EMPLOYEENAME || row.FULLNAME || row.VISNAME} · {row.EMPLOYEECODE || row.CONTCODE || row.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')}
+            {row.EMPLOYEENAME || row.FULLNAME || row.VISNAME} · {row.EMPLOYEECODE || row.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')}
           </p>}
         </header>
         {statusOnly ? (
@@ -109,19 +109,19 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
             : 'Enable this account again? Existing validity dates still apply.'}</p>
         ) : (
           <div className="p-6 space-y-4">
-            {creating && contractor && <p className="rounded-lg bg-blue-50 text-sm text-blue-900 p-3">CMS assigns the configured temporary password. The user must change it at first login.</p>}
+            {creating && contractor && <p className="rounded-lg bg-blue-50 text-sm text-blue-900 p-3">Enter a temporary password or leave it blank to use the configured default. The user must change it at first login.</p>}
             {creating && visitor && <p className="rounded-lg bg-blue-50 text-sm text-blue-900 p-3">A Customer ID is generated automatically on save. Visitors use the kiosk or an RFID pass and do not receive a login ID or password.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               {creating && contractor && <>
-                {field('CONTCODE', 'Contract code (7 characters)', { required: true, pattern: '[A-Za-z0-9_\\-]{7}', maxLength: 7 })}
+                {field('LOGINID', 'Login ID (7 characters)', { required: true, pattern: '[A-Za-z0-9_\\-]{7}', maxLength: 7 })}
                 {field('FULLNAME', 'Full name', { required: true, minLength: 2, maxLength: 120 })}
                 {field('EMAIL', 'Email', { type: 'email', maxLength: 120 })}
                 {field('MOBILENO', 'Mobile', { type: 'tel', minLength: 10, maxLength: 10, pattern: '[6-9][0-9]{9}', placeholder: '10-digit mobile' })}
+                {field('PASSWORD', 'Temporary password', { type: 'password', minLength: 6, maxLength: 72, autoComplete: 'new-password', placeholder: 'Leave blank for default' })}
               </>}
               {contractor && <>
-                {field('VENDORNAME', 'Vendor', { maxLength: 150 })}
-                {field('CONTSTART', 'Contract start', { type: 'date' })}
-                {field('CONTEND', 'Contract end', { type: 'date' })}
+                {field('VALIDFROM', 'Contract start', { type: 'date' })}
+                {field('VALIDUNTIL', 'Contract end', { type: 'date' })}
               </>}
               {creating && visitor && <>
                 {field('VISNAME', 'Visitor name', { required: true, minLength: 2, maxLength: 120 })}

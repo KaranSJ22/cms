@@ -119,7 +119,7 @@ export default function OnSpotModal({
       // Immediately fetch menu with dynamic pricing for this customer tier
       loadMenu(data.ctypeCode || "PRM");
     } catch (err) {
-      const msg = err.response?.data?.MESSAGE || err.message || `Customer "${clean}" not found`;
+      const msg = err.response?.data?.MESSAGE || err.response?.data?.message || err.message || `Customer "${clean}" not found`;
       setCustomerError(msg);
       setTimeout(() => inputRef.current?.focus(), 150);
     } finally {
@@ -318,7 +318,10 @@ export default function OnSpotModal({
 
                 {/* Error Banner */}
                 {customerError && (
-                  <div className="mb-2 p-1.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-[10px] font-bold text-center font-mono truncate">
+                  <div
+                    role="alert"
+                    className="mb-2 p-2 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-[11px] font-bold text-center font-mono break-words leading-snug"
+                  >
                     {customerError}
                   </div>
                 )}

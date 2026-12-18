@@ -63,9 +63,9 @@ export default function WithdrawalsTable({
                     </td>
                     <td className="p-3.5 font-bold text-slate-800">
                       <div>{w.CUSTOMERNAME || w.DISPNAME || `Customer #${w.CUSTOMERID}`}</div>
-                      {w.CONTCODE && (
+                      {w.LOGINID && (
                         <div className="text-[0.68rem] text-slate-400 font-mono font-normal">
-                          {w.CONTCODE}
+                          {w.LOGINID}
                         </div>
                       )}
                     </td>

@@ -42,6 +42,7 @@ export const NAV_CONTENT = {
     admin: 'Administration',
     employee: 'Employee Services',
     analytics: 'Analytics & Insights',
+    general: 'Account & Profile',
   },
   TAB_LABELS: {
     'kiosk-devices': 'Kiosk Terminal Fleet',
@@ -72,6 +73,7 @@ export const NAV_CONTENT = {
     'my-official-bookings': 'My Official Requests',
     'official-approvals': 'Assigned Approvals',
     'my-wallet': 'My Wallet',
+    profile: 'My Profile',
     analytics: 'Analytics & Charts',
   },
 };
@@ -310,6 +312,13 @@ export const PAGE_HEADERS = {
     badgeVariant: 'orange',
     title: 'Canteen Wallet Console',
     subtitle: 'Cash top-ups, balance oversight, and withdrawal approvals for Contract Employees & Visitors.',
+  },
+  profile: {
+    tabTitle: 'My Profile & Preferences',
+    badge: 'ACCOUNT SETTINGS',
+    badgeVariant: 'orange',
+    title: 'My Profile & Preferences',
+    subtitle: 'View your account details and update your default canteen preference.',
   },
 };
 

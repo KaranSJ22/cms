@@ -306,7 +306,7 @@ export const counterWalkinCustomerController = async (req, res, next) => {
       {
         customerId: customer.CUSTOMERID,
         dispName: customer.DISPNAME || customer.VISNAME || "Customer",
-        loginId: customer.LOGINID || customer.EMPCODE || customer.CONTCODE || query,
+        loginId: customer.LOGINID || customer.EMPCODE || query,
         ctypeCode: customer.CTYPECODE || "PRM",
         ctypeName: customer.CTYPENAME || "Employee",
         walletId: customer.WALLETID || null,

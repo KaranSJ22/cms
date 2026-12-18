@@ -261,7 +261,7 @@ export const lookupWalkinCustomer = async (queryStr, staffToken) => {
         return {
           customerId: single.CUSTOMERID || single.customerId,
           dispName: single.DISPNAME || single.dispName || single.VISNAME || "Customer",
-          loginId: single.LOGINID || single.EMPCODE || single.CONTCODE || single.loginId || clean,
+          loginId: single.LOGINID || single.EMPCODE || single.loginId || clean,
           ctypeCode: single.CTYPECODE || single.ctypeCode || "PRM",
           ctypeName: single.CTYPENAME || single.ctypeName || "Employee",
           walletId: single.WALLETID || single.walletId || null,
@@ -279,6 +279,17 @@ export const lookupWalkinCustomer = async (queryStr, staffToken) => {
   const cust = ServingRepository.findWalkinCustomerProfile(clean);
   if (!cust) {
     throw new NotFoundError(`Customer "${clean}" not found`);
+  }
+
+  if (["CNT", "CONT", "CONTEMP", "CONTRACT"].includes(cust.ctype_code)) {
+    const elig = ServingRepository.findCachedEligibility(cust.customer_id);
+    if (elig?.valid_until) {
+      const now = new Date(Date.now() + 330 * 60000).toISOString();
+      const instant = now.slice(0, 10).replaceAll("-", "") + now.slice(11, 19);
+      if (instant > elig.valid_until) {
+        throw new BadRequestError("Contract expired");
+      }
+    }
   }
 
   return {

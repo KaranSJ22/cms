@@ -1,3 +1,4 @@
+import { BadRequestError } from "../../common/errors/appError.js";
 import * as WalkinRepository from "./walkin.repository.js";
 
 /**
@@ -6,12 +7,19 @@ import * as WalkinRepository from "./walkin.repository.js";
 export class WalkinService {
     /**
      * 1. Employee Lookup (Permanent, Contract, OCE).
-     * Searches by EMPCODE, CONTCODE, LOGINID, or RFID Card.
+     * Searches by EMPCODE, LOGINID, or RFID Card.
      * @param {string} queryStr - Employee code, login ID, or RFID value.
      * @returns {Promise<Object|null>} Matching employee record or null.
      */
     static async employeeLookup(queryStr) {
-        return await WalkinRepository.employeeLookup(queryStr);
+        const result = await WalkinRepository.employeeLookup(queryStr);
+        if (result?.LOOKUP_STATUS === "NOT_REGISTERED") {
+            throw new BadRequestError("Not registered, log in to the portal once");
+        }
+        if (result?.LOOKUP_STATUS === "CONTRACT_EXPIRED") {
+            throw new BadRequestError("Contract expired");
+        }
+        return result;
     }
 
     /**
