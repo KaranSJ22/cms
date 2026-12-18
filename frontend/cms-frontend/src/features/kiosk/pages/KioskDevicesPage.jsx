@@ -16,12 +16,28 @@ import { canteenService } from '../../canteen/api/canteenService';
 import { PrimaryBtn, GhostBtn } from '../../../components/ui/Buttons';
 import PageHeader from '../../../components/common/PageHeader';
 
+function parseDeviceHeartbeatTimestamp(value) {
+  if (value instanceof Date) return value;
+
+  const timestamp = String(value).trim().replace(' ', 'T');
+  return new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp) ? timestamp : `${timestamp}Z`);
+}
+
 function getDeviceHeartbeatStatus(lastHeartbeatAt) {
   if (!lastHeartbeatAt) {
     return { status: 'OFFLINE', label: 'Never Connected', color: 'slate', dot: 'bg-slate-400' };
   }
 
-  const diffMs = Date.now() - new Date(lastHeartbeatAt).getTime();
+  // MySQL DATETIME values are returned as timezone-free UTC strings. Parse
+  // them as UTC so the browser's local timezone does not make fresh heartbeats
+  // appear several hours old (IST is UTC+05:30).
+  const parsedAt = parseDeviceHeartbeatTimestamp(lastHeartbeatAt);
+  const parsedMs = parsedAt.getTime();
+  if (!Number.isFinite(parsedMs)) {
+    return { status: 'OFFLINE', label: 'Invalid heartbeat time', color: 'slate', dot: 'bg-slate-400' };
+  }
+
+  const diffMs = Math.max(0, Date.now() - parsedMs);
   const diffMins = Math.floor(diffMs / 60000);
 
   if (diffMins < 3) {
@@ -101,6 +117,11 @@ export default function KioskDevicesPage() {
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    const refreshTimer = window.setInterval(() => fetchData(true), 30000);
+    return () => window.clearInterval(refreshTimer);
   }, [fetchData]);
 
   // Compute live counts
@@ -537,7 +558,7 @@ export default function KioskDevicesPage() {
                               </span>
                               <div className="text-[0.68rem] text-slate-400 font-mono">
                                 {device.LASTHEARTBEATAT
-                                  ? new Date(device.LASTHEARTBEATAT).toLocaleTimeString([], {
+                                  ? parseDeviceHeartbeatTimestamp(device.LASTHEARTBEATAT).toLocaleTimeString([], {
                                       hour: '2-digit',
                                       minute: '2-digit',
                                       second: '2-digit',

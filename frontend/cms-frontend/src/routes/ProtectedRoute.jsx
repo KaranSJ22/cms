@@ -7,8 +7,14 @@ import { usePermissions } from '../hooks/usePermissions'
  * Optionally accepts `requireRoles` (array of system or canteen role codes)
  * and `requirePermission` (string name of a permission from usePermissions).
  */
-export default function ProtectedRoute({ children, requirePermission = null, allowedRoles = null }) {
-  const { user, loading } = useAuth()
+export default function ProtectedRoute({
+  children,
+  requirePermission = null,
+  allowedRoles = null,
+  requireEmployee = false,
+  allowedCustomerTypes = null,
+}) {
+  const { user, customer, loading } = useAuth()
   const location          = useLocation()
   const perms             = usePermissions()
 
@@ -25,6 +31,17 @@ export default function ProtectedRoute({ children, requirePermission = null, all
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />
+  }
+
+  if (requireEmployee && !perms.isEmployee) {
+    return <Navigate to="/" replace />
+  }
+
+  if (Array.isArray(allowedCustomerTypes) && allowedCustomerTypes.length > 0) {
+    const customerType = String(customer?.CTYPECODE || user?.CTYPECODE || '').toUpperCase()
+    if (!allowedCustomerTypes.includes(customerType)) {
+      return <Navigate to="/" replace />
+    }
   }
 
   // Check specific permission if required

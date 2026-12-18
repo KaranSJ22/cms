@@ -107,26 +107,54 @@ export default function DayMenuPlannerPage() {
   const isCurrentDateHoliday = selectedDate ? Boolean(holidayMap[selectedDate]) : false;
 
   useEffect(() => {
-    async function loadInitialData() {
-      try {
-        const [canteenData, serviceData, holidayData] = await Promise.all([
-          getActiveCanteens(),
-          servicesApi.getServices(),
-          holidayApi.getHolidays({ year: new Date().getFullYear() }).catch(() => ({ data: [] })),
-        ]);
-        
-        const filteredCanteens = filterAccessibleCanteens(user, canteenData || []);
-        setCanteens(filteredCanteens);
-        setServices((serviceData || []).filter((s) => s.STATUSCODE === "ACT"));
+    let cancelled = false
 
-        const hList = holidayData?.data?.DATA || holidayData?.data || holidayData?.DATA || [];
-        setHolidays(Array.isArray(hList) ? hList : []);
-      } catch (err) {
-        console.error("Failed to load initial data", err);
+    async function loadInitialData() {
+      const [canteenResult, serviceResult, holidayResult] = await Promise.allSettled([
+        getActiveCanteens(),
+        servicesApi.getServices(),
+        holidayApi.getHolidays({ year: new Date().getFullYear() }),
+      ])
+
+      if (cancelled) return
+
+      if (canteenResult.status === 'fulfilled') {
+        const availableCanteens = filterAccessibleCanteens(user, canteenResult.value || [])
+        setCanteens(availableCanteens)
+        setSelectedCanteen((current) =>
+          availableCanteens.some((canteen) => String(canteen.CANTEENID) === String(current))
+            ? current
+            : String(availableCanteens[0]?.CANTEENID || '')
+        )
+        setPendingCanteenFilter((current) =>
+          availableCanteens.some((canteen) => String(canteen.CANTEENID) === String(current))
+            ? current
+            : ''
+        )
+      } else {
+        console.error("Failed to load canteens", canteenResult.reason)
+        setError(canteenResult.reason?.response?.data?.MESSAGE || "Failed to load canteens")
+      }
+
+      if (serviceResult.status === 'fulfilled') {
+        setServices((serviceResult.value || []).filter((s) => s.STATUSCODE === "ACT"))
+      } else {
+        console.error("Failed to load services", serviceResult.reason)
+        setError(serviceResult.reason?.response?.data?.MESSAGE || "Failed to load services")
+      }
+
+      if (holidayResult.status === 'fulfilled') {
+        const holidayData = holidayResult.value
+        const hList = holidayData?.data?.DATA || holidayData?.data || holidayData?.DATA || []
+        setHolidays(Array.isArray(hList) ? hList : [])
+      } else {
+        console.warn("Failed to load holidays for menu planner", holidayResult.reason)
       }
     }
+
     loadInitialData();
-  }, [user]);
+    return () => { cancelled = true }
+  }, [user, setError]);
 
   // Load Pending Menus for Managers/Admins
   useEffect(() => {

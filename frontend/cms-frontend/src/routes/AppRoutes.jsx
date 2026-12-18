@@ -8,7 +8,7 @@ import ProtectedRoute from './ProtectedRoute'
 import { useAuth } from '../hooks/useAuth'
 import { usePermissions } from '../hooks/usePermissions'
 import { getDefaultTab } from './routeConfig'
-import { ROLES, STAFF_ROLES } from '../utils/roles'
+import { ROLES, STAFF_ROLES, PERM_CUST_TYPES, WALLET_CUST_TYPES } from '../utils/roles'
 
 // Lazy-load all pages for code splitting
 const ChangePasswordPage = lazy(() => import('../features/auth/pages/ChangePasswordPage'))
@@ -94,11 +94,31 @@ export default function AppRoutes() {
       {/* ── Protected App ── */}
       <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
         {/* Canteen worker routes */}
-        <Route path="/dashboard"  element={<PageSuspense><CanteenDashPage /></PageSuspense>} />
-        <Route path="/catalog"    element={<PageSuspense><CatalogPage /></PageSuspense>} />
-        <Route path="/services"   element={<PageSuspense><ServicesPage /></PageSuspense>} />
-        <Route path="/dayslots"   element={<PageSuspense><DaySlotsPage /></PageSuspense>} />
-        <Route path="/daymenu"    element={<PageSuspense><DayMenuPage /></PageSuspense>} />
+        <Route path="/dashboard" element={
+          <ProtectedRoute allowedRoles={STAFF_ROLES}>
+            <PageSuspense><CanteenDashPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/catalog" element={
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
+            <PageSuspense><CatalogPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/services" element={
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
+            <PageSuspense><ServicesPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/dayslots" element={
+          <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
+            <PageSuspense><DaySlotsPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/daymenu" element={
+          <ProtectedRoute allowedRoles={[ROLES.SYSADM, ROLES.CNTMGR, ROLES.CNTAST]}>
+            <PageSuspense><DayMenuPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
         <Route path="/bulk-menu"  element={
           <ProtectedRoute allowedRoles={[ROLES.CNTMGR, ROLES.CNTAST]}>
             <PageSuspense><BulkMenuCreatorPage /></PageSuspense>
@@ -110,7 +130,11 @@ export default function AppRoutes() {
           </ProtectedRoute>
         } />
         <Route path="/kitchen-prep" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/bookings"   element={<PageSuspense><BookingsMonitorPage /></PageSuspense>} />
+        <Route path="/bookings" element={
+          <ProtectedRoute allowedRoles={STAFF_ROLES}>
+            <PageSuspense><BookingsMonitorPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
         <Route path="/official-bookings" element={
           <ProtectedRoute allowedRoles={[ROLES.CNTMGR]}>
             <PageSuspense><OfficialBookingsMonitorPage /></PageSuspense>
@@ -176,14 +200,42 @@ export default function AppRoutes() {
         } />
 
         {/* Employee routes */}
-        <Route path="/home"       element={<PageSuspense><EmployeeHomePage /></PageSuspense>} />
+        <Route path="/home" element={
+          <ProtectedRoute requireEmployee>
+            <PageSuspense><EmployeeHomePage /></PageSuspense>
+          </ProtectedRoute>
+        } />
         <Route path="/booking"    element={<Navigate to="/prebooking" replace />} />
-        <Route path="/prebooking" element={<PageSuspense><PreBookingPage /></PageSuspense>} />
-        <Route path="/mybookings" element={<PageSuspense><MyBookingsPage /></PageSuspense>} />
-        <Route path="/official-booking" element={<PageSuspense><OfficialBookingPage /></PageSuspense>} />
-        <Route path="/my-official-bookings" element={<PageSuspense><MyOfficialBookingsPage /></PageSuspense>} />
-        <Route path="/official-approvals" element={<PageSuspense><AssignedApprovalsPage /></PageSuspense>} />
-        <Route path="/my-wallet"  element={<PageSuspense><EmpWalletPage /></PageSuspense>} />
+        <Route path="/prebooking" element={
+          <ProtectedRoute requireEmployee>
+            <PageSuspense><PreBookingPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/mybookings" element={
+          <ProtectedRoute requireEmployee>
+            <PageSuspense><MyBookingsPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/official-booking" element={
+          <ProtectedRoute allowedCustomerTypes={PERM_CUST_TYPES}>
+            <PageSuspense><OfficialBookingPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/my-official-bookings" element={
+          <ProtectedRoute allowedCustomerTypes={PERM_CUST_TYPES}>
+            <PageSuspense><MyOfficialBookingsPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/official-approvals" element={
+          <ProtectedRoute allowedCustomerTypes={PERM_CUST_TYPES}>
+            <PageSuspense><AssignedApprovalsPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
+        <Route path="/my-wallet" element={
+          <ProtectedRoute allowedCustomerTypes={WALLET_CUST_TYPES}>
+            <PageSuspense><EmpWalletPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
         <Route path="/wallet/me"  element={<Navigate to="/my-wallet" replace />} />
         <Route path="/profile"    element={<PageSuspense><ProfilePage /></PageSuspense>} />
         <Route path="/analytics"  element={<PageSuspense><AnalyticsPage /></PageSuspense>} />

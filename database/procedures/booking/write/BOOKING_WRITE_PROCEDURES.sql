@@ -16,7 +16,7 @@ DROP PROCEDURE IF EXISTS CMSWALKINSERVE;
 
 DELIMITER $$
 
--- Creates a PB or KS booking header plus its items in one transaction.
+-- Creates a PB (Prebooking/Web portal) or KS(Kiosk) booking header plus its items in one transaction.
 CREATE PROCEDURE CMSADDBOOK (
     IN PBOOKTYPECODE VARCHAR(10),
     IN PCUSTOMERID INT,

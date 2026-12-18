@@ -129,36 +129,56 @@ export function useBulkMenuPlanner() {
 
   // Load reference data
   useEffect(() => {
+    let cancelled = false
+
     async function load() {
       setDataLoading(true);
-      try {
-        const [canteenData, serviceData, itemData, holidayData] =
-          await Promise.all([
-            getActiveCanteens(),
-            getServices(),
-            getMenuItems(),
-            holidayApi
-              .getHolidays({ year: new Date().getFullYear() })
-              .catch(() => ({ data: [] })),
-          ]);
-        const filtered = filterAccessibleCanteens(user, canteenData || []);
-        setCanteens(filtered);
-        setServices((serviceData || []).filter((s) => s.STATUSCODE === 'ACT'));
-        setMenuItems((itemData || []).filter((m) => m.STATUSCODE === 'ACT'));
-        const hList =
-          holidayData?.data?.DATA ||
-          holidayData?.data ||
-          holidayData?.DATA ||
-          [];
-        setHolidays(Array.isArray(hList) ? hList : []);
-      } catch (e) {
-        console.error('Failed to load reference data', e);
-      } finally {
-        setDataLoading(false);
+      const [canteenResult, serviceResult, itemResult, holidayResult] = await Promise.allSettled([
+        getActiveCanteens(),
+        getServices(),
+        getMenuItems(),
+        holidayApi.getHolidays({ year: new Date().getFullYear() }),
+      ])
+
+      if (cancelled) return
+
+      if (canteenResult.status === 'fulfilled') {
+        const filtered = filterAccessibleCanteens(user, canteenResult.value || [])
+        setCanteens(filtered)
+        setCanteenId((current) =>
+          filtered.some((canteen) => String(canteen.CANTEENID) === String(current))
+            ? current
+            : String(filtered.find((canteen) => Number(canteen.CANTEENID) === Number(activeCanteenId))?.CANTEENID || filtered[0]?.CANTEENID || '')
+        )
+      } else {
+        console.error('Failed to load canteens for bulk menu planner', canteenResult.reason)
       }
+
+      if (serviceResult.status === 'fulfilled') {
+        setServices((serviceResult.value || []).filter((s) => s.STATUSCODE === 'ACT'))
+      } else {
+        console.error('Failed to load services for bulk menu planner', serviceResult.reason)
+      }
+
+      if (itemResult.status === 'fulfilled') {
+        setMenuItems((itemResult.value || []).filter((m) => m.STATUSCODE === 'ACT'))
+      } else {
+        console.error('Failed to load menu items for bulk menu planner', itemResult.reason)
+      }
+
+      if (holidayResult.status === 'fulfilled') {
+        const holidayData = holidayResult.value
+        const hList = holidayData?.data?.DATA || holidayData?.data || holidayData?.DATA || []
+        setHolidays(Array.isArray(hList) ? hList : [])
+      } else {
+        console.warn('Failed to load holidays for bulk menu planner', holidayResult.reason)
+      }
+
+      setDataLoading(false)
     }
     load();
-  }, [user]);
+    return () => { cancelled = true }
+  }, [user, activeCanteenId]);
 
   // Derived weekDates (Mon - Sun)
   const weekDates = useMemo(

@@ -43,25 +43,31 @@ export default function DaySlotForm({
   }
 
   useEffect(() => {
+    let cancelled = false
+
     // Load canteens and services for dropdowns
     async function loadDropdowns() {
-      try {
-        const [canteenData, serviceData] = await Promise.all([
-          getActiveCanteens(),
-          servicesApi.getServices(),
-        ]);
-        
-        const filteredCanteens = filterAccessibleCanteens(user, canteenData || []);
-        setCanteens(filteredCanteens);
-        
-        // Filter only active services
-        const activeServices = (serviceData || []).filter(s => s.STATUSCODE === 'ACT');
-        setServices(activeServices);
-      } catch (err) {
-        console.error("Failed to load dropdowns", err);
+      const [canteenResult, serviceResult] = await Promise.allSettled([
+        getActiveCanteens(),
+        servicesApi.getServices(),
+      ])
+
+      if (cancelled) return
+
+      if (canteenResult.status === 'fulfilled') {
+        setCanteens(filterAccessibleCanteens(user, canteenResult.value || []))
+      } else {
+        console.error("Failed to load canteen dropdown", canteenResult.reason)
+      }
+
+      if (serviceResult.status === 'fulfilled') {
+        setServices((serviceResult.value || []).filter(s => s.STATUSCODE === 'ACT'))
+      } else {
+        console.error("Failed to load service dropdown", serviceResult.reason)
       }
     }
     loadDropdowns();
+    return () => { cancelled = true }
   }, [user]);
 
   // When a service is selected, default its start and end times if empty

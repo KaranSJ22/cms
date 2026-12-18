@@ -52,30 +52,38 @@ export default function MenuMonitorPage() {
 
   // 1. Initial Data: Canteens & Services
   useEffect(() => {
+    let cancelled = false
+
     async function loadInitial() {
-      try {
-        const [canteenData, serviceData] = await Promise.all([
-          getActiveCanteens(),
-          servicesApi.getServices(),
-        ]);
+      const [canteenResult, serviceResult] = await Promise.allSettled([
+        getActiveCanteens(),
+        servicesApi.getServices(),
+      ])
 
-        const filtered = filterAccessibleCanteens(user, canteenData || []);
+      if (cancelled) return
 
-        setCanteens(filtered);
+      if (canteenResult.status === 'fulfilled') {
+        const filtered = filterAccessibleCanteens(user, canteenResult.value || [])
+        setCanteens(filtered)
         if (filtered.length > 0 && !selectedCanteen) {
-          setSelectedCanteen(filtered[0].CANTEENID);
+          setSelectedCanteen(filtered[0].CANTEENID)
         }
+      } else {
+        console.error("Failed to load canteens for menu monitor", canteenResult.reason)
+      }
 
-        const activeSrvs = (serviceData || []).filter((s) => s.STATUSCODE === "ACT");
-        setServices(activeSrvs);
+      if (serviceResult.status === 'fulfilled') {
+        const activeSrvs = (serviceResult.value || []).filter((s) => s.STATUSCODE === "ACT")
+        setServices(activeSrvs)
         if (activeSrvs.length > 0) {
-          setSelectedServiceId(String(activeSrvs[0].SERVICEID));
+          setSelectedServiceId(String(activeSrvs[0].SERVICEID))
         }
-      } catch (err) {
-        console.error("Failed to load initial monitor data", err);
+      } else {
+        console.error("Failed to load services for menu monitor", serviceResult.reason)
       }
     }
     loadInitial();
+    return () => { cancelled = true }
   }, [user, selectedCanteen]);
 
   // Active Service derivation
