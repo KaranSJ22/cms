@@ -81,7 +81,7 @@ export const createUserUsingProcedure = async ({
  * @returns {Promise<Object|null>} User record (`firstRow`).
  */
 export const getUserById = async (USERID) => {
-  const { firstRow } = await callSP("CMSGETUSER", [USERID]);
+  const { firstRow } = await callSP("CMSGETUSER", [Number(USERID)]);
   return firstRow;
 };
 
@@ -91,7 +91,7 @@ export const getUserById = async (USERID) => {
  * @returns {Promise<Object|null>} User record (`firstRow`).
  */
 export const findUserById = async (USERID) => {
-  const { firstRow } = await callSP("CMSGETUSER", [USERID]);
+  const { firstRow } = await callSP("CMSGETUSER", [Number(USERID)]);
   return firstRow;
 };
 

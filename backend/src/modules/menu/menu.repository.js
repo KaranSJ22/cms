@@ -59,6 +59,19 @@ export const createMenu = async ({
 };
 
 /**
+ * Deactivates a newly created menu item when its initial pricing could not be saved.
+ * Uses stored procedure `CMSDEACTMENUITEM` so the item is not left active without prices.
+ */
+export const deactivateMenuItem = async ({ MENUITEMID, CHANGEDBY, CHGREASON }) => {
+  await callSP("CMSDEACTMENUITEM", [
+    Number(MENUITEMID),
+    Number(CHANGEDBY),
+    CHGREASON,
+  ]);
+  return true;
+};
+
+/**
  * Updates an existing menu item using stored procedure `CMSUPDMENUITEM`.
  * @param {Object} params - Menu item update payload.
  * @param {number|string} params.MENUITEMID - Menu item ID.

@@ -1,12 +1,16 @@
 // ============================================================
 // ISRO CMS - PM2 Ecosystem Configuration
 // ============================================================
-const fs = require("fs");
 const path = require("path");
+const dotenv = require("dotenv");
 
-const isContainer =
-  fs.existsSync("/.dockerenv") || Boolean(process.env.PM2_HOME);
-const logDir = process.env.LOG_DIR || "/opt/cms/logs";
+// Load the same backend .env used by the application. LOG_DIR points to the
+// application's rotating logs; PM2's stdout/stderr go in a sibling `pm2` folder.
+dotenv.config({ path: path.join(__dirname, ".env") });
+const appLogDir = path.resolve(
+  process.env.LOG_DIR || path.join(__dirname, "..", "logs", "app"),
+);
+const pm2LogDir = path.join(path.dirname(appLogDir), "pm2");
 
 const appConfig = {
   name: "cms-backend",
@@ -28,12 +32,9 @@ const appConfig = {
   listen_timeout: 10000,
 
   merge_logs: true,
+  out_file: path.join(pm2LogDir, "cms-backend-out.log"),
+  error_file: path.join(pm2LogDir, "cms-backend-error.log"),
 };
-
-if (!isContainer) {
-  appConfig.out_file = path.join(logDir, "cms-out.log");
-  appConfig.error_file = path.join(logDir, "cms-error.log");
-}
 
 module.exports = {
   apps: [appConfig],

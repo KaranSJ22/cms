@@ -1,14 +1,15 @@
 import {
   createMenu as createMenuRepository,
   updateMenu as updateMenuRepository,
+  deactivateMenuItem as deactivateMenuItemRepository,
   getMenus,
   getMenuById,
   checkPriceReadiness as checkPriceReadinessRepo,
 } from "./menu.repository.js";
 import { addItemPrice as addItemPriceRepository } from "../pricing/pricing.repository.js";
-import { withTransaction } from "../../db/connection.js";
 import { BadRequestError, NotFoundError, DatabaseError } from "../../common/errors/appError.js";
 import { getTodayIST } from "../../utils/dateTime.js";
+import { logger } from "../../utils/logger.js";
 
 /**
  * Fetches menu items filtered by optional special flag and status.
@@ -54,38 +55,48 @@ export const createMenu = async (menuData, createdByUserId) => {
   }
 
   const effFrom = menuData.PRICING.EFFFROM || getTodayIST();
-  const created = await withTransaction(async (executor) => {
-    const menu = await createMenuRepository({
-      MENUCODE: menuData.MENUCODE,
-      SHORTNAME: menuData.SHORTNAME,
-      ITEMNAME: menuData.ITEMNAME,
-      ITEMDESCR: menuData.DESCR || menuData.ITEMDESCR || null,
-      ISSPECIAL: menuData.ISSPECIAL ?? 0,
-      SERVICEID: menuData.SERVICEID ?? menuData.serviceId ?? null,
-      OFFSER: menuData.ISOFFSER !== undefined ? menuData.ISOFFSER : (menuData.OFFSER ?? 0),
-      CREATEDBY: createdByUserId,
-      executor,
-    });
+  const menu = await createMenuRepository({
+    MENUCODE: menuData.MENUCODE,
+    SHORTNAME: menuData.SHORTNAME,
+    ITEMNAME: menuData.ITEMNAME,
+    ITEMDESCR: menuData.DESCR || menuData.ITEMDESCR || null,
+    ISSPECIAL: menuData.ISSPECIAL ?? 0,
+    SERVICEID: menuData.SERVICEID ?? menuData.serviceId ?? null,
+    OFFSER: menuData.ISOFFSER !== undefined ? menuData.ISOFFSER : (menuData.OFFSER ?? 0),
+    CREATEDBY: createdByUserId,
+  });
 
-    if (!menu?.MENUITEMID) {
-      throw new DatabaseError("Menu item creation failed");
-    }
+  if (!menu?.MENUITEMID) {
+    throw new DatabaseError("Menu item creation failed");
+  }
 
+  try {
     const priceBand = await addItemPriceRepository({
       MENUITEMID: menu.MENUITEMID,
       EFFFROM: effFrom,
       PRICEJSON: prices,
       CREATEDBY: createdByUserId,
-      executor,
     });
     if (!priceBand?.ITEMPRICEID) {
       throw new DatabaseError("Initial menu item pricing failed");
     }
+  } catch (priceError) {
+    try {
+      await deactivateMenuItemRepository({
+        MENUITEMID: menu.MENUITEMID,
+        CHANGEDBY: createdByUserId,
+        CHGREASON: "Initial pricing creation failed",
+      });
+    } catch (cleanupError) {
+      logger.error(
+        { menuItemId: menu.MENUITEMID, priceError, cleanupError },
+        "Failed to deactivate menu item after initial pricing failure",
+      );
+    }
+    throw priceError;
+  }
 
-    return menu;
-  });
-
-  return await getMenuById(created.MENUITEMID);
+  return await getMenuById(menu.MENUITEMID);
 };
 
 /**
