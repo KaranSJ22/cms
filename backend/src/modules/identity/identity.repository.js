@@ -303,39 +303,12 @@ export const findPermanentEmployeeByCustomerId = async (CUSTOMERID) => {
 };
 
 /**
- * Pre-registers or resolves a permanent employee against `cowaa.CMS_VEMP` using stored procedure `CMSREGPERM`.
- * @param {Object} params - Permanent employee registration parameters.
- * @param {string} params.EMPCODE - 7-character employee code (`LOGINID`).
- * @param {number|string} params.DEFAULTCANTEENID - Default canteen ID.
- * @param {string|null} [params.KEYTYPE=null] - Optional access key type.
- * @param {string|null} [params.KEYVALUE=null] - Optional access key value.
- * @param {number|null} [params.CREATEDBY=null] - Acting administrator user ID.
- * @returns {Promise<Object|null>} `{ USERID, CUSTOMERID, PERMEMPID, ACCKEYID }`.
- */
-export const preRegisterPermanentEmployeeUsingProcedure = async ({
-  EMPCODE,
-  DEFAULTCANTEENID,
-  KEYTYPE = null,
-  KEYVALUE = null,
-  CREATEDBY = null,
-}) => {
-  const { firstRow } = await callSP("CMSREGPERM", [
-    EMPCODE,
-    Number(DEFAULTCANTEENID),
-    KEYTYPE,
-    KEYVALUE,
-    CREATEDBY,
-  ]);
-  return firstRow;
-};
-
-/**
  * Searches permanent employee HR master `cowaa.CMS_VEMP` using stored procedure `CMSSEARCHEMP`.
  * @param {string|null} [query=null] - Optional search keyword (matches code, name, or official email).
  * @returns {Promise<Array<Object>>} Matching HR employee records enriched with CMS registration status.
  */
-export const searchEmployeesFromVemp = async (query = null) => {
-  const { firstSet } = await callSP("CMSSEARCHEMP", [query || null]);
+export const searchEmployeesFromVemp = async (query = null, page = 1, pageSize = 10) => {
+  const { firstSet } = await callSP("CMSSEARCHEMP", [query || null, page, pageSize]);
   return firstSet || [];
 };
 
@@ -349,10 +322,13 @@ const listStatus = (code) => ["INACT", "I", "DIS"].includes(code) ? "DIS" : code
  * @param {number|string|null} [filters.canteenId=null] - Default canteen ID filter.
  * @returns {Promise<Array<Object>>} Contract employee rows (`firstSet`).
  */
-export const listContractEmployeesFromDb = async ({ statusCode = null, canteenId = null } = {}) => {
+export const listContractEmployeesFromDb = async ({ statusCode = null, canteenId = null, query = null, page = 1, pageSize = 10 } = {}) => {
   const { firstSet } = await callSP("CMSLISTCONT", [
     listStatus(statusCode),
     canteenId ? Number(canteenId) : null,
+    query || null,
+    page,
+    pageSize,
   ]);
   return firstSet || [];
 };
@@ -438,8 +414,8 @@ export const updateContractEmployeeUsingProcedure = async ({
  * @param {string|null} [statusCode=null] - Optional status filter (`ACT`/`INACT`).
  * @returns {Promise<Array<Object>>} Visitor profile rows (`firstSet`).
  */
-export const listVisitorsFromDb = async (statusCode = null) => {
-  const { firstSet } = await callSP("CMSLISTVIS", [listStatus(statusCode)]);
+export const listVisitorsFromDb = async (statusCode = null, query = null, page = 1, pageSize = 10) => {
+  const { firstSet } = await callSP("CMSLISTVIS", [listStatus(statusCode), query || null, page, pageSize]);
   return firstSet || [];
 };
 

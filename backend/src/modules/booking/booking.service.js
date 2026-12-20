@@ -753,9 +753,10 @@ export const serveBookingItem = async (bookingId, itemId, data, userId, user = n
 };
 
 /**
- * Resolves an active booking at a serving counter by booking number, RFID, employee code, or 10-digit phone number.
+ * Resolves an active booking in the main CMS serving terminal by booking number,
+ * employee/login code, customer ID, or visitor mobile number. RFID resolution is kiosk-only.
  *
- * @param {string} identifier - Booking number, RFID hash, employee code, customer ID, or 10-digit mobile number
+ * @param {string} identifier - Booking number, employee/login code, customer ID, or 10-digit mobile number
  * @param {number|null} [canteenId=null] - Optional canteen ID scope
  * @param {number|null} [serviceId=null] - Optional service ID scope
  * @param {number|null} [kioskId=null] - Optional kiosk ID
@@ -769,7 +770,7 @@ export const resolveBooking = async (identifier, canteenId = null, serviceId = n
   }
   let targetIdentifier = (identifier || "").trim();
 
-  // If identifier is a 10-digit phone number, resolve to CUSTOMERID first (Supports visitors without RFID)
+  // Visitor mobile lookup resolves to CUSTOMERID; RFID access keys are not accepted by this CMS path.
   const isPhoneNumber = /^[6-9]\d{9}$/.test(targetIdentifier);
   if (isPhoneNumber) {
     const matchedCustomer = await bookingRepository.findCustomerByPhone(targetIdentifier);

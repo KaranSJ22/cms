@@ -6,7 +6,8 @@ import {
   checkPriceReadiness as checkPriceReadinessRepo,
 } from "./menu.repository.js";
 import { addItemPrice as addItemPriceRepository } from "../pricing/pricing.repository.js";
-import { NotFoundError, DatabaseError } from "../../common/errors/appError.js";
+import { withTransaction } from "../../db/connection.js";
+import { BadRequestError, NotFoundError, DatabaseError } from "../../common/errors/appError.js";
 import { getTodayIST } from "../../utils/dateTime.js";
 
 /**
@@ -35,43 +36,54 @@ export const fetchMenu = async (MENUITEMID) => {
 };
 
 /**
- * Creates a menu item and optionally attaches initial customer-type pricing.
- * @param {Object} menuData - Menu creation payload and optional `PRICING` block.
+ * Creates a menu item and requires initial customer-type pricing.
+ * @param {Object} menuData - Menu creation payload with required initial `PRICING` block.
  * @param {number|string} createdByUserId - Acting creator user ID.
  * @returns {Promise<Object>} Newly created menu item record.
  */
 export const createMenu = async (menuData, createdByUserId) => {
-  const created = await createMenuRepository({
-    MENUCODE: menuData.MENUCODE,
-    SHORTNAME: menuData.SHORTNAME,
-    ITEMNAME: menuData.ITEMNAME,
-    ITEMDESCR: menuData.DESCR || menuData.ITEMDESCR || null,
-    ISSPECIAL: menuData.ISSPECIAL ?? 0,
-    SERVICEID: menuData.SERVICEID ?? menuData.serviceId ?? null,
-    OFFSER: menuData.ISOFFSER !== undefined ? menuData.ISOFFSER : (menuData.OFFSER ?? 0),
-    CREATEDBY: createdByUserId,
-  });
-
-  if (!created?.MENUITEMID) {
-    throw new DatabaseError("Menu item creation failed");
-  }
-
-
-  // Handle optional initial pricing if provided
+  const requiredPriceCodes = ["PRM", "CNT", "OCE", "VIS", "OFF"];
+  const prices = menuData.PRICING?.PRICES;
   if (
-    menuData.PRICING &&
-    Array.isArray(menuData.PRICING.PRICES) &&
-    menuData.PRICING.PRICES.length > 0
+    !Array.isArray(prices) ||
+    prices.length !== requiredPriceCodes.length ||
+    new Set(prices.map((price) => price?.CTYPECODE)).size !== requiredPriceCodes.length ||
+    requiredPriceCodes.some((code) => !prices.some((price) => price?.CTYPECODE === code))
   ) {
-    const effFrom =
-      menuData.PRICING.EFFFROM || getTodayIST();
-    await addItemPriceRepository({
-      MENUITEMID: created.MENUITEMID,
-      EFFFROM: effFrom,
-      PRICEJSON: menuData.PRICING.PRICES,
-      CREATEDBY: createdByUserId,
-    });
+    throw new BadRequestError("Provide exactly one initial price for PRM, CNT, OCE, VIS and OFF");
   }
+
+  const effFrom = menuData.PRICING.EFFFROM || getTodayIST();
+  const created = await withTransaction(async (executor) => {
+    const menu = await createMenuRepository({
+      MENUCODE: menuData.MENUCODE,
+      SHORTNAME: menuData.SHORTNAME,
+      ITEMNAME: menuData.ITEMNAME,
+      ITEMDESCR: menuData.DESCR || menuData.ITEMDESCR || null,
+      ISSPECIAL: menuData.ISSPECIAL ?? 0,
+      SERVICEID: menuData.SERVICEID ?? menuData.serviceId ?? null,
+      OFFSER: menuData.ISOFFSER !== undefined ? menuData.ISOFFSER : (menuData.OFFSER ?? 0),
+      CREATEDBY: createdByUserId,
+      executor,
+    });
+
+    if (!menu?.MENUITEMID) {
+      throw new DatabaseError("Menu item creation failed");
+    }
+
+    const priceBand = await addItemPriceRepository({
+      MENUITEMID: menu.MENUITEMID,
+      EFFFROM: effFrom,
+      PRICEJSON: prices,
+      CREATEDBY: createdByUserId,
+      executor,
+    });
+    if (!priceBand?.ITEMPRICEID) {
+      throw new DatabaseError("Initial menu item pricing failed");
+    }
+
+    return menu;
+  });
 
   return await getMenuById(created.MENUITEMID);
 };

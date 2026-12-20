@@ -438,6 +438,16 @@ BEGIN
         RETURN 1
     END
 
+    IF @VPARSEDCOUNT <> 5 OR EXISTS (
+        SELECT 1 FROM #PRICE_ITEMS
+        WHERE CTYPECODE NOT IN ('PRM', 'CNT', 'OCE', 'VIS', 'OFF')
+    )
+    BEGIN
+        DROP TABLE #PRICE_ITEMS
+        RAISERROR 20071 'Exactly one price is required for PRM, CNT, OCE, VIS and OFF'
+        RETURN 1
+    END
+
     SELECT @VINVALID = COUNT(*)
     FROM   #PRICE_ITEMS P
     LEFT JOIN dbo.CMS_CUSTTYPE CT ON UPPER(CT.CTYPECODE) = P.CTYPECODE

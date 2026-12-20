@@ -62,7 +62,7 @@ export const NAV_CONTENT = {
     daymenu: 'Menu Planner',
     'bulk-menu': 'Bulk Menu Creator',
     'menu-monitor': 'Weekly Menu Monitor',
-    'kiosk/serving-terminal': 'Serving Terminal',
+    'serving-terminal': 'Serving Terminal',
     pricing: 'Pricing',
     wallet: 'Wallet Management',
     'reports/payroll': 'Monthly Payroll',

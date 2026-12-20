@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { identityService as service } from '../api/identityService'
 import { useFetchData } from '../hooks/useIdentity'
 import { PrimaryBtn } from '../../../components/ui/Buttons'
 import { localDate } from '../directoryDate'
 import { formatDate } from '../../../utils/date'
 import PersonDialog from './PersonDialog'
+import { usePagination } from '../../../hooks/usePagination'
+import ServerPagination from '../../../components/common/ServerPagination'
 
 const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800'
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
@@ -22,20 +24,21 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
   const [canteenId, setCanteenId] = useState('')
   const [dialog, setDialog] = useState(null)
   const [message, setMessage] = useState('')
+  const pagination = usePagination({ initialPageSize: 10 })
   const load = useCallback(() => {
-    if (permanent) return service.searchEmployees(query)
-    const filters = { status: status || undefined }
+    const pageParams = pagination.paginationParams
+    if (permanent) return service.searchEmployees({ q: query || undefined, ...pageParams })
+    const filters = { status: status || undefined, q: query || undefined, ...pageParams }
     return contractor
       ? service.listContractors({ ...filters, canteenId: canteenId || undefined })
       : service.listVisitors(filters)
-  }, [permanent, contractor, query, status, canteenId])
+  }, [permanent, contractor, query, status, canteenId, pagination.paginationParams])
 
   const { data, loading, error, refetch } = useFetchData(load)
-  const term = search.trim().toLowerCase()
-  const rows = permanent ? data : data.filter(row =>
-    [row.CUSTOMERID, row.FULLNAME, row.LOGINID, row.VISNAME, row.VISORG,
-      row.EMAIL, row.VISMOBILE, row.MOBILENO].some(v => v && String(v).toLowerCase().includes(term))
-  )
+  const rows = Array.isArray(data) ? data : []
+  useEffect(() => {
+    if (data?.pagination) pagination.updatePagination(data.pagination)
+  }, [data, pagination.updatePagination])
 
   function open(action, row = {}) {
     setMessage('')
@@ -45,6 +48,7 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
   function saved(notice) {
     setDialog(null)
     setMessage(notice)
+    pagination.resetPagination()
     refetch()
     onChanged()
   }
@@ -52,8 +56,10 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
   function submit(event) {
     event.preventDefault()
     refreshCanteens()
-    if (permanent && search.trim() !== query) setQuery(search.trim())
-    else refetch()
+    const nextQuery = search.trim()
+    if (nextQuery !== query) setQuery(nextQuery)
+    pagination.resetPagination()
+    if (nextQuery === query && pagination.currentPage === 1) refetch()
   }
 
   return (
@@ -64,14 +70,14 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
             onChange={e => setSearch(e.target.value)} className={control + ' flex-1 min-w-48'}
             placeholder={permanent ? 'Search HR by code, name or email' : contractor ? 'Filter by login, name, contact or organization' : 'Filter by customer ID, name, mobile or organization'} />
           {!permanent && (
-            <select aria-label="Account status" value={status} onChange={e => setStatus(e.target.value)} className={control}>
+            <select aria-label="Account status" value={status} onChange={e => { setStatus(e.target.value); pagination.resetPagination() }} className={control}>
               <option value="">All statuses</option>
               <option value="ACT">Active</option>
               <option value="INACT">Disabled</option>
             </select>
           )}
           {contractor && (
-            <select aria-label="Filter by canteen" className={control} value={canteenId} onChange={e => setCanteenId(e.target.value)}>
+            <select aria-label="Filter by canteen" className={control} value={canteenId} onChange={e => { setCanteenId(e.target.value); pagination.resetPagination() }}>
               <option value="">All canteens</option>
               {canteens.map(c => <option key={c.CANTEENID} value={c.CANTEENID}>{c.CANTEENNAME}</option>)}
             </select>
@@ -89,12 +95,12 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="px-4 py-3 text-left text-xs text-slate-500">
-                {rows.length} {rows.length === 1 ? 'record' : 'records'}{permanent && ' · HR search returns up to 50 matches'}
+                {pagination.totalRows} {pagination.totalRows === 1 ? 'record' : 'records'}
               </caption>
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
                   {['Name and ID', permanent ? 'HR details' : contractor ? 'Contract validity' : 'Visit details',
-                    'Default canteen', 'Status', ...(!permanent ? ['Wallet'] : []), 'Actions'].map(label =>
+                    'Default canteen', 'Status', ...(!permanent ? ['Wallet'] : []), permanent ? 'Onboarding' : 'Actions'].map(label =>
                     <th key={label} scope="col" className="px-4 py-3 whitespace-nowrap">{label}</th>)}
                 </tr>
               </thead>
@@ -128,8 +134,9 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
                       </td>
                       {!permanent && <td className="tabular-nums">{row.WALLETBALANCE == null ? '—' : money.format(row.WALLETBALANCE)}</td>}
                       <td className="whitespace-nowrap text-xs font-semibold">
-                        {permanent ? <button disabled={registered} onClick={() => open('register', row)}
-                          className="text-blue-700 disabled:text-slate-400">Pre-register</button> :
+                        {permanent ? <span className={registered ? 'text-emerald-700' : 'text-slate-500'}>
+                          {registered ? 'Registered via SSO' : 'Register via employee SSO sign-in'}
+                        </span> :
                           <>
                             <button className="text-blue-700 mr-4" onClick={() => open('edit', row)}>Edit</button>
                             <button className={active ? 'text-rose-700' : 'text-emerald-700'}
@@ -144,6 +151,16 @@ export default function PeopleDirectory({ kind, canteens, onChanged, refreshCant
               </tbody>
             </table>
             {!rows.length && <p className="text-sm p-6 text-center text-slate-500">No matching records.</p>}
+            <ServerPagination
+              currentPage={pagination.currentPage}
+              totalPages={pagination.totalPages}
+              totalRows={pagination.totalRows}
+              pageSize={pagination.pageSize}
+              pageSizeOptions={[10, 25, 50]}
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+              loading={loading}
+            />
           </div>}
       </div>
       {dialog && <PersonDialog {...dialog} kind={kind} canteens={canteens} onClose={() => setDialog(null)} onSaved={saved} />}

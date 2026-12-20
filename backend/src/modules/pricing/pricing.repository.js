@@ -14,13 +14,14 @@ export const addItemPrice = async ({
   EFFFROM,
   PRICEJSON,
   CREATEDBY,
+  executor = null,
 }) => {
   const { firstRow } = await callSP("CMSADDITEMPRICE", [
     MENUITEMID,
     EFFFROM,
     JSON.stringify(PRICEJSON),
     CREATEDBY,
-  ]);
+  ], executor);
 
   return firstRow;
 };

@@ -9,7 +9,6 @@ import {
   removeCanteenRoleSchema,
   removeUserRoleSchema,
   searchEmployeesSchema,
-  preRegisterPermanentEmployeeSchema,
   createContractEmployeeSchema,
   updateContractEmployeeSchema,
   listContractEmployeesSchema,
@@ -29,7 +28,6 @@ import {
   removeUserRoleController,
   getUserRolesSummaryController,
   searchEmployeesController,
-  preRegisterPermanentEmployeeController,
   listContractEmployeesController,
   createContractEmployeeController,
   updateContractEmployeeController,
@@ -103,14 +101,6 @@ router.get(
   authorizeRoles("SYSADM"),
   validate(searchEmployeesSchema),
   searchEmployeesController
-);
-
-router.post(
-  "/permanent-employees/pre-register",
-  authenticate,
-  authorizeRoles("SYSADM"),
-  validate(preRegisterPermanentEmployeeSchema),
-  preRegisterPermanentEmployeeController
 );
 
 router.get(

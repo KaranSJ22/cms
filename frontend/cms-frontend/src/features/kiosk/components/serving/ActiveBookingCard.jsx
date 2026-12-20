@@ -7,10 +7,12 @@ export default function ActiveBookingCard({
   handleServeAll,
   handleServeItem,
   isFutureBookingHeader,
+  isBeforeServiceStart,
 }) {
   if (!activeBooking) return null;
 
   const isFuture = isFutureBookingHeader(activeBooking);
+  const beforeServiceStart = isBeforeServiceStart(activeBooking);
   const allServed = activeBooking.ITEMS.every((i) => i.STATUSCODE === "SRV");
 
   return (
@@ -45,12 +47,17 @@ export default function ActiveBookingCard({
                 Future Booking ({formatDate(activeBooking.HEADER.SERVICEDATE)})
               </span>
             )}
-            {!isFuture && activeBooking.HEADER.ISINWINDOW === 0 && (
+            {beforeServiceStart && (
+              <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                Service Not Started
+              </span>
+            )}
+            {!isFuture && !beforeServiceStart && activeBooking.HEADER.ISINWINDOW === 0 && (
               <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 Out of Window (Late Arrival)
               </span>
             )}
-            {!isFuture && activeBooking.HEADER.ISINWINDOW === 1 && (
+            {!isFuture && !beforeServiceStart && activeBooking.HEADER.ISINWINDOW === 1 && (
               <span className="px-2 py-0.5 rounded text-[0.65rem] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                 Active Window
               </span>
@@ -128,7 +135,7 @@ export default function ActiveBookingCard({
                     <button
                       type="button"
                       onClick={() => handleServeItem(item.BOOKITEMID)}
-                      disabled={actionLoading || isFuture}
+                      disabled={actionLoading || isFuture || beforeServiceStart}
                       className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-200 transition-all border border-slate-700 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                     >
                       Serve Item
@@ -157,6 +164,7 @@ export default function ActiveBookingCard({
           disabled={
             actionLoading ||
             isFuture ||
+            beforeServiceStart ||
             allServed
           }
           className="flex-[2] py-4 rounded-2xl font-black text-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
@@ -165,6 +173,8 @@ export default function ActiveBookingCard({
             ? "Recording Serve..."
             : isFuture
             ? "FUTURE BOOKING - DISPENSING LOCKED"
+            : beforeServiceStart
+            ? "SERVICE NOT STARTED - SERVING LOCKED"
             : "SERVE ALL ITEMS"}
         </button>
       </div>

@@ -132,6 +132,11 @@ export default function DayConfigRow({
           />
         </div>
       </div>
+      {config.ISSPECIAL === 1 && (config.AVAILQTY === null || config.AVAILQTY === undefined) && (
+        <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
+          Special items need an available quantity. Enter 0 to mark one as sold out.
+        </p>
+      )}
     </div>
   );
 }

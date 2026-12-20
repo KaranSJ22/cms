@@ -15,7 +15,7 @@ export default function ScannerInputHero({
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           disabled={loading || actionLoading}
-          placeholder="SCAN RFID / ENTER ID"
+          placeholder="ENTER EMPLOYEE CODE / LOGIN ID / VISITOR MOBILE / BOOKING NUMBER"
           className="w-full bg-slate-900 border-2 border-slate-700 rounded-2xl px-6 py-5 text-3xl font-mono text-center uppercase tracking-widest text-white placeholder-slate-600 focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/20 transition-all disabled:opacity-50"
           autoComplete="off"
         />

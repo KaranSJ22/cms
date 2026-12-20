@@ -93,7 +93,7 @@ export const checkEmployeeEligibility = async (empCode) => {
  * @param {number} params.defaultCanteenId - Selected default canteen ID.
  * @param {string|null} [params.keyType=null] - Optional access key type.
  * @param {string|null} [params.keyValue=null] - Optional access key value.
- * @param {number|null} [params.createdBy=null] - Acting creator user ID (for SYSADM pre-registration).
+ * @param {number|null} [params.createdBy=null] - Creator user ID; null for employee self-registration through SSO.
  * @returns {Promise<object|null>} Created `{ USERID, CUSTOMERID, PERMEMPID, ACCKEYID }` row.
  */
 export const registerPermEmployee = async ({

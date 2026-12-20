@@ -79,7 +79,6 @@ export const createCustomerSchema = z.object({
         "VIS",
         "OCE",
         "OFF",
-        "OFR",
       ]),
 
       DISPNAME: z.string().trim().min(2).max(120),
@@ -102,28 +101,11 @@ export const createCustomerSchema = z.object({
     ),
 });
 
-export const preRegisterPermanentEmployeeSchema = z.object({
-  body: z
-    .object({
-      EMPCODE: z
-        .string()
-        .trim()
-        .length(7, "Employee code must be strictly 7 characters")
-        .regex(/^[A-Za-z0-9_-]{7}$/, "Invalid employee code format"),
-      DEFAULTCANTEENID: z.coerce.number().int().positive("Valid Default Canteen ID is required").optional(),
-      CANTEENID: z.coerce.number().int().positive("Valid Default Canteen ID is required").optional(),
-      KEYTYPE: keyTypeSchema,
-      KEYVALUE: z.string().trim().max(255).nullable().optional(),
-    })
-    .refine((data) => Boolean(data.DEFAULTCANTEENID || data.CANTEENID), {
-      message: "DEFAULTCANTEENID or CANTEENID is required",
-      path: ["DEFAULTCANTEENID"],
-    }),
-});
-
 export const searchEmployeesSchema = z.object({
   query: z.object({
     q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().positive().default(1),
+    pageSize: z.coerce.number().int().positive().max(100).default(10),
   }),
 });
 
@@ -186,6 +168,9 @@ export const listContractEmployeesSchema = z.object({
   query: z.object({
     status: z.string().trim().max(20).optional(),
     canteenId: z.coerce.number().int().positive().optional(),
+    q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().positive().default(1),
+    pageSize: z.coerce.number().int().positive().max(100).default(10),
   }),
 });
 
@@ -228,6 +213,9 @@ export const updateVisitorSchema = z.object({
 export const listVisitorsSchema = z.object({
   query: z.object({
     status: z.string().trim().max(20).optional(),
+    q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().positive().default(1),
+    pageSize: z.coerce.number().int().positive().max(100).default(10),
   }),
 });
 

@@ -326,7 +326,7 @@ export const toggleKiosk = async ({
 /**
  * Resolves an active booking at a serving counter/kiosk by identifier via `CMSKIOSKRESOLVEBOOKING`.
  *
- * @param {string} identifier - Booking number, customer ID, employee code, or RFID key
+ * @param {string} identifier - Booking number, customer ID, or employee/login code (RFID is kiosk-only)
  * @param {number|null} [canteenId=null] - Optional canteen ID scope
  * @param {number|null} [serviceId=null] - Unused legacy service ID parameter
  * @param {number|null} [kioskId=null] - Optional kiosk ID
@@ -347,6 +347,7 @@ export const resolveBookingByIdentifier = async (
       canteenId ? Number(canteenId) : null,
       kioskId ? Number(kioskId) : null,
       daySlotId ? Number(daySlotId) : null,
+      0,
     ]);
 
     if (!header) {

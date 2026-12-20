@@ -3,7 +3,6 @@ import { lazy, Suspense } from 'react'
 // Layouts
 import AppLayout from '../layouts/AppLayout'
 import AuthLayout from '../layouts/AuthLayout'
-import StaffTerminalLayout from '../layouts/StaffTerminalLayout'
 import ProtectedRoute from './ProtectedRoute'
 import { useAuth } from '../hooks/useAuth'
 import { usePermissions } from '../hooks/usePermissions'
@@ -135,6 +134,11 @@ export default function AppRoutes() {
             <PageSuspense><BookingsMonitorPage /></PageSuspense>
           </ProtectedRoute>
         } />
+        <Route path="/serving-terminal" element={
+          <ProtectedRoute allowedRoles={STAFF_ROLES}>
+            <PageSuspense><ServingTerminalPage /></PageSuspense>
+          </ProtectedRoute>
+        } />
         <Route path="/official-bookings" element={
           <ProtectedRoute allowedRoles={[ROLES.CNTMGR]}>
             <PageSuspense><OfficialBookingsMonitorPage /></PageSuspense>
@@ -247,11 +251,9 @@ export default function AppRoutes() {
       {/* ── Dedicated Hardware Terminals & Kiosks (NO Sidebars) ── */}
       <Route path="/kiosk" element={<PageSuspense><KioskBootResolver /></PageSuspense>} />
 
-      {/* 1. Staff Counter Station (Operator Login + Serving Terminal) */}
-      <Route element={<StaffTerminalLayout />}>
-        <Route path="/kiosk/serving-terminal" element={<PageSuspense><ServingTerminalPage /></PageSuspense>} />
-        <Route path="/kiosk/serving" element={<Navigate to="/kiosk/serving-terminal" replace />} />
-      </Route>
+      {/* Legacy main-app counter URLs */}
+      <Route path="/kiosk/serving-terminal" element={<Navigate to="/serving-terminal" replace />} />
+      <Route path="/kiosk/serving" element={<Navigate to="/serving-terminal" replace />} />
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/login" replace />} />

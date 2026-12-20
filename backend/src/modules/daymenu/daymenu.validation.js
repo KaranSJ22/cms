@@ -40,6 +40,9 @@ export const replaceDayMenuSchema = z.object({
       }).refine(
         (item) => parseComparableTimestamp(item.CANCELUNTIL) <= parseComparableTimestamp(item.BOOKUNTIL),
         { message: "CANCELUNTIL cannot be after BOOKUNTIL", path: ["CANCELUNTIL"] }
+      ).refine(
+        (item) => item.ISSPECIAL !== 1 || item.AVAILQTY !== null && item.AVAILQTY !== undefined,
+        { message: "AVAILQTY is required for special menu items", path: ["AVAILQTY"] }
       )
     ).min(1, "At least one item is required in the menu"),
   }),
@@ -91,6 +94,9 @@ const bulkMenuItemSchema = z.object({
 }).refine(
   (item) => parseComparableTimestamp(item.CANCELUNTIL) <= parseComparableTimestamp(item.BOOKUNTIL),
   { message: "CANCELUNTIL cannot be after BOOKUNTIL", path: ["CANCELUNTIL"] }
+).refine(
+  (item) => item.ISSPECIAL !== 1 || item.AVAILQTY !== null && item.AVAILQTY !== undefined,
+  { message: "AVAILQTY is required for special menu items", path: ["AVAILQTY"] }
 );
 
 const bulkDaySchema = z.object({

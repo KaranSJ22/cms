@@ -13,8 +13,11 @@ export default function PreBookItemCard({
   
   // Calculate limits based on AVAILQTY (optional) and MAXQTY (required)
   const isUnlimited = item.AVAILQTY === null || item.AVAILQTY === undefined;
-  const availableLimit = isUnlimited ? item.MAXQTY : Math.min(item.AVAILQTY, item.MAXQTY);
-  const isSoldOut = !isUnlimited && item.AVAILQTY <= 0;
+  const remainingCapacity = item.REMAININGQTY === null || item.REMAININGQTY === undefined
+    ? item.AVAILQTY
+    : Math.max(0, Number(item.REMAININGQTY)) + quantity;
+  const availableLimit = isUnlimited ? item.MAXQTY : Math.min(Number(remainingCapacity), item.MAXQTY);
+  const isSoldOut = !isUnlimited && Number(item.REMAININGQTY ?? item.AVAILQTY) <= 0;
   
   // Price readiness
   const isPriceAvailable = item.DISPLAYPRICE !== null && item.DISPLAYPRICE !== undefined;
@@ -76,7 +79,7 @@ export default function PreBookItemCard({
               <span className="text-emerald-600 font-medium">Available</span>
             ) : (
               <span className="text-slate-500">
-                <span className="font-medium text-slate-700">{item.AVAILQTY}</span> available
+                <span className="font-medium text-slate-700">{item.REMAININGQTY ?? item.AVAILQTY}</span> available
               </span>
             )}
           </div>

@@ -9,7 +9,6 @@ import {
   assignUserRole,
   createCustomer,
   searchEmployees,
-  preRegisterPermanentEmployee,
   listContractEmployees,
   createContractEmployee,
   updateContractEmployee,
@@ -62,22 +61,16 @@ export const createCustomerController = asyncHandler(async (req, res) => {
   return sendSuccess(res, data, "Customer created successfully", 201);
 });
 
-/** Searches HR employee master (`cowaa.CMS_VEMP`) for SYSADM role or pre-registration workflows. */
+/** Searches HR employee master (`cowaa.CMS_VEMP`) for the SYSADM employee directory. */
 export const searchEmployeesController = asyncHandler(async (req, res) => {
-  const data = await searchEmployees(req.validated.query?.q || null);
-  return sendSuccess(res, data, "Employees fetched successfully");
-});
-
-/** Pre-registers a verified permanent employee against `cowaa.CMS_VEMP`. */
-export const preRegisterPermanentEmployeeController = asyncHandler(async (req, res) => {
-  const data = await preRegisterPermanentEmployee(req.validated.body, req.user.USERID);
-  return sendSuccess(res, data, "Permanent employee registered successfully", 201);
+  const data = await searchEmployees(req.validated.query);
+  return sendSuccess(res, data.rows, "Employees fetched successfully", 200, data.pagination);
 });
 
 /** Lists contract employees. */
 export const listContractEmployeesController = asyncHandler(async (req, res) => {
   const data = await listContractEmployees(req.validated.query);
-  return sendSuccess(res, data, "Contract employees fetched successfully");
+  return sendSuccess(res, data.rows, "Contract employees fetched successfully", 200, data.pagination);
 });
 
 /** Creates a contract employee with default initial password (`MUSTCHANGEPWD = 1`). */
@@ -95,7 +88,7 @@ export const updateContractEmployeeController = asyncHandler(async (req, res) =>
 /** Lists registered visitors. */
 export const listVisitorsController = asyncHandler(async (req, res) => {
   const data = await listVisitors(req.validated.query);
-  return sendSuccess(res, data, "Visitors fetched successfully");
+  return sendSuccess(res, data.rows, "Visitors fetched successfully", 200, data.pagination);
 });
 
 /** Creates a visitor customer profile (`CUSTOMERID`), wallet, and optional access key (no portal login). */

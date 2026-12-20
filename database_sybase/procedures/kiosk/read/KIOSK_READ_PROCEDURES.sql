@@ -233,7 +233,8 @@ CREATE PROCEDURE dbo.CMSKIOSKRESOLVEBOOKING
     @PIDENTIFIER VARCHAR(255),
     @PCANTEENID  INT         = NULL,
     @PKIOSKID    INT         = NULL,
-    @PDAYSLOTID  INT         = NULL
+    @PDAYSLOTID  INT         = NULL,
+    @PALLOWACCESSKEY TINYINT = 1
 AS
 BEGIN
     SET NOCOUNT ON
@@ -279,13 +280,16 @@ BEGIN
     END
     ELSE
     BEGIN
-        /* 2. Try RFID Access Key */
-        SELECT TOP 1 @VCUSTOMERID = AK.CUSTOMERID
-        FROM   dbo.CMS_ACCKEY AK
-        JOIN   dbo.CMS_STATUS STAK ON STAK.STATUSID = AK.STATUSID
-        WHERE  AK.KEYVALUE       = @VIDENTIFIER
-          AND  STAK.STATUSCODE   = 'ACT'
-          AND  (AK.EXPIRESAT IS NULL OR AK.EXPIRESAT > @VNOW)
+        /* 2. Try access key only when the caller is a hardware kiosk. */
+        IF @PALLOWACCESSKEY = 1
+        BEGIN
+            SELECT TOP 1 @VCUSTOMERID = AK.CUSTOMERID
+            FROM   dbo.CMS_ACCKEY AK
+            JOIN   dbo.CMS_STATUS STAK ON STAK.STATUSID = AK.STATUSID
+            WHERE  AK.KEYVALUE       = @VIDENTIFIER
+              AND  STAK.STATUSCODE   = 'ACT'
+              AND  (AK.EXPIRESAT IS NULL OR AK.EXPIRESAT > @VNOW)
+        END
 
         /* 3. Fallback to CMS_USER.LOGINID */
         IF @VCUSTOMERID IS NULL

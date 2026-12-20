@@ -1,12 +1,26 @@
 import api from '../../../config/axios';
 
 export const identityService = {
-  searchEmployees: async (q) => (await api.get('/identity/employees/search', { params: { q } })).data.DATA,
-  preRegister: async (data) => (await api.post('/identity/permanent-employees/pre-register', data)).data.DATA,
-  listContractors: async (params) => (await api.get('/identity/contract-employees', { params })).data.DATA,
+  searchEmployees: async (params) => {
+    const res = await api.get('/identity/employees/search', { params });
+    const data = res.data.DATA || [];
+    if (res.data.PAGINATION) data.pagination = res.data.PAGINATION;
+    return data;
+  },
+  listContractors: async (params) => {
+    const res = await api.get('/identity/contract-employees', { params });
+    const data = res.data.DATA || [];
+    if (res.data.PAGINATION) data.pagination = res.data.PAGINATION;
+    return data;
+  },
   createContractor: async (data) => (await api.post('/identity/contract-employees', data)).data.DATA,
   updateContractor: async (id, data) => (await api.put('/identity/contract-employees/' + id, data)).data.DATA,
-  listVisitors: async (params) => (await api.get('/identity/visitors', { params })).data.DATA,
+  listVisitors: async (params) => {
+    const res = await api.get('/identity/visitors', { params });
+    const data = res.data.DATA || [];
+    if (res.data.PAGINATION) data.pagination = res.data.PAGINATION;
+    return data;
+  },
   createVisitor: async (data) => (await api.post('/identity/visitors', data)).data.DATA,
   updateVisitor: async (id, data) => (await api.put('/identity/visitors/' + id, data)).data.DATA,
 

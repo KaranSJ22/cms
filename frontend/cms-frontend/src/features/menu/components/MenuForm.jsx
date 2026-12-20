@@ -4,6 +4,8 @@ import { getServices } from '../../services/api/servicesApi';
 import { getCustomerTypes } from '../../common/api/commonApi';
 import { DateInput } from '../../../components/ui/DateInput';
 
+const REQUIRED_PRICE_CODES = ['PRM', 'CNT', 'OCE', 'VIS', 'OFF'];
+
 export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
   const navigate = useNavigate();
   const isEdit = !!initialData;
@@ -87,7 +89,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
   };
 
   const handleApplyBasePrice = () => {
-    if (basePrice === '' || isNaN(basePrice) || Number(basePrice) <= 0) return;
+    if (basePrice === '' || !Number.isFinite(Number(basePrice)) || Number(basePrice) < 0) return;
     const updated = {};
     customerTypes.forEach(ct => {
       updated[ct.CTYPECODE] = basePrice;
@@ -106,16 +108,21 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
     if (!isEdit) {
       if (!effFrom) newErrors.effFrom = 'Effective Date is required';
       
-      const priceEntries = Object.entries(prices).filter(([, val]) => val !== '' && !isNaN(val));
-      if (priceEntries.length === 0) {
-        newErrors.pricing = 'Please provide at least one customer type price rate.';
-      } else {
-        priceEntries.forEach(([code, val]) => {
-          const num = Number(val);
-          if (num <= 0 || num > 99999999.99) {
-            newErrors[`price_${code}`] = 'Price must be between 0.01 and 99,999,999.99';
-          }
-        });
+      REQUIRED_PRICE_CODES.forEach((code) => {
+        const val = prices[code];
+        if (val === '' || val === null || val === undefined || !Number.isFinite(Number(val))) {
+          newErrors[`price_${code}`] = 'Enter a price for this customer type.';
+          return;
+        }
+        const num = Number(val);
+        if (num < 0 || num > 99999999.99) {
+          newErrors[`price_${code}`] = 'Price must be between 0.00 and 99,999,999.99';
+        }
+      });
+      if (!REQUIRED_PRICE_CODES.every((code) => customerTypes.some((ct) => ct.CTYPECODE === code))) {
+        newErrors.pricing = 'Required customer type configuration is incomplete. Refresh and try again.';
+      } else if (Object.keys(newErrors).some((key) => key.startsWith('price_'))) {
+        newErrors.pricing = 'Enter a valid price for each customer type.';
       }
     }
 
@@ -143,19 +150,14 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
       delete payload.CHGREASON;
 
       // Attach initial pricing payload
-      const validPrices = Object.entries(prices)
-        .filter(([, val]) => val !== '' && !isNaN(val) && Number(val) > 0)
-        .map(([code, val]) => ({
+      const validPrices = REQUIRED_PRICE_CODES.map((code) => ({
           CTYPECODE: code,
-          PRICE: parseFloat(val)
+          PRICE: Number(prices[code])
         }));
-
-      if (validPrices.length > 0) {
-        payload.PRICING = {
-          EFFFROM: effFrom || todayStr,
-          PRICES: validPrices
-        };
-      }
+      payload.PRICING = {
+        EFFFROM: effFrom || todayStr,
+        PRICES: validPrices
+      };
     }
 
     onSubmit(payload);
@@ -375,7 +377,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
                         <input
                           type="number"
                           step="0.5"
-                          min="0.01"
+                          min="0"
                           placeholder="e.g. 50"
                           value={basePrice}
                           onChange={(e) => setBasePrice(e.target.value)}
@@ -411,7 +413,7 @@ export function MenuForm({ initialData, onSubmit, onCancel, isSubmitting }) {
                         <input
                           type="number"
                           step="0.01"
-                          min="0.01"
+                          min="0"
                           max="99999999.99"
                           placeholder="0.00"
                           value={prices[ct.CTYPECODE] || ''}

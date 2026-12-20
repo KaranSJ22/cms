@@ -7,6 +7,8 @@ import { formatDate } from "../../../utils/date";
 import PageHeader from "../../../components/common/PageHeader";
 import { DateInput } from "../../../components/ui/DateInput";
 
+const REQUIRED_PRICE_CODES = ["PRM", "CNT", "OCE", "VIS", "OFF"];
+
 function getLocalDateStr() {
   const now = new Date();
   const year = now.getFullYear();
@@ -125,18 +127,19 @@ export default function PricingPage() {
       }
 
       // Build PRICEJSON
-      const priceJson = Object.keys(newPrices)
-        .filter(key => newPrices[key] !== "") // Only include filled prices
-        .map(key => ({
+      const missingType = REQUIRED_PRICE_CODES.find((code) =>
+        newPrices[code] === "" || newPrices[code] === null || newPrices[code] === undefined || !Number.isFinite(Number(newPrices[code]))
+      );
+      if (missingType) throw new Error(`Enter a price for ${missingType}.`);
+
+      const priceJson = REQUIRED_PRICE_CODES.map(key => ({
           CTYPECODE: key,
-          PRICE: parseFloat(newPrices[key])
+          PRICE: Number(newPrices[key])
         }));
 
-      if (priceJson.length === 0) throw new Error("Please enter at least one price.");
-
-      const invalidPrice = priceJson.find((p) => !Number.isFinite(p.PRICE) || p.PRICE <= 0 || p.PRICE > 99999999.99);
+      const invalidPrice = priceJson.find((p) => !Number.isFinite(p.PRICE) || p.PRICE < 0 || p.PRICE > 99999999.99);
       if (invalidPrice) {
-        throw new Error(`Price for ${invalidPrice.CTYPECODE} must be between 0.01 and 99,999,999.99.`);
+        throw new Error(`Price for ${invalidPrice.CTYPECODE} must be between 0.00 and 99,999,999.99.`);
       }
 
       await createItemPrice(selectedItem, {
@@ -349,7 +352,7 @@ export default function PricingPage() {
                           <input
                             type="number"
                             step="0.01"
-                            min="0.01"
+                            min="0"
                             max="99999999.99"
                             placeholder="0.00"
                             value={newPrices[ct.CTYPECODE] || ""}

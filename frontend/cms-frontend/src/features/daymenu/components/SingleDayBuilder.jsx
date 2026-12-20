@@ -13,7 +13,7 @@ export default function SingleDayBuilder({
   const [menuCatalog, setMenuCatalog] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   
-  // selectionState format: { [MENUITEMID]: { selected: boolean, MAXQTY: number, AVAILQTY: string|number, ISPREBOOK: boolean, ISKIOSK: boolean, ISBASE: boolean, priceStatus: 'idle'|'checking'|'ready'|'error', priceError: string } }
+  // selectionState format: { [MENUITEMID]: { selected: boolean, MAXQTY: number, AVAILQTY: string|number, ISPREBOOK: boolean, ISKIOSK: boolean, ISBASE: boolean, ISSPECIAL: boolean, priceStatus: 'idle'|'checking'|'ready'|'error', priceError: string } }
   const [selectionState, setSelectionState] = useState({});
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export default function SingleDayBuilder({
               ISPREBOOK: workspaceItem.ISPREBOOK === 1 || workspaceItem.ISPREBOOK === 'Y',
               ISKIOSK: workspaceItem.ISKIOSK === 1 || workspaceItem.ISKIOSK === 'Y',
               ISBASE: workspaceItem.ISBASE === 1,
+              ISSPECIAL: workspaceItem.ISSPECIAL === 1 || workspaceItem.ISSPECIAL === 'Y',
               priceStatus: 'ready',
               checkingPrice: false,
               priceError: null,
@@ -48,6 +49,7 @@ export default function SingleDayBuilder({
               ISPREBOOK: true,
               ISKIOSK: true,
               ISBASE: false,
+              ISSPECIAL: false,
               priceStatus: 'idle',
               checkingPrice: false,
               priceError: null,
@@ -136,7 +138,7 @@ export default function SingleDayBuilder({
         ISPREBOOK: selectionState[id].ISPREBOOK ? 1 : 0,
         ISKIOSK: selectionState[id].ISKIOSK ? 1 : 0,
         ISBASE: selectionState[id].ISBASE ? 1 : 0,
-        ISSPECIAL: 0,
+        ISSPECIAL: selectionState[id].ISSPECIAL ? 1 : 0,
         BOOKUNTIL: bookingDeadline,
         CANCELUNTIL: bookingDeadline,
       }));
@@ -156,8 +158,9 @@ export default function SingleDayBuilder({
   const getSelectedCount = () => selectedItems.length;
   
   const hasBaseItem = selectedItems.some(s => s.ISBASE);
+  const hasInvalidSpecialQty = selectedItems.some(s => s.ISSPECIAL && (s.AVAILQTY === '' || s.AVAILQTY === null || s.AVAILQTY === undefined));
   const allReady = selectedItems.every(s => s.priceStatus === 'ready');
-  const canSave = resolvedSlot && getSelectedCount() > 0 && hasBaseItem && allReady && !isSubmitting;
+  const canSave = resolvedSlot && getSelectedCount() > 0 && hasBaseItem && !hasInvalidSpecialQty && allReady && !isSubmitting;
 
   return (
     <div className={`flex flex-col h-full bg-white rounded-xl shadow-sm border border-slate-200 transition-opacity duration-300 ${resolvedSlot ? "opacity-100" : "opacity-50 pointer-events-none"}`}>
@@ -189,6 +192,11 @@ export default function SingleDayBuilder({
         {getSelectedCount() > 0 && !hasBaseItem && (
           <div className="mt-2 text-xs text-rose-600 bg-rose-50 p-2 rounded border border-rose-200">
             ⚠️ You must select at least one Base Item to save the menu.
+          </div>
+        )}
+        {hasInvalidSpecialQty && (
+          <div className="mt-2 text-xs text-amber-800 bg-amber-50 p-2 rounded border border-amber-200">
+            Special items need an available quantity. Enter 0 to mark one as sold out.
           </div>
         )}
       </div>
@@ -285,6 +293,15 @@ export default function SingleDayBuilder({
                     </div>
                     <div className="flex items-end pb-1.5 sm:col-span-2">
                       <div className="flex flex-wrap gap-3">
+                        <label className="flex items-center gap-1.5 cursor-pointer group bg-white px-2.5 py-1.5 rounded-md border border-amber-200 hover:border-amber-400 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={state.ISSPECIAL}
+                            onChange={(e) => updateItemField(item.MENUITEMID, 'ISSPECIAL', e.target.checked)}
+                            className="w-3.5 h-3.5 text-amber-600 rounded border-slate-300 focus:ring-amber-500"
+                          />
+                          <span className="text-[13px] font-medium text-amber-800">Special (requires Avail Qty)</span>
+                        </label>
                         <label className="flex items-center gap-1.5 cursor-pointer group bg-white px-2.5 py-1.5 rounded-md border border-slate-200 hover:border-blue-300 transition-colors">
                           <input
                             type="checkbox"

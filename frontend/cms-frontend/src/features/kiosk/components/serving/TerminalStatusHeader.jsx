@@ -22,7 +22,7 @@ export default function TerminalStatusHeader({
                 const id = Number(e.target.value);
                 if (!canteens.some(c => Number(c.CANTEENID) === id)) return;
                 setSelectedCanteenId(id);
-                localStorage.setItem("cms_kiosk_canteen_id", String(id));
+                localStorage.setItem("cms_serving_terminal_canteen_id", String(id));
                 if (setActiveCanteenId) setActiveCanteenId(id);
                 handleClear();
               }}
@@ -46,15 +46,8 @@ export default function TerminalStatusHeader({
           )}
         </div>
         <p className="text-xs text-slate-400 mt-0.5">
-          Scan Employee RFID badge or type Employee ID / Booking Number
+          Enter employee code, login ID, visitor mobile, or booking number
         </p>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-950/50 border border-emerald-800/60 px-3 py-1 rounded-full">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Scanner Ready (RC522)</span>
-        </div>
       </div>
     </div>
   );

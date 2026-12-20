@@ -14,7 +14,6 @@ import {
   getCustomerById,
   findCustomerById,
   findPermanentEmployeeByCustomerId,
-  preRegisterPermanentEmployeeUsingProcedure,
   searchEmployeesFromVemp,
   listContractEmployeesFromDb,
   findContractorByCustomerId,
@@ -204,35 +203,22 @@ export const createCustomer = async (customerData) => {
  * @param {string|null} [query=null] - Optional search keyword.
  * @returns {Promise<Array<Object>>} Matching employee rows with CMS registration status.
  */
-export const searchEmployees = async (query = null) => {
-  return searchEmployeesFromVemp(query || null);
+const pagedDirectoryResult = (rows, page, pageSize) => {
+  const totalRows = Number(rows[0]?.TOTALROWS || 0);
+  return {
+    rows,
+    pagination: {
+      totalRows,
+      currentPage: Number(rows[0]?.CURRENTPAGE || page),
+      pageSize: Number(rows[0]?.PAGESIZE || pageSize),
+      totalPages: Number(rows[0]?.TOTALPAGES || Math.max(1, Math.ceil(totalRows / pageSize))),
+    },
+  };
 };
 
-/**
- * Pre-registers or resolves a permanent employee in CMS via `CMSREGPERM`.
- * @param {Object} payload - Registration payload (`EMPCODE`, `DEFAULTCANTEENID`/`CANTEENID`, optional access key).
- * @param {number|string|null} [createdBy=null] - Acting SYSADM user ID.
- * @returns {Promise<Object>} Registered permanent employee summary and profile.
- */
-export const preRegisterPermanentEmployee = async (payload, createdBy = null) => {
-  const defaultCanteenId = payload.DEFAULTCANTEENID || payload.CANTEENID;
-  const created = await preRegisterPermanentEmployeeUsingProcedure({
-    EMPCODE: payload.EMPCODE,
-    DEFAULTCANTEENID: defaultCanteenId,
-    KEYTYPE: payload.KEYTYPE || null,
-    KEYVALUE: payload.KEYVALUE || null,
-    CREATEDBY: createdBy,
-  });
-
-  if (!created?.CUSTOMERID) {
-    throw new DatabaseError("Permanent employee registration failed");
-  }
-
-  const profile = await findPermanentEmployeeByCustomerId(created.CUSTOMERID);
-  return {
-    ...created,
-    PROFILE: profile,
-  };
+export const searchEmployees = async ({ q = null, page = 1, pageSize = 10 } = {}) => {
+  const rows = await searchEmployeesFromVemp(q || null, page, pageSize);
+  return pagedDirectoryResult(rows, page, pageSize);
 };
 
 /**
@@ -240,11 +226,15 @@ export const preRegisterPermanentEmployee = async (payload, createdBy = null) =>
  * @param {Object} [filters={}] - Optional filter query (`status`, `canteenId`).
  * @returns {Promise<Array<Object>>} Contract employee rows.
  */
-export const listContractEmployees = async ({ status = null, canteenId = null } = {}) => {
-  return listContractEmployeesFromDb({
+export const listContractEmployees = async ({ status = null, canteenId = null, q = null, page = 1, pageSize = 10 } = {}) => {
+  const rows = await listContractEmployeesFromDb({
     statusCode: status || null,
     canteenId: canteenId ? Number(canteenId) : null,
+    query: q || null,
+    page,
+    pageSize,
   });
+  return pagedDirectoryResult(rows, page, pageSize);
 };
 
 /**
@@ -309,8 +299,9 @@ export const updateContractEmployee = async (customerId, data) => {
  * @param {Object} [filters={}] - Optional filter query (`status`).
  * @returns {Promise<Array<Object>>} Visitor profile rows.
  */
-export const listVisitors = async ({ status = null } = {}) => {
-  return listVisitorsFromDb(status || null);
+export const listVisitors = async ({ status = null, q = null, page = 1, pageSize = 10 } = {}) => {
+  const rows = await listVisitorsFromDb(status || null, q || null, page, pageSize);
+  return pagedDirectoryResult(rows, page, pageSize);
 };
 
 /**

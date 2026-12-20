@@ -134,7 +134,7 @@ export default function CanteenDashboardPage() {
 
             <button
               type="button"
-              onClick={() => navigate("/kiosk/serving-terminal")}
+              onClick={() => navigate("/serving-terminal")}
               className="px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
               <ComputerDesktopIcon className="w-4 h-4" />
@@ -315,7 +315,11 @@ export default function CanteenDashboardPage() {
                   return (
                     <div
                       key={item.MENUITEMID}
-                      className="bg-white rounded-md p-3.5 border border-slate-200 shadow-xs hover:border-slate-300 transition-colors flex flex-col justify-between space-y-3"
+                      className={`rounded-md p-3.5 border shadow-xs transition-colors flex flex-col justify-between space-y-3 ${
+                        Number(item.ISSPECIAL) === 1
+                          ? "bg-amber-100 border-amber-300 hover:border-amber-400"
+                          : "bg-white border-slate-200 hover:border-slate-300"
+                      }`}
                     >
                       {/* Item Header */}
                       <div>

@@ -505,6 +505,10 @@ BEGIN
 
     DECLARE @VSTATUSCODE     VARCHAR(10)
     DECLARE @VSERVICEDATE    DATETIME
+    DECLARE @VSTARTTIME      TIME
+    DECLARE @VNOWNOW         DATETIME
+    DECLARE @VNOWSECONDS     INT
+    DECLARE @VSTARTSECONDS   INT
     DECLARE @VERR INT
     DECLARE @VBOOKHISTID     INT
     DECLARE @VTOTALAMOUNT    DECIMAL(12,2)
@@ -559,6 +563,35 @@ BEGIN
     BEGIN
         ROLLBACK TRANSACTION
         RAISERROR 20524 'Only bookings for today can be served'
+        RETURN 1
+    END
+
+    SELECT TOP 1 @VSTARTTIME = DS.STARTTIME
+    FROM dbo.CMS_BOOKITEM BI
+    JOIN dbo.CMS_DAYMENU DM ON DM.DAYMENUID = BI.DAYMENUID
+    JOIN dbo.CMS_DAYSLOT DS ON DS.DAYSLOTID = DM.DAYSLOTID
+    WHERE BI.BOOKID = @PBOOKID
+    ORDER BY BI.BOOKITEMID
+
+    IF @VSTARTTIME IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION
+        RAISERROR 20588 'Booking service start time could not be determined'
+        RETURN 1
+    END
+
+    SELECT @VNOWNOW = DATEADD(mi, 330, GETUTCDATE())
+    SELECT @VNOWSECONDS = DATEPART(hour, @VNOWNOW) * 3600
+                         + DATEPART(minute, @VNOWNOW) * 60
+                         + DATEPART(second, @VNOWNOW)
+    SELECT @VSTARTSECONDS = DATEPART(hour, @VSTARTTIME) * 3600
+                           + DATEPART(minute, @VSTARTTIME) * 60
+                           + DATEPART(second, @VSTARTTIME)
+
+    IF @VNOWSECONDS < @VSTARTSECONDS
+    BEGIN
+        ROLLBACK TRANSACTION
+        RAISERROR 20589 'Service has not started yet; booking cannot be served before its slot start time'
         RETURN 1
     END
 
@@ -636,6 +669,10 @@ BEGIN
     DECLARE @VBOOKSTATUSID   INT
     DECLARE @VBOOKSTATUSCODE VARCHAR(10)
     DECLARE @VSERVICEDATE    DATETIME
+    DECLARE @VSTARTTIME      TIME
+    DECLARE @VNOWNOW         DATETIME
+    DECLARE @VNOWSECONDS     INT
+    DECLARE @VSTARTSECONDS   INT
     DECLARE @VCUSTOMERID     INT
     DECLARE @VCTYPECODE      VARCHAR(20)
     DECLARE @VTOTALAMOUNT    DECIMAL(12,2)
@@ -720,6 +757,35 @@ BEGIN
     BEGIN
         ROLLBACK TRANSACTION
         RAISERROR 20531 'Only bookings for today can be served'
+        RETURN 1
+    END
+
+    SELECT @VSTARTTIME = DS.STARTTIME
+    FROM dbo.CMS_BOOKITEM BI
+    JOIN dbo.CMS_DAYMENU DM ON DM.DAYMENUID = BI.DAYMENUID
+    JOIN dbo.CMS_DAYSLOT DS ON DS.DAYSLOTID = DM.DAYSLOTID
+    WHERE BI.BOOKITEMID = @PBOOKITEMID
+      AND BI.BOOKID = @PBOOKID
+
+    IF @VSTARTTIME IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION
+        RAISERROR 20588 'Booking service start time could not be determined'
+        RETURN 1
+    END
+
+    SELECT @VNOWNOW = DATEADD(mi, 330, GETUTCDATE())
+    SELECT @VNOWSECONDS = DATEPART(hour, @VNOWNOW) * 3600
+                         + DATEPART(minute, @VNOWNOW) * 60
+                         + DATEPART(second, @VNOWNOW)
+    SELECT @VSTARTSECONDS = DATEPART(hour, @VSTARTTIME) * 3600
+                           + DATEPART(minute, @VSTARTTIME) * 60
+                           + DATEPART(second, @VSTARTTIME)
+
+    IF @VNOWSECONDS < @VSTARTSECONDS
+    BEGIN
+        ROLLBACK TRANSACTION
+        RAISERROR 20589 'Service has not started yet; booking item cannot be served before its slot start time'
         RETURN 1
     END
 

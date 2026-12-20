@@ -489,6 +489,13 @@ BEGIN
 
                 IF @IId IS NOT NULL
                 BEGIN
+                    IF @ISpecial = 1 AND @IAvail IS NULL
+                    BEGIN
+                        ROLLBACK TRANSACTION
+                        RAISERROR 20891 'AVAILQTY is required for special menu items'
+                        RETURN 1
+                    END
+
                     EXEC dbo.CMSGENAUTO 'CMS_DAYMENU', 'DMENUNO', @DMenuNo OUTPUT
 
                     INSERT INTO dbo.CMS_DAYMENU (

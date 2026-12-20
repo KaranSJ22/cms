@@ -85,7 +85,7 @@ export function CustomerForm({ onSubmit, loading, onCancel }) {
           <option value="CNT">Contract</option>
           <option value="VIS">Visitor</option>
           <option value="OCE">Other Centre</option>
-          <option value="OFR">Officer</option>
+          <option value="OFF">Official Request</option>
         </select>
       </div>
 

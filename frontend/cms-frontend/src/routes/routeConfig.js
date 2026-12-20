@@ -36,7 +36,7 @@ export const CANTEEN_MANAGER_NAV = [
   { key: 'menu-monitor', label: T['menu-monitor'], category: 'menu', icon: 'EyeIcon' },
 
   // Terminals & Kiosks
-  { key: 'kiosk/serving-terminal', label: T['kiosk/serving-terminal'], category: 'terminals', icon: 'ComputerDesktopIcon' },
+  { key: 'serving-terminal', label: T['serving-terminal'], category: 'terminals', icon: 'ComputerDesktopIcon' },
 
   // Finance & Admin
   { key: 'pricing', label: T.pricing, category: 'finance', icon: 'CurrencyRupeeIcon' },
@@ -60,7 +60,7 @@ export const CANTEEN_ASSISTANT_NAV = [
   { key: 'menu-monitor', label: T['menu-monitor'], category: 'menu', icon: 'EyeIcon' },
 
   // Terminals
-  { key: 'kiosk/serving-terminal', label: T['kiosk/serving-terminal'], category: 'terminals', icon: 'ComputerDesktopIcon' },
+  { key: 'serving-terminal', label: T['serving-terminal'], category: 'terminals', icon: 'ComputerDesktopIcon' },
 
   // Finance & Reports
   { key: 'reports/payroll', label: T['reports/payroll'], category: 'finance', icon: 'DocumentChartBarIcon' },
@@ -69,7 +69,7 @@ export const CANTEEN_ASSISTANT_NAV = [
 export const CANTEEN_STAFF_NAV = [
   { key: 'dashboard', label: T.dashboard, category: 'operations', icon: 'Squares2X2Icon' },
   { key: 'official-kitchen-prep', label: T['official-kitchen-prep'], category: 'operations', icon: 'FireIcon' },
-  { key: 'kiosk/serving-terminal', label: T['kiosk/serving-terminal'], category: 'terminals', icon: 'ComputerDesktopIcon' },
+  { key: 'serving-terminal', label: T['serving-terminal'], category: 'terminals', icon: 'ComputerDesktopIcon' },
   { key: 'bookings', label: T.bookings, category: 'operations', icon: 'TicketIcon' },
 ]
 

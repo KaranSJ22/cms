@@ -18,11 +18,11 @@ import {
 } from "../../../utils/roles";
 
 /**
- * Custom hook to manage the serving terminal kiosk state:
+ * Custom hook to manage the CMS serving terminal state:
  * - Canteen facility selection and discovery
  * - Shift authentication for staff
  * - Meal slot schedules and manual overrides
- * - RFID scanner input and booking resolution
+ * - Employee/login code and booking-number resolution
  * - Booking item / full order dispensing actions
  */
 export function useServingTerminal() {
@@ -71,12 +71,15 @@ export function useServingTerminal() {
         return;
       }
       setFacilityError("");
-      const saved = Number(localStorage.getItem("cms_kiosk_canteen_id"));
+      const saved = Number(
+        localStorage.getItem("cms_serving_terminal_canteen_id") ||
+        localStorage.getItem("cms_kiosk_canteen_id")
+      );
       const candidates = [saved, activeCanteenId, getDefaultCanteenId(user, STAFF_ROLES)];
       const allowedId = candidates.find(id => available.some(c => Number(c.CANTEENID) === id));
       const id = allowedId || Number(available[0].CANTEENID);
       setSelectedCanteenId(id);
-      localStorage.setItem("cms_kiosk_canteen_id", String(id));
+      localStorage.setItem("cms_serving_terminal_canteen_id", String(id));
       if (id !== activeCanteenId) setActiveCanteenId(id);
     }).catch(() => {
       if (!cancelled) setFacilityError("Could not load available canteens. Sign in again to retry.");
@@ -165,6 +168,22 @@ export function useServingTerminal() {
     return bookingDateStr > todayStr;
   };
 
+  const isBeforeServiceStart = (booking) => {
+    const header = booking?.HEADER || booking;
+    const serviceDate = header?.SERVICEDATE?.slice(0, 10);
+    const startTime = header?.SLOTSTARTTIME;
+    if (!serviceDate || !startTime) return false;
+
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    if (serviceDate !== todayStr) return false;
+
+    const [hours, minutes, seconds = 0] = startTime.split(":").map(Number);
+    if (![hours, minutes, seconds].every(Number.isFinite)) return false;
+    const nowSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    return nowSeconds < hours * 3600 + minutes * 60 + seconds;
+  };
+
   // Resolve booking on scan/enter with flexible slot support
   const handleResolve = async (e) => {
     e?.preventDefault?.();
@@ -209,6 +228,11 @@ export function useServingTerminal() {
         setError({
           message: `⛔ Future Booking: This order (${data.HEADER.BOOKNO}) is scheduled for ${bookingDateStr}. Dispensing is disabled until the day of service.`,
         });
+      } else if (isBeforeServiceStart(data)) {
+        const start = data.HEADER.SLOTSTARTTIME?.substring(0, 5);
+        setError({
+          message: `Service has not started${start ? ` (starts at ${start})` : ""}. Serving is locked until then.`,
+        });
       } else if (data.HEADER.ISINWINDOW === 0) {
         const slotName = data.HEADER.SERVNAME || "another meal service";
         const start = data.HEADER.SLOTSTARTTIME
@@ -218,7 +242,7 @@ export function useServingTerminal() {
           ? data.HEADER.SLOTENDTIME.substring(0, 5)
           : "";
         setSuccessMsg(
-          `ℹ️ Notice: Late arrival / Outside nominal window for ${slotName} (${start} – ${end}). Dispensing is enabled.`
+          `Notice: ${slotName} is outside its scheduled window (${start} - ${end}). Late serving is allowed.`
         );
       }
     } catch (err) {
@@ -244,6 +268,11 @@ export function useServingTerminal() {
       setError({
         message: `Cannot dispense future booking before scheduled service date (${formatDate(activeBooking.HEADER.SERVICEDATE)}).`,
       });
+      return;
+    }
+
+    if (isBeforeServiceStart(activeBooking)) {
+      setError({ message: "Service has not started yet. Serving is locked until the slot start time." });
       return;
     }
 
@@ -279,6 +308,11 @@ export function useServingTerminal() {
       setError({
         message: `Cannot dispense item from future booking before scheduled date (${formatDate(activeBooking.HEADER.SERVICEDATE)}).`,
       });
+      return;
+    }
+
+    if (isBeforeServiceStart(activeBooking)) {
+      setError({ message: "Service has not started yet. Serving is locked until the slot start time." });
       return;
     }
 
@@ -370,6 +404,7 @@ export function useServingTerminal() {
     handleServeItem,
     handleClear,
     isFutureBookingHeader,
+    isBeforeServiceStart,
     setActiveCanteenId,
   };
 }

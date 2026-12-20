@@ -43,6 +43,7 @@ export const createMenu = async ({
   SERVICEID = null,
   OFFSER = 0,
   CREATEDBY,
+  executor = null,
 }) => {
   const { firstRow } = await callSP("CMSADDMENUITEM", [
     SHORTNAME,
@@ -52,7 +53,7 @@ export const createMenu = async ({
     SERVICEID,
     OFFSER,
     CREATEDBY,
-  ]);
+  ], executor);
 
   return firstRow;
 };

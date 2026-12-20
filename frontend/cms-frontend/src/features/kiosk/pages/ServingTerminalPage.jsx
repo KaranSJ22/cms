@@ -37,6 +37,7 @@ export default function ServingTerminalPage() {
     handleServeItem,
     handleClear,
     isFutureBookingHeader,
+    isBeforeServiceStart,
     setActiveCanteenId,
   } = useServingTerminal();
 
@@ -125,6 +126,7 @@ export default function ServingTerminalPage() {
             handleServeAll={handleServeAll}
             handleServeItem={handleServeItem}
             isFutureBookingHeader={isFutureBookingHeader}
+            isBeforeServiceStart={isBeforeServiceStart}
           />
         ) : (
           !loading &&

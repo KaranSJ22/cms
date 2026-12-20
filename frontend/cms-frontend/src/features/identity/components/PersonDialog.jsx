@@ -6,7 +6,7 @@ import { identityService as service } from '../api/identityService'
 
 const inputStyle = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 bg-white font-normal text-sm text-slate-900 focus:outline-orange-500'
 const actionLabels = {
-  create: 'Create', register: 'Pre-register', edit: 'Edit', deactivate: 'Deactivate', reactivate: 'Reactivate',
+  create: 'Create', edit: 'Edit', deactivate: 'Deactivate', reactivate: 'Reactivate',
 }
 const nouns = { PRM: 'permanent employee', CNT: 'contractor', VIS: 'visitor' }
 
@@ -14,7 +14,6 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
   const dialog = useRef(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const permanent = kind === 'PRM'
   const contractor = kind === 'CNT'
   const visitor = kind === 'VIS'
   const creating = action === 'create'
@@ -60,7 +59,6 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
           trimmed === localDate(row[key], key === 'VALIDUNTIL')) continue
       payload[key] = key === 'DEFAULTCANTEENID' ? Number(trimmed) : trimmed
     }
-    if (permanent) payload.EMPCODE = row.EMPLOYEECODE
     if (statusOnly) payload.STATUSCODE = action === 'deactivate' ? 'INACT' : 'ACT'
     const start = Object.hasOwn(payload,'VALIDFROM') ? payload.VALIDFROM : localDate(row.VALIDFROM)
     const end = Object.hasOwn(payload,'VALIDUNTIL') ? payload.VALIDUNTIL : localDate(row.VALIDUNTIL)
@@ -73,8 +71,7 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
     setError('')
     try {
       let savedRecord = null
-      if (permanent) savedRecord = await service.preRegister(payload)
-      else if (creating) savedRecord = await (contractor ? service.createContractor : service.createVisitor)(payload)
+      if (creating) savedRecord = await (contractor ? service.createContractor : service.createVisitor)(payload)
       else savedRecord = await update(row.CUSTOMERID, payload)
       if (visitor && creating) {
         const custId = savedRecord?.CUSTOMERID
@@ -82,7 +79,7 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
       } else {
         const id = row.EMPLOYEECODE || row.LOGINID || payload.LOGINID || (row.CUSTOMERID != null ? `Customer ID: ${row.CUSTOMERID}` : '')
         onSaved(id + (creating ? ' created. A password change is required at first login.'
-          : permanent ? ' registered for SSO.' : statusOnly ? ' ' + action + 'd.' : ' updated.'))
+          : statusOnly ? ' ' + action + 'd.' : ' updated.'))
       }
     } catch (err) {
       setError(err.response?.data?.MESSAGE || 'Could not save this account. Please retry.')
@@ -133,15 +130,14 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
                 {field('VISORG', 'Organization', { maxLength: 150 })}
                 {field('VISPURPOSE', 'Visit purpose', { maxLength: 255 })}
               </>}
-              <label className="text-sm font-semibold text-slate-700">Default canteen{permanent && ' *'}
-                <select name="DEFAULTCANTEENID" required={permanent} defaultValue={defaultId || ''} className={inputStyle}>
-                  <option value="" disabled={permanent}>{row.DEFAULTCANTEENID ? (defaultId ? 'Clear default canteen' : 'Keep current canteen') : 'Select a canteen'}</option>
+              <label className="text-sm font-semibold text-slate-700">Default canteen
+                <select name="DEFAULTCANTEENID" defaultValue={defaultId || ''} className={inputStyle}>
+                  <option value="">{row.DEFAULTCANTEENID ? (defaultId ? 'Clear default canteen' : 'Keep current canteen') : 'Select a canteen'}</option>
                   {active.map(c => <option key={c.CANTEENID} value={c.CANTEENID}>{c.CANTEENNAME} {c.CENTERNAME}</option>)}
                 </select>
               </label>
             </div>
-            {permanent && !active.length && <p role="alert">No active canteens available. Refresh the directory and try again.</p>}
-            {(creating || permanent) && <details>
+            {creating && <details>
               <summary className="cursor-pointer text-sm font-semibold text-blue-800">Optional access key</summary>
               <div className="mt-3 grid sm:grid-cols-2 gap-3">
                 <label className="text-sm font-semibold text-slate-700">Key type
@@ -163,7 +159,7 @@ export default function PersonDialog({ kind, action, row, canteens, onSaved, onC
         {error && <p role="alert" className="mx-6 mb-4 text-rose-700 text-sm">{error}</p>}
         <footer className="flex justify-end gap-4 px-6 py-4 border-t border-slate-200">
           <button type="button" onClick={onClose} disabled={busy} className="text-sm font-semibold">Cancel</button>
-          <PrimaryBtn type="submit" className="!w-auto" loading={busy} disabled={permanent && !active.length}>
+          <PrimaryBtn type="submit" className="!w-auto" loading={busy}>
             {action === 'edit' ? 'Save changes' : actionLabels[action]}
           </PrimaryBtn>
         </footer>
