@@ -3,9 +3,12 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   PencilSquareIcon,
+  LockClosedIcon,
 } from '@heroicons/react/24/outline';
 import MealItemRow from './MealItemRow';
 import { getServiceEmoji } from '../../../../utils/serviceEmoji';
+import { today } from '../../../../utils/date';
+import { isItemBookingClosed } from '../../hooks/useWeeklyMealPlanner';
 
 /**
  * Individual column / card for a single day in the 7-day weekly grid
@@ -16,7 +19,6 @@ export default function DayPlannerCard({
   daySelect,
   activeServiceId,
   activeServiceName,
-  onToggleDay,
   onToggleItem,
   onUpdateQty,
   onCancelMealClick,
@@ -38,6 +40,20 @@ export default function DayPlannerCard({
     return String(srv.serviceId) === String(activeServiceId);
   });
 
+  const now = new Date();
+  const isPastDay = dateStr < today();
+
+  const hasAvailableMenu = filteredServices.some(
+    (srv) => Boolean(srv.existingBooking) || (srv.items && srv.items.length > 0)
+  );
+  const allUnbookedItemsClosed =
+    hasAvailableMenu &&
+    filteredServices.every(
+      (srv) =>
+        Boolean(srv.existingBooking) ||
+        (srv.items || []).every((item) => isItemBookingClosed(dateStr, item, now))
+    );
+  const isClosedDay = isPastDay || allUnbookedItemsClosed;
   const hasExistingBookings = filteredServices.some((srv) =>
     Boolean(srv.existingBooking)
   );
@@ -49,36 +65,31 @@ export default function DayPlannerCard({
     filteredServices.every(
       (srv) => srv.existingBooking?.STATUSCODE === 'SRV'
     );
-  const isDaySelected = daySelect?.selected && !isHoliday;
 
   return (
     <div
       className={`rounded-2xl border transition-all flex flex-col h-full overflow-hidden ${
-        isHoliday
-          ? 'bg-slate-50/70 border-slate-200 opacity-60'
-          : allServicesServed
+        allServicesServed
           ? 'bg-blue-50/30 border-blue-200 shadow-sm'
           : allServicesBooked
           ? 'bg-emerald-50/30 border-emerald-200 shadow-sm'
           : hasExistingBookings
           ? 'bg-white border-emerald-300 shadow-sm ring-1 ring-emerald-500/10'
-          : isDaySelected
+          : hasAvailableMenu && !isClosedDay
           ? 'bg-white border-slate-300 shadow-sm ring-1 ring-slate-900/5'
-          : 'bg-slate-100/70 border-slate-200 opacity-70'
+          : 'bg-slate-50/70 border-slate-200 opacity-80'
       }`}
     >
       {/* ── Day Column Header (2-Row Responsive Layout — Zero Overflow Clipping) ── */}
       <div
         className={`p-2.5 sm:p-3 border-b flex flex-col gap-1.5 transition-colors ${
-          isHoliday
-            ? 'bg-slate-100 border-slate-200 text-slate-500'
-            : allServicesServed
+          allServicesServed
             ? 'bg-blue-900 text-white border-blue-900'
             : allServicesBooked
             ? 'bg-emerald-800 text-white border-emerald-800'
             : hasExistingBookings
             ? 'bg-emerald-700 text-white border-emerald-700'
-            : isDaySelected
+            : hasAvailableMenu && !isClosedDay
             ? isWeekend
               ? 'bg-slate-800 text-white border-slate-800'
               : 'bg-slate-900 text-white border-slate-900'
@@ -102,94 +113,50 @@ export default function DayPlannerCard({
           </div>
         </div>
 
-        {/* Row 2: Status Pill or Full-Width Day Active Toggle */}
-        {!isHoliday ? (
+        {/* Row 2: Booking / Holiday Status Pill */}
+        {allServicesServed ? (
           <div className="pt-0.5">
-            {allServicesServed ? (
-              <div className="w-full py-0.5 rounded-md text-[10px] font-bold bg-blue-600/90 text-white flex items-center justify-center gap-1 shadow-2xs">
-                <CheckCircleIcon className="w-3 h-3 stroke-[2.5]" />
-                <span>Served</span>
-              </div>
-            ) : allServicesBooked ? (
-              <div className="w-full py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-white flex items-center justify-center gap-1 shadow-2xs">
-                <CheckIcon className="w-3 h-3 stroke-[3]" />
-                <span>Booked</span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onToggleDay(dateStr)}
-                className={`w-full py-1 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs ${
-                  isDaySelected
-                    ? 'bg-orange-500 text-white hover:bg-orange-600'
-                    : 'bg-slate-300 hover:bg-slate-400/80 text-slate-700'
-                }`}
-                title={
-                  isDaySelected
-                    ? 'Click to skip this day from weekly pass'
-                    : 'Click to include this day in weekly pass'
-                }
-              >
-                {isDaySelected ? (
-                  <>
-                    <CheckIcon className="w-3 h-3 stroke-[3]" />
-                    <span>Included</span>
-                  </>
-                ) : (
-                  <span>Skipped</span>
-                )}
-              </button>
-            )}
+            <div className="w-full py-0.5 rounded-md text-[10px] font-bold bg-blue-600/90 text-white flex items-center justify-center gap-1 shadow-2xs">
+              <CheckCircleIcon className="w-3 h-3 stroke-[2.5]" />
+              <span>Served</span>
+            </div>
           </div>
-        ) : (
+        ) : allServicesBooked ? (
+          <div className="pt-0.5">
+            <div className="w-full py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-white flex items-center justify-center gap-1 shadow-2xs">
+              <CheckIcon className="w-3 h-3 stroke-[3]" />
+              <span>Booked</span>
+            </div>
+          </div>
+        ) : !hasAvailableMenu && isHoliday ? (
           <div className="text-[9px] font-extrabold bg-slate-200 text-slate-600 py-0.5 rounded text-center">
             🏖️ Holiday
           </div>
-        )}
+        ) : hasAvailableMenu && isClosedDay ? (
+          <div className="pt-0.5">
+            <div className="w-full py-0.5 rounded-md text-[10px] font-bold bg-slate-300/80 text-slate-700 flex items-center justify-center gap-1">
+              <LockClosedIcon className="w-3 h-3 stroke-[2.5]" />
+              <span>{isPastDay ? 'Day Passed' : 'Booking Closed'}</span>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Day Column Body */}
       <div className="p-2.5 sm:p-3 flex-1 flex flex-col space-y-3">
-        {isHoliday ? (
+        {!hasAvailableMenu ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-4 my-auto min-h-[140px] border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-            <span className="text-3xl mb-1.5">🏖️</span>
-            <span className="text-xs font-bold text-slate-700">
-              Public Holiday
+            <span className="text-2xl mb-1.5">
+              {getServiceEmoji(activeServiceName)}
             </span>
-            <span className="text-[10px] text-slate-500 mt-0.5 max-w-[120px] leading-tight">
-              {holidayName || 'Canteen Closed'}
+            <span className="text-xs font-bold text-slate-600 leading-tight">
+              No items available
             </span>
-          </div>
-        ) : filteredServices.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-4 my-auto min-h-[140px] border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-            {isWeekend ? (
-              <>
-                <span className="text-2xl mb-1.5">☕</span>
-                <span className="text-xs font-bold text-slate-600">Weekend Break</span>
-                <span className="text-[10px] text-slate-400 mt-0.5">
-                  No meal service scheduled
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="text-2xl mb-1.5">
-                  {getServiceEmoji(activeServiceName)}
-                </span>
-                <span className="text-xs font-bold text-slate-600 leading-tight">
-                  No {activeServiceName}
-                </span>
-                <span className="text-[10px] text-slate-400 mt-0.5">
-                  Not offered this day
-                </span>
-              </>
+            {isHoliday && (
+              <span className="text-[10px] text-slate-500 mt-1 max-w-[120px] leading-tight">
+                {holidayName || 'Public Holiday'}
+              </span>
             )}
-          </div>
-        ) : !hasExistingBookings && !isDaySelected ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-4 my-auto min-h-[140px] border border-dashed border-slate-200 rounded-xl bg-slate-50/40">
-            <span className="text-xs font-bold text-slate-500">Day Skipped</span>
-            <span className="text-[10px] text-slate-400 mt-1 max-w-[120px]">
-              Toggle button above to include
-            </span>
           </div>
         ) : (
           filteredServices.map((srv) => {
@@ -335,6 +302,7 @@ export default function DayPlannerCard({
                         item={item}
                         qty={daySelect?.quantities?.[item.DAYMENUID] || 0}
                         dateStr={dateStr}
+                        isDisabled={isItemBookingClosed(dateStr, item, now)}
                         onToggleItem={onToggleItem}
                         onUpdateQty={onUpdateQty}
                         onToggleDescription={onToggleDescription}
@@ -355,6 +323,7 @@ export default function DayPlannerCard({
                               item={item}
                               qty={daySelect?.quantities?.[item.DAYMENUID] || 0}
                               dateStr={dateStr}
+                              isDisabled={isItemBookingClosed(dateStr, item, now)}
                               onToggleItem={onToggleItem}
                               onUpdateQty={onUpdateQty}
                               onToggleDescription={onToggleDescription}

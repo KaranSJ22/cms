@@ -7,7 +7,17 @@ import {
   cancelBooking,
 } from '../api/bookingApi';
 import { getServices } from '../../services/api/servicesApi';
-import { getMondayDate, formatDateISO, formatDate } from '../../../utils/date';
+import { getMondayDate, formatDateISO, formatDate, today } from '../../../utils/date';
+
+/**
+ * Returns true when a menu item can no longer be selected/booked because its
+ * service date is in the past (IST) or its `BOOKUNTIL` cutoff has passed.
+ */
+export function isItemBookingClosed(dateStr, item, now = new Date()) {
+  if (!dateStr || dateStr < today()) return true;
+  if (item?.BOOKUNTIL && now > new Date(item.BOOKUNTIL)) return true;
+  return false;
+}
 
 const DAY_NAMES = [
   'Monday',
@@ -241,34 +251,24 @@ export function useWeeklyMealPlanner() {
 
     weekDates.forEach(({ dateStr }) => {
       const dayInfo = menuData.daysMap[dateStr];
-      const isHoliday = dayInfo?.isHoliday && !dayInfo?.isSpecialHolidayService;
-
       const quantities = {};
-      let hasAnyAvailableDish = false;
+      let hasAvailableItems = false;
 
       if (dayInfo && dayInfo.services && activeServiceId) {
-        const srv = dayInfo.services[activeServiceId];
-        if (srv && !srv.existingBooking) {
-          (srv.items || []).forEach((item) => {
-            const isCutoffPassed = item.BOOKUNTIL
-              ? now > new Date(item.BOOKUNTIL)
-              : false;
-            if (!isHoliday && !isCutoffPassed) {
-              if (item.ISBASE === 1) {
-                quantities[item.DAYMENUID] = 1;
-                hasAnyAvailableDish = true;
-              } else {
-                quantities[item.DAYMENUID] = 0;
-              }
-            } else {
-              quantities[item.DAYMENUID] = 0;
-            }
+        const srv = Object.values(dayInfo.services).find(
+          (s) => String(s.serviceId) === String(activeServiceId)
+        );
+        if (srv && !srv.existingBooking && (srv.items || []).length > 0) {
+          hasAvailableItems = true;
+          srv.items.forEach((item) => {
+            quantities[item.DAYMENUID] =
+              !isItemBookingClosed(dateStr, item, now) && item.ISBASE === 1 ? 1 : 0;
           });
         }
       }
 
       newSelections[dateStr] = {
-        selected: !isHoliday && hasAnyAvailableDish,
+        selected: hasAvailableItems,
         quantities,
       };
     });
@@ -289,33 +289,27 @@ export function useWeeklyMealPlanner() {
 
     weekDates.forEach(({ dateStr }) => {
       const dayInfo = menuData.daysMap[dateStr];
-      const isHoliday = dayInfo?.isHoliday && !dayInfo?.isSpecialHolidayService;
-
       const currentQuantities = {
         ...(newSelections[dateStr]?.quantities || {}),
       };
-      let hasAnyBaseDish = false;
+      let hasAvailableItems = false;
 
       if (dayInfo && dayInfo.services && activeServiceId) {
-        const srv = dayInfo.services[activeServiceId];
-        if (srv && !srv.existingBooking) {
-          (srv.items || []).forEach((item) => {
-            const isCutoffPassed = item.BOOKUNTIL
-              ? now > new Date(item.BOOKUNTIL)
-              : false;
-            if (!isHoliday && !isCutoffPassed) {
-              if (item.ISBASE === 1) {
-                currentQuantities[item.DAYMENUID] = 1;
-                hasAnyBaseDish = true;
-              }
+        const srv = Object.values(dayInfo.services).find(
+          (s) => String(s.serviceId) === String(activeServiceId)
+        );
+        if (srv && !srv.existingBooking && (srv.items || []).length > 0) {
+          hasAvailableItems = true;
+          srv.items.forEach((item) => {
+            if (!isItemBookingClosed(dateStr, item, now) && item.ISBASE === 1) {
+              currentQuantities[item.DAYMENUID] = 1;
             }
           });
         }
       }
 
       newSelections[dateStr] = {
-        selected:
-          !isHoliday && (hasAnyBaseDish || newSelections[dateStr]?.selected),
+        selected: hasAvailableItems || Boolean(newSelections[dateStr]?.selected),
         quantities: currentQuantities,
       };
     });
@@ -355,9 +349,11 @@ export function useWeeklyMealPlanner() {
 
     weekDates.forEach(({ dateStr }) => {
       const day = menuData.daysMap[dateStr];
-      if (day && !day.isHoliday && day.services?.[activeServiceId]) {
-        const srv = day.services[activeServiceId];
-        if (srv.items && srv.items.length > 0) {
+      if (day?.services) {
+        const srv = Object.values(day.services).find(
+          (s) => String(s.serviceId) === String(activeServiceId)
+        );
+        if (srv && srv.items && srv.items.length > 0) {
           totalServiceDays += 1;
           if (srv.existingBooking) {
             bookedDays += 1;
@@ -370,19 +366,24 @@ export function useWeeklyMealPlanner() {
     return { totalServiceDays, bookedDays, allBooked };
   }, [menuData, activeServiceId, weekDates]);
 
-  // Toggle entire day on / off
-  const toggleDaySelection = (dateStr) => {
-    setDaySelections((prev) => ({
-      ...prev,
-      [dateStr]: {
-        ...prev[dateStr],
-        selected: !prev[dateStr]?.selected,
-      },
-    }));
-  };
+  // Helper to resolve an item for a given date and dayMenuId
+  const findItemForDate = useCallback(
+    (dateStr, dayMenuId) => {
+      const dayInfo = menuData?.daysMap?.[dateStr];
+      if (!dayInfo?.services) return null;
+      const srv = Object.values(dayInfo.services).find(
+        (s) => String(s.serviceId) === String(activeServiceId)
+      );
+      return (srv?.items || []).find((i) => i.DAYMENUID === dayMenuId) || null;
+    },
+    [menuData, activeServiceId]
+  );
 
   // Toggle dish checked / unchecked
   const toggleItem = (dateStr, dayMenuId) => {
+    const item = findItemForDate(dateStr, dayMenuId);
+    if (isItemBookingClosed(dateStr, item)) return;
+
     setDaySelections((prev) => {
       const day = prev[dateStr] || { selected: true, quantities: {} };
       const currentQty = day.quantities?.[dayMenuId] || 0;
@@ -403,6 +404,9 @@ export function useWeeklyMealPlanner() {
 
   // Stepper quantity update
   const updateItemQty = (dateStr, dayMenuId, delta, maxQty = 1) => {
+    const item = findItemForDate(dateStr, dayMenuId);
+    if (isItemBookingClosed(dateStr, item)) return;
+
     setDaySelections((prev) => {
       const day = prev[dateStr];
       if (!day) return prev;
@@ -428,6 +432,7 @@ export function useWeeklyMealPlanner() {
       return { totalDays: 0, totalMeals: 0, totalAmount: 0, breakdown: [] };
     }
 
+    const now = new Date();
     let totalDays = 0;
     let totalMeals = 0;
     let totalAmount = 0;
@@ -435,10 +440,10 @@ export function useWeeklyMealPlanner() {
 
     weekDates.forEach(({ dateStr, dayName, displayDate }) => {
       const daySelection = daySelections[dateStr];
-      if (!daySelection || !daySelection.selected) return;
+      if (!daySelection) return;
 
       const dayInfo = menuData.daysMap[dateStr];
-      if (!dayInfo || dayInfo.isHoliday) return;
+      if (!dayInfo) return;
 
       let dayTotal = 0;
       let dayItemsCount = 0;
@@ -453,6 +458,7 @@ export function useWeeklyMealPlanner() {
         if (srv.existingBooking) return;
 
         (srv.items || []).forEach((item) => {
+          if (isItemBookingClosed(dateStr, item, now)) return;
           const qty = daySelection.quantities?.[item.DAYMENUID] || 0;
           if (qty > 0) {
             const price = Number(item.DISPLAYPRICE) || 0;
@@ -528,14 +534,15 @@ export function useWeeklyMealPlanner() {
     setSubmitError('');
     setSubmitSuccess(null);
 
+    const now = new Date();
     const bookingsPayload = [];
 
     weekDates.forEach(({ dateStr }) => {
       const daySelect = daySelections[dateStr];
-      if (!daySelect || !daySelect.selected) return;
+      if (!daySelect) return;
 
       const dayInfo = menuData?.daysMap?.[dateStr];
-      if (!dayInfo || dayInfo.isHoliday) return;
+      if (!dayInfo) return;
 
       const servicesToBook = Object.values(dayInfo.services || {}).filter(
         (srv) =>
@@ -547,6 +554,7 @@ export function useWeeklyMealPlanner() {
 
         const itemsForService = [];
         (srv.items || []).forEach((item) => {
+          if (isItemBookingClosed(dateStr, item, now)) return;
           const qty = daySelect.quantities?.[item.DAYMENUID] || 0;
           if (qty > 0) {
             itemsForService.push({
@@ -611,7 +619,6 @@ export function useWeeklyMealPlanner() {
     loading,
     fetchError,
     daySelections,
-    toggleDaySelection,
     toggleItem,
     updateItemQty,
     resetToSmartDefaults,

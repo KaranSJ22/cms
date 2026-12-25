@@ -3,6 +3,7 @@ import {
   PlusIcon,
   MinusIcon,
   InformationCircleIcon,
+  LockClosedIcon,
 } from '@heroicons/react/24/outline';
 
 /**
@@ -17,38 +18,49 @@ export default function MealItemRow({
   item,
   qty = 0,
   dateStr,
+  isDisabled = false,
   onToggleItem,
   onUpdateQty,
   onToggleDescription,
   activeDescriptionId,
 }) {
   const isBase = item.ISBASE === 1;
-  const isChecked = qty > 0;
+  const isChecked = !isDisabled && qty > 0;
   const maxQty = item.MAXQTY || 1;
   const isActiveDescription = activeDescriptionId === item.DAYMENUID;
 
   if (isBase) {
     return (
       <div
-        className={`rounded-xl border p-2.5 transition-all ${isChecked
+        className={`rounded-xl border p-2.5 transition-all ${
+          isDisabled
+            ? 'border-slate-200 bg-slate-50/70 opacity-75'
+            : isChecked
             ? 'border-orange-400/90 bg-orange-50/50 ring-1 ring-orange-400/20 shadow-xs'
             : 'border-slate-200 bg-slate-50/80 opacity-70 hover:opacity-100'
-          }`}
+        }`}
       >
         {/* Clickable Card Body to Toggle Item */}
         <div
-          onClick={() => onToggleItem(dateStr, item.DAYMENUID)}
-          className="cursor-pointer select-none"
+          onClick={isDisabled ? undefined : () => onToggleItem(dateStr, item.DAYMENUID)}
+          className={isDisabled ? 'cursor-default select-none' : 'cursor-pointer select-none'}
         >
           {/* Row 1: Checkbox + Dish Title (Full width) */}
           <div className="flex items-start gap-2">
             <div
-              className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${isChecked
+              className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                isDisabled
+                  ? 'border-slate-200 bg-slate-100 text-slate-400'
+                  : isChecked
                   ? 'bg-orange-500 border-orange-500 text-white shadow-xs'
                   : 'border-slate-300 bg-white hover:border-slate-400'
-                }`}
+              }`}
             >
-              {isChecked && <CheckIcon className="w-3.5 h-3.5 stroke-[3]" />}
+              {isDisabled ? (
+                <LockClosedIcon className="w-3 h-3 stroke-[2.5]" />
+              ) : (
+                isChecked && <CheckIcon className="w-3.5 h-3.5 stroke-[3]" />
+              )}
             </div>
 
             <div className="flex-1 min-w-0">
@@ -86,7 +98,7 @@ export default function MealItemRow({
               <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200">
                 Base
               </span>
-              {!isChecked && (
+              {!isDisabled && !isChecked && (
                 <span className="text-[10px] text-slate-400 font-medium">
                   (Skip)
                 </span>
@@ -96,7 +108,7 @@ export default function MealItemRow({
         </div>
 
         {/* Stepper if checked and MAXQTY > 1 */}
-        {isChecked && maxQty > 1 && (
+        {!isDisabled && isChecked && maxQty > 1 && (
           <div className="mt-2 pt-1.5 border-t border-orange-200/60 flex items-center justify-between text-xs">
             <span className="text-[11px] text-slate-600 font-semibold">Portions:</span>
             <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-1.5 py-0.5 shadow-2xs">
@@ -137,25 +149,35 @@ export default function MealItemRow({
   // Add-on / Extra item
   return (
     <div
-      className={`rounded-xl border p-2.5 transition-all ${isChecked
+      className={`rounded-xl border p-2.5 transition-all ${
+        isDisabled
+          ? 'border-slate-200 bg-slate-50/70 opacity-75'
+          : isChecked
           ? 'border-emerald-400/90 bg-emerald-50/50 ring-1 ring-emerald-400/20 shadow-xs'
           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
-        }`}
+      }`}
     >
       {/* Clickable Card Body to Toggle Item */}
       <div
-        onClick={() => onToggleItem(dateStr, item.DAYMENUID)}
-        className="cursor-pointer select-none"
+        onClick={isDisabled ? undefined : () => onToggleItem(dateStr, item.DAYMENUID)}
+        className={isDisabled ? 'cursor-default select-none' : 'cursor-pointer select-none'}
       >
         {/* Row 1: Checkbox + Dish Title (Full width) */}
         <div className="flex items-start gap-2">
           <div
-            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${isChecked
+            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+              isDisabled
+                ? 'border-slate-200 bg-slate-100 text-slate-400'
+                : isChecked
                 ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
                 : 'border-slate-300 bg-white hover:border-slate-400'
-              }`}
+            }`}
           >
-            {isChecked && <CheckIcon className="w-3.5 h-3.5 stroke-[3]" />}
+            {isDisabled ? (
+              <LockClosedIcon className="w-3 h-3 stroke-[2.5]" />
+            ) : (
+              isChecked && <CheckIcon className="w-3.5 h-3.5 stroke-[3]" />
+            )}
           </div>
 
           <div className="flex-1 min-w-0">
@@ -193,7 +215,7 @@ export default function MealItemRow({
       </div>
 
       {/* Stepper if checked and MAXQTY > 1 */}
-      {isChecked && maxQty > 1 && (
+      {!isDisabled && isChecked && maxQty > 1 && (
         <div className="mt-2 pt-1.5 border-t border-emerald-200/60 flex items-center justify-between text-xs">
           <span className="text-[11px] text-slate-600 font-semibold">Portions:</span>
           <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-1.5 py-0.5 shadow-2xs">

@@ -34,7 +34,6 @@ export default function WeeklyMealPlanner() {
     loading,
     fetchError,
     daySelections,
-    toggleDaySelection,
     toggleItem,
     updateItemQty,
     resetToSmartDefaults,
@@ -166,7 +165,6 @@ export default function WeeklyMealPlanner() {
                 daySelect={daySelections[dayDate.dateStr]}
                 activeServiceId={activeServiceId}
                 activeServiceName={activeServiceName}
-                onToggleDay={toggleDaySelection}
                 onToggleItem={toggleItem}
                 onUpdateQty={updateItemQty}
                 onCancelMealClick={setCancelModalData}
